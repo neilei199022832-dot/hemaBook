@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { BookOpen, ExternalLink, GraduationCap, X } from 'lucide-vue-next'
 import FencingScene from '@/components/FencingScene.vue'
+import GripChip from '@/components/GripChip.vue'
 import type { Scene } from '@/fencing/types'
 import type { FightOption, Rating } from '@/simulator/types'
 import { RATING_LABEL } from '@/simulator/graph'
@@ -118,6 +119,11 @@ const style = computed(() => {
         {{ fill(option.why) }}
       </p>
       <p v-else-if="term" class="text-muted text-sm leading-relaxed">{{ term.summary }}</p>
+
+      <div v-if="term?.grips?.length" class="flex flex-wrap items-center gap-1.5">
+        <span class="text-hint text-xs">Хват:</span>
+        <GripChip v-for="(g, i) in term.grips" :key="g.id" :use="g" :primary="i === 0" />
+      </div>
 
       <div v-if="term" class="flex flex-wrap gap-x-4 gap-y-1.5 text-xs">
         <RouterLink

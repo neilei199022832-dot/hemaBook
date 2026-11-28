@@ -4,6 +4,7 @@ import type { HemaTerm } from '@/models/hema'
 import { useHemaStore } from '@/stores/hema'
 import { traditionLabels } from '@/utils/labels'
 import TermChip from '@/components/TermChip.vue'
+import GripChip from '@/components/GripChip.vue'
 import FencingScene from '@/components/FencingScene.vue'
 import { scenes } from '@/fencing/scenes'
 
@@ -58,6 +59,10 @@ const store = useHemaStore()
         </span>
         <ExternalLink class="size-4 shrink-0 text-content-tertiary group-hover:text-primary" />
       </a>
+      <div v-if="term.grips?.length" class="flex flex-wrap items-center gap-2">
+        <span class="text-hint text-sm">Хват:</span>
+        <GripChip v-for="(g, i) in term.grips" :key="g.id" :use="g" :primary="i === 0" />
+      </div>
       <div class="flex flex-wrap gap-2">
         <span
           v-for="t in term.tradition"

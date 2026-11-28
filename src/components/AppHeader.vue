@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { Gamepad2, House, Shield, Swords } from 'lucide-vue-next'
+import { Gamepad2, Hand, House, Shield, Swords } from 'lucide-vue-next'
 import { RouteName } from '@/models/RouteName'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import RenderModeToggle from '@/components/RenderModeToggle.vue'
@@ -9,6 +9,7 @@ import TraditionFilter from '@/components/TraditionFilter.vue'
 const links = [
   { to: { name: RouteName.GuardsPage }, label: 'Стойки', icon: Shield },
   { to: { name: RouteName.TechniquesPage }, label: 'Техника', icon: Swords },
+  { to: { name: RouteName.GripsPage }, label: 'Хваты', icon: Hand },
   { to: { name: RouteName.SimulatorPage }, label: 'Эмулятор боя', short: 'Эмулятор', icon: Gamepad2 }
 ]
 </script>
@@ -49,7 +50,7 @@ const links = [
   <nav
     class="fixed inset-x-0 bottom-0 z-40 border-t border-border-default bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
   >
-    <div class="grid grid-cols-4">
+    <div class="grid grid-cols-5">
       <RouterLink
         :to="{ name: RouteName.HomePage }"
         class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"

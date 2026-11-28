@@ -1,4 +1,5 @@
 import { withSources } from './sources'
+import { withGrips } from './grips'
 import type { Technique } from '@/models/hema'
 
 const ringeck = {
@@ -422,4 +423,4 @@ const raw: Technique[] = [
 ]
 
 /** Точные ссылки на разделы трактатов — из sources.ts */
-export const techniques: Technique[] = raw.map(withSources)
+export const techniques: Technique[] = raw.map(withSources).map(withGrips)

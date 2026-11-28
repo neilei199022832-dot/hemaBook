@@ -15,6 +15,15 @@ export type TechniqueKind =
   | 'footwork' // работа ног и уходы
   | 'wrestling' // борьба у меча (Ringen am Schwert)
 
+/** Хваты меча */
+export type GripId = 'normal' | 'thumb' | 'pommel' | 'onehand' | 'halfsword' | 'mordschlag'
+
+/** Какой хват используется в приёме; note — уточнение для этого приёма */
+export interface GripUse {
+  id: GripId
+  note?: string
+}
+
 export interface LocalizedName {
   /** Оригинальный термин: «Vom Tag», «Zornhau» */
   original: string
@@ -46,6 +55,8 @@ interface HemaEntity {
   mistakes?: string[]
   sources: SourceRef[]
   image?: string
+  /** Хваты: первый — основной, остальные — допустимые варианты */
+  grips?: GripUse[]
 }
 
 export interface Guard extends HemaEntity {

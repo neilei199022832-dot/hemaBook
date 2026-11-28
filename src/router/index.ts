@@ -47,6 +47,12 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default }
     },
     {
+      path: '/grips',
+      name: RouteName.GripsPage,
+      component: () => import('@/views/GripsView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Хваты' }
+    },
+    {
       path: '/simulator',
       name: RouteName.SimulatorPage,
       component: () => import('@/views/SimulatorView.vue'),
