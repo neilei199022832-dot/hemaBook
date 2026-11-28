@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+
+/* Тёмная тема переключается атрибутом data-theme на <html> (см. composables/useTheme.ts) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+  Цвета темы живут в обычных CSS-переменных (--surface, --content, ...),
+  которые useTheme перекрашивает на лету. @theme inline превращает их в утилиты:
+  bg-surface, bg-surface-hover, text-content, text-content-secondary,
+  border-border-default, bg-primary, text-primary и т.д.
+*/
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-solid: var(--surface-solid);
+  --color-surface-elevated: var(--surface-elevated);
+
+  --color-content: var(--content);
+  --color-content-secondary: var(--content-secondary);
+  --color-content-tertiary: var(--content-tertiary);
+  --color-content-inverse: var(--content-inverse);
+
+  --color-border-default: var(--border);
+  --color-border-focus: var(--border-focus);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-muted: var(--primary-muted);
+
+  --font-serif: 'Cormorant Garamond', 'Georgia', serif;
+}
+
+:root {
+  --surface: #f8fafc;
+  --surface-hover: #f1f5f9;
+  --surface-active: #e2e8f0;
+  --surface-muted: #f1f5f9;
+  --surface-solid: #ffffff;
+  --surface-elevated: #ffffff;
+
+  --content: #1e293b;
+  --content-secondary: #475569;
+  --content-tertiary: #94a3b8;
+  --content-inverse: #ffffff;
+
+  --border: #e2e8f0;
+  --border-focus: #b45309;
+
+  --primary: #b45309;
+  --primary-hover: #92400e;
+  --primary-muted: #fef3c7;
+}
+
+[data-theme='dark'] {
+  --surface: #0f172a;
+  --surface-hover: #1e293b;
+  --surface-active: #334155;
+  --surface-muted: #1e293b;
+  --surface-solid: #020617;
+  --surface-elevated: #111827;
+
+  --content: #f1f5f9;
+  --content-secondary: #cbd5e1;
+  --content-tertiary: #64748b;
+  --content-inverse: #0f172a;
+
+  --border: #334155;
+  --border-focus: #f59e0b;
+
+  --primary: #f59e0b;
+  --primary-hover: #fbbf24;
+  --primary-muted: #451a03;
+}
+
+/* Аналоги shortcuts из uno.config HotsOverley */
+@utility card {
+  @apply rounded-lg border border-border-default bg-surface-elevated shadow-sm;
+}
+@utility card-hover {
+  @apply transition-colors hover:bg-surface-hover;
+}
+@utility btn {
+  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 transition-colors duration-200;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-content-inverse hover:bg-primary-hover;
+}
+@utility btn-ghost {
+  @apply btn bg-transparent text-content hover:bg-surface-muted;
+}
+@utility input-base {
+  @apply rounded-md border border-border-default bg-surface px-3 py-2 text-content outline-none focus:border-border-focus;
+}
+@utility text-muted {
+  @apply text-content-secondary;
+}
+@utility text-hint {
+  @apply text-content-tertiary;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  @apply bg-surface text-content antialiased;
+}
+
+/* Скроллбар в цветах темы */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--surface);
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--border-focus);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

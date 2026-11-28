@@ -1,0 +1,68 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import HomeView from '@/views/HomeView.vue'
+import { RouteName } from '@/models/RouteName'
+import { AppLayoutsEnum } from '@/layouts/layouts.types'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    layout?: AppLayoutsEnum
+    title?: string
+  }
+}
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior: () => ({ top: 0 }),
+  routes: [
+    {
+      path: '/',
+      name: RouteName.HomePage,
+      component: HomeView,
+      meta: { layout: AppLayoutsEnum.default, title: 'Главная' }
+    },
+    {
+      path: '/guards',
+      name: RouteName.GuardsPage,
+      component: () => import('@/views/GuardsView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Стойки' }
+    },
+    {
+      path: '/guards/:id',
+      name: RouteName.GuardPage,
+      component: () => import('@/views/GuardPage.vue'),
+      props: true,
+      meta: { layout: AppLayoutsEnum.default }
+    },
+    {
+      path: '/techniques',
+      name: RouteName.TechniquesPage,
+      component: () => import('@/views/TechniquesView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Техника' }
+    },
+    {
+      path: '/techniques/:id',
+      name: RouteName.TechniquePage,
+      component: () => import('@/views/TechniquePage.vue'),
+      props: true,
+      meta: { layout: AppLayoutsEnum.default }
+    },
+    {
+      path: '/simulator',
+      name: RouteName.SimulatorPage,
+      component: () => import('@/views/SimulatorView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Эмулятор боя' }
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: RouteName.NotFound,
+      component: () => import('@/views/NotFoundView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Не найдено' }
+    }
+  ]
+})
+
+router.afterEach((to) => {
+  document.title = to.meta.title ? `${to.meta.title} · HEMA` : 'HEMA — длинный меч'
+})
+
+export default router

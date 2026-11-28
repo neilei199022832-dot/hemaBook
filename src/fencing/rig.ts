@@ -1,0 +1,160 @@
+import type { Pose, Vec3 } from './types'
+import { DEG, add, cross, mul, norm, rotateAround, solveTwoBone } from './math'
+
+/** Пропорции фигуры, метры */
+export const BODY = {
+  thigh: 0.46,
+  shin: 0.46,
+  hipHalf: 0.1,
+  torso: 0.52,
+  shoulderHalf: 0.19,
+  upperArm: 0.3,
+  forearm: 0.3,
+  neck: 0.07,
+  headR: 0.115,
+  footY: 0.04,
+  blade: 0.92,
+  grip: 0.22,
+  pommel: 0.03,
+  crossHalf: 0.13
+}
+
+export interface Skeleton {
+  pelvis: Vec3
+  hipL: Vec3
+  hipR: Vec3
+  kneeL: Vec3
+  kneeR: Vec3
+  footL: Vec3
+  footR: Vec3
+  toeL: Vec3
+  toeR: Vec3
+  shoulderL: Vec3
+  shoulderR: Vec3
+  neck: Vec3
+  head: Vec3
+  face: Vec3
+  elbowL: Vec3
+  elbowR: Vec3
+  handL: Vec3
+  handR: Vec3
+  hilt: Vec3
+  tip: Vec3
+  pommel: Vec3
+  crossA: Vec3
+  crossB: Vec3
+  chest: Vec3
+  spine: Vec3
+  faceDir: Vec3
+  dir: Vec3
+  guardAxis: Vec3
+}
+
+/** Направление клинка по углам */
+export function bladeDir(pitch: number, yaw: number): Vec3 {
+  const p = pitch * DEG
+  const y = yaw * DEG
+  return [Math.cos(p) * Math.cos(y), Math.sin(p), Math.cos(p) * Math.sin(y)]
+}
+
+/**
+ * Куда смотрит локоть. Руки ниже плеч — локоть вниз и чуть вперёд-наружу.
+ * Руки на уровне головы и выше — локти разворачиваются наружу и вперёд, обрамляя голову.
+ */
+function elbowPole(shoulder: Vec3, hand: Vec3, outward: Vec3, forward: Vec3): Vec3 {
+  const h = hand[1] - shoulder[1]
+  const k = Math.min(1, Math.max(0, (h + 0.1) / 0.35))
+  const low = add(add([0, -1, 0], mul(outward, 0.35)), mul(forward, 0.2))
+  const high = add(add([0, -0.15, 0], mul(outward, 1)), mul(forward, 0.55))
+  return norm(add(mul(low, 1 - k), mul(high, k)))
+}
+
+/** Поднимает стопу при шаге: lift — высота подъёма каждой стопы */
+export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skeleton {
+  const B = BODY
+  const up: Vec3 = [0, 1, 0]
+  const t = pose.torsoYaw * DEG
+  const facing: Vec3 = [Math.cos(t), 0, Math.sin(t)]
+  const right: Vec3 = [-Math.sin(t), 0, Math.cos(t)]
+  // Таз поворачивается вдвое меньше, чем плечи
+  const th = t * 0.5
+  const hipRight: Vec3 = [-Math.sin(th), 0, Math.cos(th)]
+
+  const pelvis = pose.pelvis
+  const lean = pose.lean * DEG
+  const spine = norm(add(mul(up, Math.cos(lean)), mul(facing, Math.sin(lean))))
+  const chest = add(pelvis, mul(spine, B.torso))
+  const shoulderL = add(chest, mul(right, -B.shoulderHalf))
+  const shoulderR = add(chest, mul(right, B.shoulderHalf))
+  const neck = add(chest, mul(spine, B.neck))
+
+  // Голова смотрит туда, где меч/противник — немного за корпусом
+  const head = add(neck, mul(spine, B.headR + 0.02))
+  const faceDir: Vec3 = norm([1, 0, Math.sin(t) * 0.3])
+  const face = add(head, mul(faceDir, B.headR * 0.95))
+
+  // Ноги
+  const hipL = add(pelvis, mul(hipRight, -B.hipHalf))
+  const hipR = add(pelvis, mul(hipRight, B.hipHalf))
+  const footL: Vec3 = [pose.lf[0], B.footY + lift[0], pose.lf[1]]
+  const footR: Vec3 = [pose.rf[0], B.footY + lift[1], pose.rf[1]]
+  const kneePoleL: Vec3 = [1, 0, -0.25]
+  const kneePoleR: Vec3 = [1, 0, 0.25]
+  const legL = solveTwoBone(hipL, footL, B.thigh, B.shin, kneePoleL)
+  const legR = solveTwoBone(hipR, footR, B.thigh, B.shin, kneePoleR)
+  // Носки: левая стопа смотрит вперёд, задняя правая — развёрнута наружу
+  const toeL = add(legL.end, [0.14, -0.02, -0.02])
+  const toeR = add(legR.end, [0.1, -0.02, 0.1])
+
+  // Меч
+  const dir = bladeDir(pose.pitch, pose.yaw)
+  const yawRad = pose.yaw * DEG
+  // Нормаль к вертикальной плоскости удара. Лезвия (и гарда) лежат в плоскости удара —
+  // режущая кромка ведёт. roll 90 — плоскость удара горизонтальна (Zwerchhau, Mittelhau)
+  const planeNormal: Vec3 = [-Math.sin(yawRad), 0, Math.cos(yawRad)]
+  let guardAxis: Vec3 = norm(cross(dir, planeNormal))
+  if (pose.roll) guardAxis = rotateAround(guardAxis, dir, pose.roll * DEG)
+  const hilt = pose.hilt
+  const tip = add(hilt, mul(dir, B.blade))
+  const pommel = add(hilt, mul(dir, -(B.grip + B.pommel)))
+  const crossA = add(hilt, mul(guardAxis, B.crossHalf))
+  const crossB = add(hilt, mul(guardAxis, -B.crossHalf))
+
+  // Хват: правая у гарды, левая у навершия
+  const handTargetR = add(hilt, mul(dir, -0.045))
+  const handTargetL = add(hilt, mul(dir, -0.19))
+  const armR = solveTwoBone(shoulderR, handTargetR, B.upperArm, B.forearm, elbowPole(shoulderR, handTargetR, right, facing))
+  const armL = solveTwoBone(shoulderL, handTargetL, B.upperArm, B.forearm, elbowPole(shoulderL, handTargetL, mul(right, -1), facing))
+
+  return {
+    pelvis,
+    hipL,
+    hipR,
+    kneeL: legL.joint,
+    kneeR: legR.joint,
+    footL: legL.end,
+    footR: legR.end,
+    toeL,
+    toeR,
+    shoulderL,
+    shoulderR,
+    neck,
+    head,
+    face,
+    elbowL: armL.joint,
+    elbowR: armR.joint,
+    // Кисти рисуем там, где они реально достают; при недотягивании — рука вытянута к мечу
+    handL: armL.end,
+    handR: armR.end,
+    hilt,
+    tip,
+    pommel,
+    crossA,
+    crossB,
+    chest,
+    spine,
+    faceDir,
+    dir,
+    guardAxis
+  }
+}

@@ -1,0 +1,53 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { CircleCheck } from 'lucide-vue-next'
+import { isGuard, type HemaTerm } from '@/models/hema'
+import { RouteName } from '@/models/RouteName'
+import { useHemaStore } from '@/stores/hema'
+import { heightLabels } from '@/utils/labels'
+import { scenes } from '@/fencing/scenes'
+import FencingScene from '@/components/FencingScene.vue'
+
+const props = defineProps<{ term: HemaTerm }>()
+
+const store = useHemaStore()
+
+const to = computed(() => ({
+  name: isGuard(props.term) ? RouteName.GuardPage : RouteName.TechniquePage,
+  params: { id: props.term.id }
+}))
+
+const scene = computed(() => scenes[props.term.id])
+const hovered = ref(false)
+
+const height = computed(() => (props.term.height ? heightLabels[props.term.height] : null))
+</script>
+
+<template>
+  <RouterLink
+    :to="to"
+    class="card card-hover group flex flex-col gap-2 p-4"
+    @mouseenter="hovered = true"
+    @mouseleave="hovered = false"
+  >
+    <FencingScene
+      v-if="scene"
+      :scene="scene"
+      :active="hovered"
+      compact
+      class="-mx-1 -mt-1 aspect-[16/9] overflow-hidden rounded-md bg-surface"
+    />
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="font-serif text-xl font-semibold group-hover:text-primary">
+          {{ term.name.original }}
+        </div>
+        <div class="text-muted text-sm">{{ term.name.ru }}</div>
+      </div>
+      <CircleCheck v-if="store.isLearned(term.id)" class="size-5 shrink-0 text-primary" />
+    </div>
+    <p class="text-muted text-sm leading-relaxed">{{ term.summary }}</p>
+    <div v-if="height" class="text-hint mt-auto pt-1 text-xs">{{ height }}</div>
+  </RouterLink>
+</template>

@@ -1,0 +1,80 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { ArrowRight, Shield, Swords, Gamepad2 } from 'lucide-vue-next'
+import { RouteName } from '@/models/RouteName'
+import { useHemaStore } from '@/stores/hema'
+
+const store = useHemaStore()
+
+const total = computed(() => store.allGuards.length + store.allTechniques.length)
+const progress = computed(() =>
+  total.value ? Math.round((store.learned.length / total.value) * 100) : 0
+)
+
+const sections = computed(() => [
+  {
+    to: { name: RouteName.GuardsPage },
+    icon: Shield,
+    title: 'Стойки',
+    text: 'Четыре основные стойки Лихтенауэра и дополнительные стойки Мейера.',
+    count: store.visibleGuards.length
+  },
+  {
+    to: { name: RouteName.TechniquesPage },
+    icon: Swords,
+    title: 'Техника',
+    text: 'Удары, мастерские удары, уколы, защиты и работа в связке.',
+    count: store.visibleTechniques.length
+  },
+  {
+    to: { name: RouteName.SimulatorPage },
+    icon: Gamepad2,
+    title: 'Эмулятор боя',
+    text: 'Пошаговый поединок: выбирайте действия и ответы, а эмулятор подскажет, что лучше.',
+    count: null
+  }
+])
+</script>
+
+<template>
+  <div class="flex flex-col gap-12">
+    <section class="flex flex-col gap-4 pt-6">
+      <h1 class="font-serif text-3xl font-semibold sm:text-6xl">Искусство длинного меча</h1>
+      <p class="text-muted max-w-2xl text-lg leading-relaxed">
+        Интерактивный учебник по историческому фехтованию (HEMA) на основе немецкой традиции
+        Лихтенауэра. Стойки, удары и приёмы связаны между собой: от каждого термина можно перейти к
+        тому, что его ломает и чем на него отвечать.
+      </p>
+      <div class="flex max-w-md flex-col gap-1.5 pt-2">
+        <div class="text-hint flex justify-between text-sm">
+          <span>Изучено</span>
+          <span>{{ store.learned.length }} из {{ total }}</span>
+        </div>
+        <div class="h-2 overflow-hidden rounded-full bg-surface-muted">
+          <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${progress}%` }" />
+        </div>
+      </div>
+    </section>
+
+    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <RouterLink
+        v-for="s in sections"
+        :key="s.title"
+        :to="s.to"
+        class="card card-hover group flex flex-col gap-3 p-6"
+      >
+        <component :is="s.icon" class="size-8 text-primary" />
+        <div class="flex items-center gap-2 text-2xl font-semibold">
+          {{ s.title }}
+          <span v-if="s.count !== null" class="text-hint text-base font-normal">{{ s.count }}</span>
+        </div>
+        <p class="text-muted">{{ s.text }}</p>
+        <div class="mt-auto flex items-center gap-1 text-sm text-primary">
+          Открыть
+          <ArrowRight class="size-4 transition-transform group-hover:translate-x-1" />
+        </div>
+      </RouterLink>
+    </section>
+  </div>
+</template>

@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { Gamepad2, House, Shield, Swords } from 'lucide-vue-next'
+import { RouteName } from '@/models/RouteName'
+import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import TraditionFilter from '@/components/TraditionFilter.vue'
+
+const links = [
+  { to: { name: RouteName.GuardsPage }, label: 'Стойки', icon: Shield },
+  { to: { name: RouteName.TechniquesPage }, label: 'Техника', icon: Swords },
+  { to: { name: RouteName.SimulatorPage }, label: 'Эмулятор боя', short: 'Эмулятор', icon: Gamepad2 }
+]
+</script>
+
+<template>
+  <header class="shrink-0 border-b border-border-default bg-surface-elevated/80 backdrop-blur">
+    <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+      <RouterLink
+        :to="{ name: RouteName.HomePage }"
+        class="flex shrink-0 items-center gap-2 font-semibold whitespace-nowrap"
+      >
+        <Swords class="size-5 text-primary" />
+        <span>HEMA<span class="hidden sm:inline"> · длинный меч</span></span>
+      </RouterLink>
+
+      <!-- На широких экранах навигация в шапке, на телефоне — внизу -->
+      <nav class="hidden items-center gap-1 md:flex">
+        <RouterLink
+          v-for="link in links"
+          :key="link.label"
+          :to="link.to"
+          class="rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content"
+          active-class="!text-primary bg-primary-muted"
+        >
+          {{ link.label }}
+        </RouterLink>
+      </nav>
+
+      <div class="ml-auto flex items-center gap-1 sm:gap-2">
+        <TraditionFilter />
+        <ThemeSwitcher />
+      </div>
+    </div>
+  </header>
+
+  <!-- Нижняя панель навигации на телефоне -->
+  <nav
+    class="fixed inset-x-0 bottom-0 z-40 border-t border-border-default bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+  >
+    <div class="grid grid-cols-4">
+      <RouterLink
+        :to="{ name: RouteName.HomePage }"
+        class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"
+        exact-active-class="!text-primary"
+      >
+        <House class="size-5" /> Главная
+      </RouterLink>
+      <RouterLink
+        v-for="link in links"
+        :key="link.label"
+        :to="link.to"
+        class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"
+        active-class="!text-primary"
+      >
+        <component :is="link.icon" class="size-5" /> {{ link.short ?? link.label }}
+      </RouterLink>
+    </div>
+  </nav>
+</template>

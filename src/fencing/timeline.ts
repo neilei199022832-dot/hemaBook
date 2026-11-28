@@ -1,0 +1,111 @@
+import type { Pose, Scene, Vec2 } from './types'
+import { easeInOut, lerp, lerp3 } from './math'
+
+const DEFAULT_DUR = 0.6
+const DEFAULT_HOLD = 0.45
+const RETURN_DUR = 0.8
+const END_PAUSE = 0.5
+
+export interface Sample {
+  me: Pose
+  opp?: Pose
+  meLift: [number, number]
+  oppLift: [number, number]
+  /** Индекс кадра, к которому идёт/в котором стоит сцена (для подписи) */
+  frame: number
+  /** Секунды с момента прихода в кадр frame (−1 — ещё в пути) */
+  sinceArrival: number
+}
+
+interface Segment {
+  from: number
+  to: number
+  start: number
+  move: number
+  hold: number
+}
+
+function buildSegments(scene: Scene) {
+  const f = scene.frames
+  const segs: Segment[] = [{ from: 0, to: 0, start: 0, move: 0, hold: f[0].hold ?? DEFAULT_HOLD }]
+  let time = segs[0].hold
+  for (let i = 1; i < f.length; i++) {
+    const move = f[i].dur ?? DEFAULT_DUR
+    const hold = f[i].hold ?? DEFAULT_HOLD
+    segs.push({ from: i - 1, to: i, start: time, move, hold })
+    time += move + hold
+  }
+  if (f.length > 1) {
+    segs.push({ from: f.length - 1, to: 0, start: time, move: RETURN_DUR, hold: END_PAUSE })
+    time += RETURN_DUR + END_PAUSE
+  }
+  return { segs, total: time }
+}
+
+const cache = new WeakMap<Scene, ReturnType<typeof buildSegments>>()
+function segmentsOf(scene: Scene) {
+  let s = cache.get(scene)
+  if (!s) {
+    s = buildSegments(scene)
+    cache.set(scene, s)
+  }
+  return s
+}
+
+export const sceneDuration = (scene: Scene) => segmentsOf(scene).total
+
+const lerp2 = (a: Vec2, b: Vec2, t: number): Vec2 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
+
+export function lerpPose(a: Pose, b: Pose, t: number): Pose {
+  return {
+    pelvis: lerp3(a.pelvis, b.pelvis, t),
+    torsoYaw: lerp(a.torsoYaw, b.torsoYaw, t),
+    lean: lerp(a.lean, b.lean, t),
+    hilt: lerp3(a.hilt, b.hilt, t),
+    pitch: lerp(a.pitch, b.pitch, t),
+    yaw: lerp(a.yaw, b.yaw, t),
+    roll: lerp(a.roll ?? 0, b.roll ?? 0, t),
+    lf: lerp2(a.lf, b.lf, t),
+    rf: lerp2(a.rf, b.rf, t)
+  }
+}
+
+/** Подъём стопы при шаге: дуга, если стопа перемещается заметно */
+function lift(a: Vec2, b: Vec2, t: number) {
+  const d = Math.hypot(a[0] - b[0], a[1] - b[1])
+  return d > 0.06 ? Math.sin(Math.PI * t) * Math.min(0.12, d * 0.3) : 0
+}
+
+export function samplePose(scene: Scene, time: number): Sample {
+  const { segs, total } = segmentsOf(scene)
+  const f = scene.frames
+  const t = ((time % total) + total) % total
+
+  let seg = segs[0]
+  for (const s of segs) if (t >= s.start) seg = s
+
+  const local = t - seg.start
+  const raw = seg.move > 0 ? Math.min(1, local / seg.move) : 1
+  const e = easeInOut(raw)
+  const A = f[seg.from]
+  const B = f[seg.to]
+
+  const me = lerpPose(A.me, B.me, e)
+  const opp = A.opp && B.opp ? lerpPose(A.opp, B.opp, e) : B.opp
+  return {
+    me,
+    opp,
+    meLift: [lift(A.me.lf, B.me.lf, raw), lift(A.me.rf, B.me.rf, raw)],
+    oppLift:
+      A.opp && B.opp ? [lift(A.opp.lf, B.opp.lf, raw), lift(A.opp.rf, B.opp.rf, raw)] : [0, 0],
+    frame: seg.to,
+    sinceArrival: raw >= 1 ? local - seg.move : -1
+  }
+}
+
+/** Момент времени, когда сцена стоит в кадре i (для постера) */
+export function timeOfFrame(scene: Scene, i: number) {
+  const { segs } = segmentsOf(scene)
+  const s = segs.find((x) => x.to === i && x.from === Math.max(0, i - 1))
+  return s ? s.start + s.move + 0.001 : 0
+}
