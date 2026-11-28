@@ -2,8 +2,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { Pause, Play, Snail } from 'lucide-vue-next'
-import type { Paint, Scene } from '@/fencing/types'
-import { renderScene, sceneBounds } from '@/fencing/render'
+import type { Scene } from '@/fencing/types'
+import { samplePose } from '@/fencing/timeline'
+import SceneCanvas from '@/components/SceneCanvas.vue'
 import { timeOfFrame } from '@/fencing/timeline'
 
 const props = withDefaults(
@@ -21,27 +22,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{ finished: [] }>()
 
-/** Цвета фигур фиксированные (геральдика), служебные — из темы */
-const PAINT: Record<Paint, string> = {
-  meCloth: '#b91c1c',
-  meClothFar: '#7f1d1d',
-  oppCloth: '#3b5b8a',
-  oppClothFar: '#263b5c',
-  steel: '#cdd3da',
-  steelFar: '#8c96a1',
-  steelDark: '#3f4650',
-  blade: '#eef1f4',
-  fuller: '#9aa3ad',
-  hilt: '#5d6470',
-  grip: '#4a2e17',
-  outline: '#1c2128',
-  shadow: 'color-mix(in srgb, var(--content) 10%, transparent)',
-  ground: 'var(--border)',
-  trail: '#ef4444',
-  trailOpp: 'var(--content-tertiary)',
-  hit: '#f59e0b',
-  bind: '#3b82f6'
-}
 
 /** Сенсорный экран без наведения */
 const touch = useMediaQuery('(hover: none)')
@@ -94,12 +74,12 @@ watch(
 )
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 
-const bounds = computed(() => sceneBounds(props.scene))
-const result = computed(() => renderScene(props.scene, time.value, playing.value))
 const steps = computed(() =>
   props.scene.frames.map((f, i) => ({ i, caption: f.caption })).filter((s) => s.caption)
 )
-const current = computed(() => (playing.value ? result.value.frame : (props.scene.poster ?? 0)))
+const current = computed(() =>
+  playing.value ? samplePose(props.scene, time.value).frame : (props.scene.poster ?? 0)
+)
 
 defineExpose({ slow })
 </script>
@@ -113,71 +93,7 @@ defineExpose({ slow })
       @mouseleave="hovered = false"
       @click="active === undefined && (tapped = !tapped)"
     >
-      <svg
-        :viewBox="`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`"
-        class="block h-full w-full"
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-      >
-        <template v-for="(d, i) in result.drawables" :key="i">
-          <g v-if="d.kind === 'line'" :style="{ opacity: d.opacity }">
-            <line
-              v-if="d.outline"
-              :x1="d.pts[0][0]"
-              :y1="d.pts[0][1]"
-              :x2="d.pts[1][0]"
-              :y2="d.pts[1][1]"
-              :style="{ stroke: PAINT.outline }"
-              :stroke-width="d.width + 2 * d.outline"
-              stroke-linecap="round"
-            />
-            <line
-              :x1="d.pts[0][0]"
-              :y1="d.pts[0][1]"
-              :x2="d.pts[1][0]"
-              :y2="d.pts[1][1]"
-              :style="{ stroke: PAINT[d.paint] }"
-              :stroke-width="d.width"
-              stroke-linecap="round"
-            />
-          </g>
-          <polygon
-            v-else-if="d.kind === 'poly'"
-            :points="d.pts.map((p) => p.join(',')).join(' ')"
-            :style="{
-              fill: PAINT[d.paint],
-              stroke: d.stroke ? PAINT.outline : PAINT[d.paint],
-              opacity: d.opacity
-            }"
-            :stroke-width="d.stroke ?? 6"
-            stroke-linejoin="round"
-          />
-          <circle
-            v-else-if="d.kind === 'circle'"
-            :cx="d.c[0]"
-            :cy="d.c[1]"
-            :r="d.r"
-            :style="
-              d.ring
-                ? { fill: 'none', stroke: PAINT[d.paint], opacity: d.opacity }
-                : {
-                    fill: PAINT[d.paint],
-                    stroke: d.stroke ? PAINT.outline : 'none',
-                    opacity: d.opacity
-                  }
-            "
-            :stroke-width="d.ring ? 4 : (d.stroke ?? 0)"
-          />
-          <ellipse
-            v-else
-            :cx="d.c[0]"
-            :cy="d.c[1]"
-            :rx="d.rx"
-            :ry="d.ry"
-            :style="{ fill: PAINT[d.paint], opacity: d.opacity }"
-          />
-        </template>
-      </svg>
+      <SceneCanvas :scene="scene" :time="time" :trail="playing" />
 
       <div
         v-if="!playing && !once && !(compact && touch)"

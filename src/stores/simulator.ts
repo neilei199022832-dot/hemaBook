@@ -13,6 +13,15 @@ export interface Move {
   side: Side
   option: FightOption
   best: FightOption[]
+  /** Кадры анимации этого хода (для повтора боя) */
+  frames: Frame[]
+}
+
+/** Отметка хода на шкале повтора */
+export interface ReplayMark {
+  /** Индекс кадра, с которого начинается ход в общей сцене */
+  frame: number
+  move: Move
 }
 
 const SIDE_NAME: Record<Side, string> = { red: 'красный', blue: 'синий' }
@@ -78,6 +87,22 @@ export const useSimulatorStore = defineStore('simulator', () => {
     return SIM_GUARDS.filter((g) => g.key !== current).map((g) => guardChangeOption(g.key, g.term))
   })
 
+  /** Весь бой одной сценой: ходы подряд, первый кадр каждого следующего хода совпадает с концом предыдущего */
+  const fight = computed(() => {
+    const frames: Frame[] = []
+    const marks: ReplayMark[] = []
+    history.value.forEach((move, i) => {
+      const part = i === 0 ? move.frames : move.frames.slice(1)
+      marks.push({ move, frame: i === 0 ? 0 : frames.length })
+      // Чуть дольше держим конец каждого хода, чтобы успеть рассмотреть
+      part.forEach((f, k) =>
+        frames.push(k === part.length - 1 ? { ...f, hold: Math.max(f.hold ?? 0.45, 0.6) } : f)
+      )
+    })
+    const scene: Scene = { distance: DISTANCE, poster: 0, frames }
+    return { scene, marks }
+  })
+
   const scoreOf = (side: Side) => {
     const moves = history.value.filter((m) => m.side === side)
     if (!moves.length) return null
@@ -131,19 +156,14 @@ export const useSimulatorStore = defineStore('simulator', () => {
     const option = all.find((o) => o.id === optionId)
     if (!option) return
 
-    const top = Math.max(...options.value.map((o) => RATING_SCORE[o.rating]))
-    const actor = sideOf(st.actor)
-    history.value.push({
-      state: st.id,
-      side: actor,
-      option,
-      best: options.value.filter((o) => RATING_SCORE[o.rating] === top)
-    })
-
     const built = buildFrames(option)
     const frames = built.frames
     let A = built.A
     let B = built.B
+    const actor = sideOf(st.actor)
+    // Лучшие варианты считаем до смены стойки — от неё зависят варианты
+    const top = Math.max(...options.value.map((o) => RATING_SCORE[o.rating]))
+    const best = options.value.filter((o) => RATING_SCORE[o.rating] === top)
 
     if (option.id.startsWith('guard-')) {
       guards.value = { ...guards.value, [actor]: option.id.slice(6) as GuardName }
@@ -155,6 +175,8 @@ export const useSimulatorStore = defineStore('simulator', () => {
       B = guardPose(sideOf('B'))
       frames.push(toFrame(A, B, { caption: 'Бойцы снова на дистанции', dur: 0.6, hold: 0.3 }))
     }
+
+    history.value.push({ state: st.id, side: actor, option, best, frames })
 
     scene.value = { distance: DISTANCE, poster: frames.length - 1, frames }
     sceneKey.value++
@@ -236,6 +258,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
     isOver,
     winner,
     lastMove,
+    fight,
     fill,
     sideOf,
     scoreOf,

@@ -7,6 +7,7 @@ import {
   BookOpen,
   Bot,
   Eye,
+  Film,
   ExternalLink,
   Lightbulb,
   RefreshCw,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-vue-next'
 import FencingScene from '@/components/FencingScene.vue'
 import SimOptionPreview from '@/components/SimOptionPreview.vue'
+import FightReplay from '@/components/FightReplay.vue'
 import { useSimulatorStore, type Side } from '@/stores/simulator'
 import { RATING_LABEL, SIM_GUARDS } from '@/simulator/graph'
 import type { FightOption, Rating } from '@/simulator/types'
@@ -42,7 +44,8 @@ const {
   actorSide,
   isOver,
   winner,
-  lastMove
+  lastMove,
+  fight
 } = storeToRefs(sim)
 
 const RATING_CLASS: Record<Rating, string> = {
@@ -76,6 +79,14 @@ const sourceOf = (id?: string) => (id ? hema.getTerm(id)?.sources.find((s) => s.
 const guardTerm = (term: string) => hema.getGuard(term)
 const SIDES: Side[] = ['red', 'blue']
 const showGuardChange = ref(false)
+
+/** Повтор всего боя после окончания */
+const replayOpen = ref(false)
+watch(isOver, (over) => !over && (replayOpen.value = false))
+function openReplay() {
+  replayOpen.value = true
+  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
+}
 const currentGuardName = computed(() => {
   if (!actorSide.value) return ''
   const g = SIM_GUARDS.find((x) => x.key === guards.value[actorSide.value!])
@@ -254,7 +265,17 @@ onBeforeUnmount(() => {
     <div class="grid gap-4 lg:grid-cols-[1fr_400px] lg:gap-6">
       <!-- Сцена и разбор: на телефоне сцена прилипает к верху, пока выбираешь ход -->
       <div class="contents lg:sticky lg:top-0 lg:flex lg:flex-col lg:gap-4 lg:self-start">
+        <div v-if="replayOpen && isOver" class="card self-start p-3 sm:p-4">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <h2 class="flex items-center gap-2 font-semibold">
+              <Film class="size-5 text-primary" /> Повтор боя
+            </h2>
+            <button class="btn-ghost px-2 py-1 text-sm" @click="replayOpen = false">Закрыть</button>
+          </div>
+          <FightReplay :scene="fight.scene" :marks="fight.marks" />
+        </div>
         <div
+          v-else
           class="card sticky top-0 z-20 -mx-1 self-start p-2 shadow-lg sm:mx-0 sm:p-4 lg:static lg:shadow-sm"
         >
           <FencingScene
@@ -454,8 +475,13 @@ onBeforeUnmount(() => {
               <div class="text-xl font-semibold">{{ blueScore ?? '—' }}<span v-if="blueScore !== null">%</span></div>
             </div>
           </div>
-          <div class="flex flex-wrap justify-center gap-2 pt-2">
-            <button class="btn-primary" @click="sim.reset()"><RefreshCw class="size-4" /> Ещё раз</button>
+          <button class="btn-primary w-full" :disabled="replayOpen" @click="openReplay">
+            <Film class="size-4" /> Смотреть бой целиком
+          </button>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button class="btn-ghost border border-border-default" @click="sim.reset()">
+              <RefreshCw class="size-4" /> Ещё раз
+            </button>
             <button class="btn-ghost border border-border-default" @click="sim.swapSides()">
               <Repeat class="size-4" /> Поменять, кто начинает
             </button>
