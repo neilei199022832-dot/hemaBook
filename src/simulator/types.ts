@@ -47,6 +47,7 @@ export type StateId =
   | 'windingBack'
   | 'blocked'
   | 'broken'
+  | 'windmill'
   | 'hitA'
   | 'hitB'
   | 'double'

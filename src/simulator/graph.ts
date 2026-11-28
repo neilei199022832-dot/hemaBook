@@ -1,4 +1,4 @@
-import { inGuard, pose, type GuardName } from '../fencing/poses'
+import { inGuard, millPhases, pose, type GuardName } from '../fencing/poses'
 import type { FightOption, FightState, Rating, RoleFrame, StateId } from './types'
 
 /**
@@ -7,6 +7,11 @@ import type { FightOption, FightState, Rating, RoleFrame, StateId } from './type
  */
 
 // ── Позы ─────────────────────────────────────────────────────────────
+/** Мельница с шагом вперёд на каждый удар */
+const MILL = millPhases(0, true)
+/** Мельница продолжается на месте, куда боец уже надвинулся */
+const MILLC = millPhases(0.6)
+
 const P = {
   neutral: inGuard('neutral'),
   vomTag: inGuard('vomTagShoulder'),
@@ -76,6 +81,11 @@ const P = {
   scheitelBreak: pose({ leg: 'right', x: 0.45, hilt: [0.62, 1.5, 0], pitch: 5, lean: 14, torsoYaw: -8 }),
   ansetzenLow: pose({ x: 0.5, hilt: [0.62, 1.22, 0.06], pitch: 8, yaw: -4, lean: 14, torsoYaw: 10 }),
 
+  nachreisenShort: pose({ leg: 'right', x: 0.05, hilt: [0.55, 1.5, 0], pitch: 2, lean: 14, torsoYaw: -8 }),
+  blockClose: pose({ x: 0.45, hilt: [0.3, 1.75, 0.02], pitch: 8, yaw: -75, roll: 90, lean: 2, torsoYaw: 8 }),
+  langortThrust: pose({ x: 0.0, hilt: [0.66, 1.4, 0.02], pitch: -4, lean: 16, torsoYaw: 4 }),
+  stepInto: pose({ leg: 'right', x: 0.6, hilt: [0.35, 1.1, 0.08], pitch: 30, yaw: -6, lean: 10, torsoYaw: -6 }),
+
   throwIn: pose({ leg: 'right', x: 0.8, height: 0.74, hilt: [0.2, 1.5, 0.1], pitch: 70, yaw: 6, lean: 24, torsoYaw: -6 }),
   throwDone: pose({ leg: 'right', x: 1.0, height: 0.76, hilt: [0.05, 1.45, -0.1], pitch: 120, yaw: 10, lean: 20, torsoYaw: -20 }),
   thrown: pose({ leg: 'right', x: 0.15, height: 0.8, hilt: [0.2, 1.75, 0], pitch: 80, lean: -22, torsoYaw: -6, wide: 0.8 })
@@ -90,6 +100,64 @@ export const FIGHT: Record<StateId, FightState> = {
     text: 'Бойцы на дистанции в своих стойках. Кто первым начнёт действие — получает инициативу (Vor). Что лучше делать, зависит от стойки противника.',
     // Варианты строятся из стоек бойцов — см. startOptions()
     options: []
+  },
+
+  windmill: {
+    id: 'windmill',
+    actor: 'B',
+    title: 'Противник крутит мельницу',
+    text: 'Меч {A} непрерывно вращается восьмёркой и идёт вперёд: любой шаг навстречу встречает клинок. Но пока клинок описывает дугу, линия посередине на мгновение открыта.',
+    options: [
+      {
+        id: 'stich',
+        label: 'Укол в круг',
+        technique: 'stich',
+        rating: 'best',
+        why: 'Остриё по прямой короче любой дуги: укол входит в момент, когда клинок {A} уходит назад, и {B} при этом остаётся на дистанции.',
+        next: 'hitB',
+        frames: [
+          { A: MILLC.backL, B: P.langortThrust, caption: '{B} колет, пока клинок {A} уходит назад', dur: 0.3, hold: 0.7, hit: 'B' }
+        ]
+      },
+      {
+        id: 'nachreisen',
+        label: 'Удар вдогонку (Nachreisen)',
+        technique: 'nachreisen',
+        rating: 'good',
+        why: 'Поймав ритм, можно ударить сверху, пока клинок {A} на нижней половине круга. Нужен точный тайминг — ошибка на долю секунды встречает следующий удар.',
+        next: 'hitB',
+        frames: [
+          { A: MILLC.backR, B: P.nachreisenShort, caption: '{B} бьёт сверху, когда меч {A} внизу', dur: 0.35, hold: 0.7, hit: 'B' }
+        ]
+      },
+      {
+        id: 'retreat',
+        label: 'Отступить',
+        rating: 'risky',
+        why: 'Безопасно: мельница не достаёт. Но {A} продолжает давить и сохраняет инициативу.',
+        next: 'start',
+        frames: [{ A: MILLC.upR, B: P.back, caption: '{B} отходит от вращающегося клинка', dur: 0.35, hold: 0.3 }]
+      },
+      {
+        id: 'stepIn',
+        label: 'Шагнуть навстречу',
+        rating: 'bad',
+        why: 'Шаг в мельницу встречает очередной удар: именно этого она и ждёт.',
+        next: 'hitA',
+        frames: [{ A: MILLC.cutL, B: P.stepInto, caption: '{B} шагает вперёд и попадает под удар', dur: 0.3, hold: 0.7, hit: 'A' }]
+      },
+      {
+        id: 'block',
+        label: 'Подставить клинок',
+        rating: 'bad',
+        why: 'Блок закрывает одну сторону, а следующий удар мельницы уже идёт с другой.',
+        next: 'hitA',
+        frames: [
+          { A: MILLC.upL, B: P.blockClose, caption: '{B} ставит блок…', dur: 0.25, hold: 0.05 },
+          { A: MILLC.cutL, B: P.blockClose, caption: '…а удар приходит с другой стороны', dur: 0.3, hold: 0.7, hit: 'A' }
+        ]
+      }
+    ]
   },
 
   broken: {
@@ -750,6 +818,24 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
     frames: [
       ...prep(att, LOW, 'wechsel', '{A} опускает меч в Wechsel'),
       { A: P.unterMid, caption: '{A} бьёт снизу', dur: 0.35, hold: 0.1 }
+    ]
+  })
+
+  out.push({
+    id: 'muehle',
+    label: HIGH.includes(att) ? 'Крутить мельницу' : 'Крутить мельницу (через Vom Tag)',
+    technique: 'muehle',
+    rating: 'risky',
+    why: 'Мельница держит противника на дистанции и давит на него, но пока клинок описывает дугу, середина открыта для укола.',
+    next: 'windmill',
+    frames: [
+      ...prep(att, HIGH, 'vomTagShoulder', '{A} поднимает меч'),
+      { A: MILL.cutR, caption: '{A} начинает мельницу: удар справа…', dur: 0.3, hold: 0 },
+      { A: MILL.backL, caption: '…клинок уходит назад…', dur: 0.3, hold: 0 },
+      { A: MILL.upL, caption: '…над левым плечом…', dur: 0.3, hold: 0 },
+      { A: MILL.cutL, caption: '…удар слева с шагом…', dur: 0.3, hold: 0 },
+      { A: MILL.backR, caption: '…и вращение продолжается', dur: 0.3, hold: 0 },
+      { A: MILL.upR, caption: '{A} надвигается мельницей', dur: 0.3, hold: 0.1 }
     ]
   })
 

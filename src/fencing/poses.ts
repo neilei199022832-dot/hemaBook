@@ -71,3 +71,27 @@ export const inGuard = (name: GuardName, extra: Partial<PoseInput> = {}): Pose =
 
 /** Противник в нейтральной средней стойке */
 export const oppIdle = (extra: Partial<PoseInput> = {}) => inGuard('neutral', extra)
+
+/**
+ * Мельница (восьмёрка перед собой): шесть фаз одного оборота.
+ * Угол клинка (pitch) растёт непрерывно — каждая фаза продолжает вращение предыдущей.
+ * advance — со шагом на каждый удар (true) или на месте (false).
+ */
+export function millPhases(x = 0, advance = false) {
+  const step = advance ? 0.3 : 0
+  const legR = advance ? 'right' : 'left'
+  return {
+    /** Удар справа сверху по диагонали */
+    cutR: pose({ leg: legR, x: x + step, hilt: [0.42, 1.36, 0.02], pitch: -22, yaw: -30, roll: 30, lean: 8, torsoYaw: -8 }),
+    /** Клинок уходит назад мимо левого бедра */
+    backL: pose({ leg: legR, x: x + step, hilt: [0.3, 1.45, -0.06], pitch: -140, yaw: 40, roll: 30, lean: 4, torsoYaw: -16 }),
+    /** Клинок поднимается над левым плечом */
+    upL: pose({ leg: legR, x: x + step, hilt: [0.16, 1.62, -0.08], pitch: -250, yaw: 40, roll: -30, lean: 2, torsoYaw: -20 }),
+    /** Удар слева сверху по диагонали */
+    cutL: pose({ leg: 'left', x: x + 2 * step, hilt: [0.42, 1.36, -0.02], pitch: -380, yaw: 30, roll: -30, lean: 8, torsoYaw: 10 }),
+    /** Клинок уходит назад мимо правого бедра */
+    backR: pose({ leg: 'left', x: x + 2 * step, hilt: [0.3, 1.45, 0.1], pitch: -500, yaw: -40, roll: -30, lean: 4, torsoYaw: 18 }),
+    /** Клинок поднимается над правым плечом — и снова удар */
+    upR: pose({ leg: 'left', x: x + 2 * step, hilt: [0.14, 1.62, 0.2], pitch: -610, yaw: -40, roll: 30, lean: 2, torsoYaw: 22 })
+  }
+}

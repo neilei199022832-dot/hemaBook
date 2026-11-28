@@ -44,6 +44,13 @@ const meyer = (section: keyof typeof MEYER_SECTIONS): SourceRef => ({
   url: `${MEYER_PAGE}#${MEYER_SECTIONS[section].anchor}`
 })
 
+/** Ранняя рукопись Мейера (1561): удары с проводом клинка вокруг головы и «кружение» */
+const meyer1561: SourceRef = {
+  treatise: 'Joachim Meyer, рукопись 1561 (Veldenz) — меч',
+  folio: 'Part One: Winding Cut, Circling',
+  url: `${MEYER_PAGE}#Part_One`
+}
+
 const danzig: SourceRef = {
   treatise: 'Peter von Danzig (Cod. 44 A 8)',
   url: DANZIG_PAGE
@@ -73,6 +80,8 @@ export const SOURCES: Record<string, SourceRef[]> = {
   zwerchhau: [ringeck('The crosswise cut with its plays', 49), meyer('cuts'), danzig],
   schielhau: [ringeck('The cockeyed cut with its plays', 58), meyer('cuts'), danzig],
   scheitelhau: [ringeck('This is the part cut with its plays', 63), meyer('cuts'), danzig],
+
+  muehle: [meyer1561, meyer('cuts')],
 
   // Уколы
   stich: [ringeck('About the four openings', 36), meyer('openings')],

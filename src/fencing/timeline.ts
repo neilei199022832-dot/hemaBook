@@ -36,8 +36,11 @@ function buildSegments(scene: Scene) {
     time += move + hold
   }
   if (f.length > 1) {
-    segs.push({ from: f.length - 1, to: 0, start: time, move: RETURN_DUR, hold: END_PAUSE })
-    time += RETURN_DUR + END_PAUSE
+    // Бесшовный цикл (мельница): последний кадр плавно переходит в первый без паузы
+    const move = scene.seamless ? (f[0].dur ?? DEFAULT_DUR) : RETURN_DUR
+    const hold = scene.seamless ? 0 : END_PAUSE
+    segs.push({ from: f.length - 1, to: 0, start: time, move, hold })
+    time += move + hold
   }
   return { segs, total: time }
 }
@@ -56,14 +59,25 @@ export const sceneDuration = (scene: Scene) => segmentsOf(scene).total
 
 const lerp2 = (a: Vec2, b: Vec2, t: number): Vec2 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
 
+/**
+ * Интерполяция угла. Обычно — как есть (так задаются дуги больше 180°, например замах из Zornhut).
+ * Если разница больше полного оборота, она сводится к ближайшей: это нужно после непрерывного
+ * вращения (мельница), чтобы клинок не прокручивался назад лишние обороты.
+ */
+const lerpAngle = (a: number, b: number, t: number) => {
+  let d = b - a
+  if (Math.abs(d) > 360) d = ((((d + 180) % 360) + 360) % 360) - 180
+  return a + d * t
+}
+
 export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   return {
     pelvis: lerp3(a.pelvis, b.pelvis, t),
     torsoYaw: lerp(a.torsoYaw, b.torsoYaw, t),
     lean: lerp(a.lean, b.lean, t),
     hilt: lerp3(a.hilt, b.hilt, t),
-    pitch: lerp(a.pitch, b.pitch, t),
-    yaw: lerp(a.yaw, b.yaw, t),
+    pitch: lerpAngle(a.pitch, b.pitch, t),
+    yaw: lerpAngle(a.yaw, b.yaw, t),
     roll: lerp(a.roll ?? 0, b.roll ?? 0, t),
     lf: lerp2(a.lf, b.lf, t),
     rf: lerp2(a.rf, b.rf, t)
