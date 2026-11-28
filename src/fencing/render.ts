@@ -1,11 +1,17 @@
 import type { Drawable, Paint, Scene, Vec2, Vec3 } from './types'
 import { BODY, solveSkeleton, type Skeleton } from './rig'
-import { DEG, add, mul, sub } from './math'
+import { DEG, add, mul, norm, sub } from './math'
 import { samplePose } from './timeline'
 
 /** Камера: чуть спереди-справа от ученика и немного сверху */
-const CAM_YAW = 20 * DEG
-const CAM_PITCH = 9 * DEG
+let CAM_YAW = 20 * DEG
+let CAM_PITCH = 9 * DEG
+
+/** Смена ракурса (для отладочных видов спереди/сверху) */
+export function setCamera(yawDeg: number, pitchDeg: number) {
+  CAM_YAW = yawDeg * DEG
+  CAM_PITCH = pitchDeg * DEG
+}
 /** Пикселей на метр */
 export const SCALE = 160
 
@@ -97,7 +103,22 @@ function figure(sk: Skeleton, isOpp: boolean, distance: number, paints: FigurePa
     depth: center - 0.003,
     stroke: OUTLINE
   })
-  seg(add(sk.pelvis, mul(sk.spine, 0.02)), sk.chest, 0.3, 'cloth')
+  // Торс — трапеция от плеч к поясу + объём вдоль позвоночника. Сначала общий контур,
+  // затем заливка: так нет лишних линий внутри силуэта
+  const rightV = norm(sub(sk.shoulderR, sk.shoulderL))
+  const torsoPts = [
+    add(sk.chest, mul(rightV, -0.17)),
+    add(sk.chest, mul(rightV, 0.17)),
+    add(add(sk.pelvis, mul(sk.spine, 0.04)), mul(rightV, 0.135)),
+    add(add(sk.pelvis, mul(sk.spine, 0.04)), mul(rightV, -0.135))
+  ].map((p) => W(p).s)
+  const spineA = W(add(sk.pelvis, mul(sk.spine, 0.04))).s
+  const spineB = W(sk.chest).s
+  const tw = 0.27 * SCALE
+  out.push({ kind: 'line', pts: [spineA, spineB], width: tw + 2 * OUTLINE, paint: 'outline', depth: center })
+  out.push({ kind: 'poly', pts: torsoPts, paint: 'outline', depth: center + 0.0001, stroke: OUTLINE * 2 })
+  out.push({ kind: 'line', pts: [spineA, spineB], width: tw, paint: paints.cloth, depth: center + 0.0002 })
+  out.push({ kind: 'poly', pts: torsoPts, paint: paints.cloth, depth: center + 0.0003 })
   const beltC = add(sk.pelvis, mul(sk.spine, 0.07))
   seg(add(beltC, mul(sk.faceDir, -0.13)), add(beltC, mul(sk.faceDir, 0.13)), 0.035, 'dark', 0.003)
 

@@ -264,8 +264,9 @@ onBeforeUnmount(() => {
 
     <div class="grid gap-4 lg:grid-cols-[1fr_400px] lg:gap-6">
       <!-- Сцена и разбор: на телефоне сцена прилипает к верху, пока выбираешь ход -->
-      <div class="contents lg:sticky lg:top-0 lg:flex lg:flex-col lg:gap-4 lg:self-start">
-        <div v-if="replayOpen && isOver" class="card self-start p-3 sm:p-4">
+      <div class="contents lg:sticky lg:top-0 lg:flex lg:flex-col lg:gap-4 lg:self-start ">
+        
+        <div v-if="replayOpen && isOver" class="card self-start p-3 sm:p-4 ">
           <div class="mb-3 flex items-center justify-between gap-2">
             <h2 class="flex items-center gap-2 font-semibold">
               <Film class="size-5 text-primary" /> Повтор боя
@@ -276,7 +277,7 @@ onBeforeUnmount(() => {
         </div>
         <div
           v-else
-          class="card sticky top-0 z-20 -mx-1 self-start p-2 shadow-lg sm:mx-0 sm:p-4 lg:static lg:shadow-sm"
+          class="card sticky top-0 z-20 -mx-1 self-start p-2 shadow-lg sm:mx-0 sm:p-4 lg:static lg:shadow-sm w-full"
         >
           <FencingScene
             :key="sceneKey"

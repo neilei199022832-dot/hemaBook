@@ -4,7 +4,7 @@ import { useMediaQuery } from '@vueuse/core'
 import { Pause, Play, Snail } from 'lucide-vue-next'
 import type { Scene } from '@/fencing/types'
 import { samplePose } from '@/fencing/timeline'
-import SceneCanvas from '@/components/SceneCanvas.vue'
+import SceneView from '@/components/SceneView.vue'
 import { timeOfFrame } from '@/fencing/timeline'
 
 const props = withDefaults(
@@ -93,7 +93,7 @@ defineExpose({ slow })
       @mouseleave="hovered = false"
       @click="active === undefined && (tapped = !tapped)"
     >
-      <SceneCanvas :scene="scene" :time="time" :trail="playing" />
+      <SceneView :scene="scene" :time="time" :trail="playing" :allow3d="!compact" />
 
       <div
         v-if="!playing && !once && !(compact && touch)"

@@ -1,5 +1,5 @@
 import type { Pose, Vec3 } from './types'
-import { DEG, add, cross, mul, norm, rotateAround, solveTwoBone } from './math'
+import { DEG, add, cross, dot, len, mul, norm, rotateAround, solveTwoBone, sub } from './math'
 
 /** Пропорции фигуры, метры */
 export const BODY = {
@@ -69,6 +69,84 @@ function elbowPole(shoulder: Vec3, hand: Vec3, outward: Vec3, forward: Vec3): Ve
   return norm(add(mul(low, 1 - k), mul(high, k)))
 }
 
+/** Тело как препятствие для рук: эллиптический корпус и голова */
+interface BodyVolume {
+  pelvis: Vec3
+  spine: Vec3
+  right: Vec3
+  fwd: Vec3
+  head: Vec3
+}
+
+/** Насколько точка заходит внутрь тела (0 — снаружи) с учётом толщины руки */
+function penetration(p: Vec3, b: BodyVolume) {
+  const local = sub(p, b.pelvis)
+  const y = dot(local, b.spine)
+  let pen = 0
+  if (y > -0.12 && y < BODY.torso + 0.06) {
+    const x = dot(local, b.right) / 0.21
+    const z = dot(local, b.fwd) / 0.165
+    const q = x * x + z * z
+    if (q < 1) pen = 1 - q
+  }
+  const rh = BODY.headR + 0.05
+  const dh = len(sub(p, b.head))
+  if (dh < rh) pen = Math.max(pen, (rh - dh) / rh)
+  return pen
+}
+
+/** Сумма проникновений вдоль руки (от середины плеча до кисти) + штраф за локоть за спиной */
+function armCost(shoulder: Vec3, elbow: Vec3, hand: Vec3, b: BodyVolume) {
+  let c = Math.max(0, -dot(sub(elbow, shoulder), b.fwd) - 0.1) * 3
+  for (const t of [0.45, 0.7, 1]) c += penetration(add(shoulder, mul(sub(elbow, shoulder), t)), b)
+  for (const t of [0.25, 0.5, 0.75]) c += penetration(add(elbow, mul(sub(hand, elbow), t)), b)
+  return c
+}
+
+const SWIVEL = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90, 110, -110, 130, -130, 150, -150, 180]
+
+/**
+ * Рука двухзвенной IK, которая не проходит сквозь тело: локоть поворачивается вокруг оси
+ * плечо–кисть (как в реальном суставе), пока рука не выйдет из корпуса и головы.
+ */
+function solveArm(shoulder: Vec3, target: Vec3, pole: Vec3, b: BodyVolume) {
+  const axis = norm(sub(target, shoulder))
+  let best = solveTwoBone(shoulder, target, BODY.upperArm, BODY.forearm, pole)
+  let bestCost = armCost(shoulder, best.joint, best.end, b)
+  if (bestCost === 0) return best
+  for (const a of SWIVEL.slice(1)) {
+    const p = rotateAround(pole, axis, a * DEG)
+    const r = solveTwoBone(shoulder, target, BODY.upperArm, BODY.forearm, p)
+    const c = armCost(shoulder, r.joint, r.end, b)
+    if (c < bestCost - 1e-6) {
+      best = r
+      bestCost = c
+      if (c === 0) break
+    }
+  }
+  return best
+}
+
+/**
+ * Плечевой пояс подвижен: плечо приподнимается, когда рука поднята, выдвигается за
+ * вытянутой рукой и вперёд, когда рука тянется через корпус.
+ */
+function shoulderOffset(shoulder: Vec3, target: Vec3, outward: Vec3, facing: Vec3): Vec3 {
+  const r = sub(target, shoulder)
+  const reach = len(r)
+  const elevate = Math.min(1, Math.max(0, r[1] / 0.45)) * 0.05
+  const protract = Math.min(0.07, Math.max(0, reach - BODY.upperArm - BODY.forearm + 0.12) * 0.6)
+  const across = Math.min(1, Math.max(0, -dot(r, outward) / 0.3)) * 0.05
+  return add(add([0, elevate, 0], mul(norm(r), protract)), mul(facing, across))
+}
+
+/** Направление носка: передняя стопа почти вперёд, задняя развёрнута наружу */
+function toeDir(self: Vec3, other: Vec3, outwardSign: number): Vec3 {
+  const w = Math.min(1, Math.max(0, (self[0] - other[0]) / 0.3 * 0.5 + 0.5))
+  const angle = (55 + (10 - 55) * w) * DEG
+  return [Math.cos(angle), 0, outwardSign * Math.sin(angle)]
+}
+
 /** Поднимает стопу при шаге: lift — высота подъёма каждой стопы */
 export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skeleton {
   const B = BODY
@@ -98,13 +176,13 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
   const hipR = add(pelvis, mul(hipRight, B.hipHalf))
   const footL: Vec3 = [pose.lf[0], B.footY + lift[0], pose.lf[1]]
   const footR: Vec3 = [pose.rf[0], B.footY + lift[1], pose.rf[1]]
-  const kneePoleL: Vec3 = [1, 0, -0.25]
-  const kneePoleR: Vec3 = [1, 0, 0.25]
-  const legL = solveTwoBone(hipL, footL, B.thigh, B.shin, kneePoleL)
-  const legR = solveTwoBone(hipR, footR, B.thigh, B.shin, kneePoleR)
-  // Носки: левая стопа смотрит вперёд, задняя правая — развёрнута наружу
-  const toeL = add(legL.end, [0.14, -0.02, -0.02])
-  const toeR = add(legR.end, [0.1, -0.02, 0.1])
+  // Носки по стойке, колени — по направлению носков
+  const toeDirL = toeDir(footL, footR, -1)
+  const toeDirR = toeDir(footR, footL, 1)
+  const legL = solveTwoBone(hipL, footL, B.thigh, B.shin, add(toeDirL, [0.3, 0, 0]))
+  const legR = solveTwoBone(hipR, footR, B.thigh, B.shin, add(toeDirR, [0.3, 0, 0]))
+  const toeL = add(legL.end, add(mul(toeDirL, 0.15), [0, -0.02, 0]))
+  const toeR = add(legR.end, add(mul(toeDirR, 0.15), [0, -0.02, 0]))
 
   // Меч
   const dir = bladeDir(pose.pitch, pose.yaw)
@@ -123,8 +201,12 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
   // Хват: правая у гарды, левая у навершия
   const handTargetR = add(hilt, mul(dir, -0.045))
   const handTargetL = add(hilt, mul(dir, -0.19))
-  const armR = solveTwoBone(shoulderR, handTargetR, B.upperArm, B.forearm, elbowPole(shoulderR, handTargetR, right, facing))
-  const armL = solveTwoBone(shoulderL, handTargetL, B.upperArm, B.forearm, elbowPole(shoulderL, handTargetL, mul(right, -1), facing))
+  const fwd = norm(cross(right, spine))
+  const volume: BodyVolume = { pelvis, spine, right, fwd: dot(fwd, facing) < 0 ? mul(fwd, -1) : fwd, head }
+  const shR = add(shoulderR, shoulderOffset(shoulderR, handTargetR, right, facing))
+  const shL = add(shoulderL, shoulderOffset(shoulderL, handTargetL, mul(right, -1), facing))
+  const armR = solveArm(shR, handTargetR, elbowPole(shR, handTargetR, right, facing), volume)
+  const armL = solveArm(shL, handTargetL, elbowPole(shL, handTargetL, mul(right, -1), facing), volume)
 
   return {
     pelvis,
@@ -136,8 +218,8 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
     footR: legR.end,
     toeL,
     toeR,
-    shoulderL,
-    shoulderR,
+    shoulderL: shL,
+    shoulderR: shR,
     neck,
     head,
     face,

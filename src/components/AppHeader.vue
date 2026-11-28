@@ -3,6 +3,7 @@ import { RouterLink } from 'vue-router'
 import { Gamepad2, House, Shield, Swords } from 'lucide-vue-next'
 import { RouteName } from '@/models/RouteName'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import RenderModeToggle from '@/components/RenderModeToggle.vue'
 import TraditionFilter from '@/components/TraditionFilter.vue'
 
 const links = [
@@ -38,6 +39,7 @@ const links = [
 
       <div class="ml-auto flex items-center gap-1 sm:gap-2">
         <TraditionFilter />
+        <RenderModeToggle />
         <ThemeSwitcher />
       </div>
     </div>

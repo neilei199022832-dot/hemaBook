@@ -5,7 +5,7 @@ import type { Scene } from '@/fencing/types'
 import { samplePose, timeOfFrame } from '@/fencing/timeline'
 import type { ReplayMark } from '@/stores/simulator'
 import { RATING_LABEL } from '@/simulator/graph'
-import SceneCanvas from '@/components/SceneCanvas.vue'
+import SceneView from '@/components/SceneView.vue'
 
 const props = defineProps<{ scene: Scene; marks: ReplayMark[] }>()
 
@@ -36,7 +36,7 @@ const currentMove = computed(() => {
 })
 const caption = computed(() => {
   const f = samplePose(props.scene, Math.min(time.value, end.value - 0.001)).frame
-  return props.scene.frames[f]?.caption ?? ''
+  return props.scene.frames[f]?.caption || props.marks[currentMove.value]?.move.option.label || ''
 })
 
 // ── Проигрывание ──
@@ -110,7 +110,7 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
 <template>
   <div class="flex flex-col gap-3">
     <div class="aspect-[16/9] cursor-pointer select-none" @click="toggle">
-      <SceneCanvas :scene="scene" :time="time" />
+      <SceneView :scene="scene" :time="time" />
     </div>
 
     <!-- Подпись текущего шага -->

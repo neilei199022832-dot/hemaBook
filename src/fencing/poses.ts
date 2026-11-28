@@ -52,7 +52,7 @@ export function pose(p: PoseInput): Pose {
 export const GUARD = {
   neutral: { hilt: [0.33, 1.02, 0.08] as Vec3, pitch: 30, yaw: -5 },
   vomTag: { hilt: [0.02, 1.78, 0.06] as Vec3, pitch: 98, yaw: 0, lean: 2 },
-  vomTagShoulder: { hilt: [0.02, 1.48, 0.24] as Vec3, pitch: 112, yaw: 6, torsoYaw: 22, lean: 2 },
+  vomTagShoulder: { hilt: [0.2, 1.52, 0.3] as Vec3, pitch: 108, yaw: 6, torsoYaw: 22, lean: 2 },
   ochs: { hilt: [0.16, 1.6, 0.2] as Vec3, pitch: -10, yaw: -12, torsoYaw: 22 },
   pflug: { hilt: [0.2, 1.0, 0.2] as Vec3, pitch: 24, yaw: -12, torsoYaw: 18 },
   alber: { hilt: [0.36, 0.86, 0.04] as Vec3, pitch: -42, yaw: -2, lean: 8 },
