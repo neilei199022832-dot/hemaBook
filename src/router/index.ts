@@ -53,6 +53,18 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default, title: 'Связки' }
     },
     {
+      path: '/quiz',
+      name: RouteName.QuizPage,
+      component: () => import('@/views/QuizView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Самопроверка' }
+    },
+    {
+      path: '/compare',
+      name: RouteName.ComparePage,
+      component: () => import('@/views/CompareView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Сравнение школ' }
+    },
+    {
       path: '/grips',
       name: RouteName.GripsPage,
       component: () => import('@/views/GripsView.vue'),

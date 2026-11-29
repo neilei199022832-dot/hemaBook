@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { Activity, Pause, Play, Snail, Spline } from 'lucide-vue-next'
+import { Activity, ChevronLeft, ChevronRight, Pause, Play, Snail, Spline } from 'lucide-vue-next'
+import { segmentsOf } from '@/fencing/timeline'
 import { frontWeight } from '@/fencing/mistakes'
 import { CHAIN_LABEL, CHAIN_PARTS, chainAt } from '@/fencing/chain'
 import type { Scene } from '@/fencing/types'
@@ -47,11 +48,18 @@ const onceEnd = computed(() => {
 const time = ref(posterTime.value)
 
 let raf = 0
+/** Продолжить цикл с текущего места, а не с начала */
+let keepTime = false
 let last = 0
 const tick = (now: number) => {
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
   time.value += dt * (slow.value ? 0.4 : 1)
+  // Режим одного действия: доиграть его и остановиться на последнем кадре
+  if (stepEnd.value !== null && time.value >= stepEnd.value) {
+    time.value = stepEnd.value
+    return
+  }
   if (props.once && time.value >= onceEnd.value) {
     time.value = onceEnd.value
     emit('finished')
@@ -60,12 +68,46 @@ const tick = (now: number) => {
   raf = requestAnimationFrame(tick)
 }
 
+// ── Переключение между действиями ──
+/** Конец выбранного действия; null — обычный цикл */
+const stepEnd = ref<number | null>(null)
+const stepMode = computed(() => stepEnd.value !== null)
+/** Показывать анимацию, а не постер */
+const shown = computed(() => playing.value || stepMode.value)
+
+function startRaf() {
+  cancelAnimationFrame(raf)
+  last = performance.now()
+  raf = requestAnimationFrame(tick)
+}
+/** Проиграть одно действие (переход в кадр i) и остановиться */
+function playStep(i: number) {
+  const { segs } = segmentsOf(props.scene)
+  const seg = segs.find((s) => s.to === i && s.from === Math.max(0, i - 1)) ?? segs[0]
+  time.value = seg.start
+  stepEnd.value = seg.start + seg.move + Math.min(seg.hold, 0.6)
+  startRaf()
+}
+/** Играть / пауза; из режима действия — продолжить весь цикл с текущего места */
+function togglePlay() {
+  if (stepMode.value) {
+    stepEnd.value = null
+    keepTime = true
+    tapped.value = true
+    startRaf()
+    return
+  }
+  tapped.value = !tapped.value
+}
+
 watch(
   playing,
   (on) => {
+    if (stepMode.value) return
     cancelAnimationFrame(raf)
     if (on) {
-      time.value = 0
+      if (!keepTime) time.value = 0
+      keepTime = false
       last = performance.now()
       raf = requestAnimationFrame(tick)
     } else {
@@ -77,6 +119,7 @@ watch(
 watch(
   () => props.scene,
   () => {
+    stepEnd.value = null
     if (!playing.value) time.value = posterTime.value
   }
 )
@@ -113,8 +156,22 @@ const steps = computed(() =>
   props.scene.frames.map((f, i) => ({ i, caption: f.caption })).filter((s) => s.caption)
 )
 const current = computed(() =>
-  playing.value ? samplePose(props.scene, time.value).frame : (props.scene.poster ?? 0)
+  shown.value ? samplePose(props.scene, time.value).frame : (props.scene.poster ?? 0)
 )
+/** Позиция текущего действия в списке шагов */
+const currentStep = computed(() => {
+  let k = 0
+  steps.value.forEach((s, n) => {
+    if (s.i <= current.value) k = n
+  })
+  return k
+})
+function stepBy(d: number) {
+  if (!steps.value.length) return
+  const from = shown.value ? currentStep.value : -1
+  const n = Math.min(steps.value.length - 1, Math.max(0, from + d))
+  playStep(steps.value[n].i)
+}
 
 defineExpose({ slow })
 </script>
@@ -126,9 +183,9 @@ defineExpose({ slow })
       :class="compact ? 'h-full' : 'aspect-[16/9]'"
       @mouseenter="hovered = true"
       @mouseleave="hovered = false"
-      @click="active === undefined && (tapped = !tapped)"
+      @click="active === undefined && togglePlay()"
     >
-      <SceneView :scene="scene" :time="time" :trail="playing" :allow3d="!compact" :chain="!!chain && playing" :paths="paths && playing" />
+      <SceneView :scene="scene" :time="time" :trail="shown" :allow3d="!compact" :chain="!!chain && playing" :paths="paths && playing" />
 
       <!-- Легенда траекторий -->
       <div
@@ -158,7 +215,7 @@ defineExpose({ slow })
       </div>
 
       <div
-        v-if="!playing && !once && !(compact && touch)"
+        v-if="!shown && !once && !(compact && touch)"
         class="pointer-events-none absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-surface-elevated/90 px-2 py-1 text-xs text-content-tertiary shadow-sm"
       >
         <Play class="size-3" /> {{ touch ? 'нажмите' : compact ? 'наведите' : 'наведите или нажмите' }}
@@ -180,8 +237,14 @@ defineExpose({ slow })
         <li
           v-for="(s, n) in steps"
           :key="s.i"
-          class="flex gap-3 rounded-md px-3 py-1.5 text-sm transition-colors"
-          :class="s.i === current ? 'bg-primary-muted text-content' : 'hidden text-content-tertiary sm:flex'"
+          class="flex cursor-pointer gap-3 rounded-md px-3 py-1.5 text-sm transition-colors"
+          :class="
+            s.i === current
+              ? 'bg-primary-muted text-content'
+              : 'hidden text-content-tertiary hover:bg-surface-hover hover:text-content sm:flex'
+          "
+          :title="'Показать это действие'"
+          @click="playStep(s.i)"
         >
           <span class="w-4 shrink-0 font-semibold" :class="s.i === current ? 'text-primary' : ''">
             {{ n + 1 }}
@@ -190,10 +253,30 @@ defineExpose({ slow })
         </li>
       </ol>
       <div v-if="active === undefined" class="flex flex-wrap gap-2">
-        <button class="btn-ghost border border-border-default px-3 py-1.5 text-sm" @click="tapped = !tapped">
-          <Pause v-if="tapped" class="size-4" />
+        <div class="flex">
+          <button
+            class="btn-ghost rounded-r-none border border-border-default px-2 py-1.5"
+            :disabled="steps.length < 2"
+            title="Предыдущее действие"
+            aria-label="Предыдущее действие"
+            @click="stepBy(-1)"
+          >
+            <ChevronLeft class="size-4" />
+          </button>
+          <button
+            class="btn-ghost rounded-l-none border border-l-0 border-border-default px-2 py-1.5"
+            :disabled="steps.length < 2"
+            title="Следующее действие"
+            aria-label="Следующее действие"
+            @click="stepBy(1)"
+          >
+            <ChevronRight class="size-4" />
+          </button>
+        </div>
+        <button class="btn-ghost border border-border-default px-3 py-1.5 text-sm" @click="togglePlay">
+          <Pause v-if="tapped && !stepMode" class="size-4" />
           <Play v-else class="size-4" />
-          {{ tapped ? 'Пауза' : 'Играть' }}
+          {{ tapped && !stepMode ? 'Пауза' : 'Играть' }}
         </button>
         <button
           class="btn border border-border-default px-3 py-1.5 text-sm"

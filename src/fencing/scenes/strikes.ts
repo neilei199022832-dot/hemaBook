@@ -149,7 +149,7 @@ export const strikeScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('vomTagShoulder'), opp: inGuard('langort'), hold: 0.8, caption: 'Противник держит остриё вперёд (Langort / Pflug)' },
+      { me: inGuard('vomTagShoulder'), opp: inGuard('langort'), hold: 0.8, caption: 'Противник в Langort: остриё вперёд' },
       {
         me: pose({ leg: 'right', x: 0.6, hilt: [0.55, 1.62, 0.04], pitch: -22, yaw: 6, roll: 180, lean: 12, torsoYaw: -6 }),
         opp: pose({ hilt: [0.6, 1.22, 0.02], pitch: -18, yaw: 14, lean: 10, torsoYaw: 4 }),

@@ -363,6 +363,7 @@ const ARCH: Record<Archetype, Base> = {
 
 const BY_ID: Record<string, Archetype> = {
   // Стойки
+  neutral: 'guardPoint',
   'vom-tag': 'guardHigh',
   ochs: 'guardPoint',
   pflug: 'guardPoint',

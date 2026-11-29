@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, Shield, Swords, Gamepad2, ListOrdered } from 'lucide-vue-next'
+import { ArrowRight, Shield, Swords, Gamepad2, ListOrdered, GraduationCap, Columns2 } from 'lucide-vue-next'
 import { PRESETS } from '@/combos/presets'
 import { RouteName } from '@/models/RouteName'
 import { useHemaStore } from '@/stores/hema'
@@ -41,6 +41,20 @@ const sections = computed(() => [
     title: 'Эмулятор боя',
     text: 'Пошаговый поединок: выбирайте действия и ответы, а эмулятор подскажет, что лучше.',
     count: null
+  },
+  {
+    to: { name: RouteName.QuizPage },
+    icon: GraduationCap,
+    title: 'Самопроверка',
+    text: 'Узнайте приём по анимации, вспомните, что ломает стойку и против чего работает удар.',
+    count: null
+  },
+  {
+    to: { name: RouteName.ComparePage },
+    icon: Columns2,
+    title: 'Сравнение школ',
+    text: 'Стойки и приёмы Лихтенауэра и Мейера рядом с их аналогами у Фиоре.',
+    count: null
   }
 ])
 </script>
@@ -65,7 +79,7 @@ const sections = computed(() => [
       </div>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <RouterLink
         v-for="s in sections"
         :key="s.title"

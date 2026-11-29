@@ -10,6 +10,7 @@ import { scenes } from './scenes'
 
 /** id стойки в учебнике → поза движка */
 export const GUARD_POSE: Record<string, GuardName> = {
+  neutral: 'neutral',
   'vom-tag': 'vomTag',
   ochs: 'ochs',
   pflug: 'pflug',
@@ -32,7 +33,8 @@ export const GUARD_POSE: Record<string, GuardName> = {
   'posta-frontale': 'frontale'
 }
 
-const GUARD_NAME: Record<string, string> = {
+export const GUARD_NAME: Record<string, string> = {
+  neutral: 'средней стойке',
   'vom-tag': 'Vom Tag',
   ochs: 'Ochs',
   pflug: 'Pflug',
@@ -155,4 +157,34 @@ export function sceneFor(termId: string, guard?: string | null): Scene | undefin
       : { ...f, me: g }
   })
   return { ...base, frames }
+}
+
+// ── Стойка противника ────────────────────────────────────────────────
+
+/** В какой стойке противник стоит в начале сцены (по точному совпадению позы) */
+export function detectOppGuard(scene: Scene): string | null {
+  const opp = scene.frames[0]?.opp
+  if (!opp) return null
+  for (const [id, g] of Object.entries(GUARD_POSE)) if (same(opp, inGuard(g))) return id
+  return null
+}
+
+/**
+ * Та же сцена, но противник стоит в другой стойке: заменяются все кадры, где он стоял в исходной стойке.
+ * Ответные движения противника (защита, отбитый клинок) остаются — они переходят из новой стойки.
+ */
+export function withOppGuard(scene: Scene, guard: string | null): Scene {
+  const from = detectOppGuard(scene)
+  if (!guard || !from || guard === from || !GUARD_POSE[guard]) return scene
+  const start = scene.frames[0].opp!
+  const next = inGuard(GUARD_POSE[guard])
+  const oldName = GUARD_NAME[from]
+  const newName = GUARD_NAME[guard]
+  const frames: Frame[] = scene.frames.map((f) => {
+    // Название стойки противника меняется во всех подписях («из Alber не успеть» → «из Ochs…»)
+    const caption = f.caption && oldName && newName ? f.caption.split(oldName).join(newName) : f.caption
+    if (!f.opp || !same(f.opp, start)) return { ...f, caption }
+    return { ...f, opp: next, caption }
+  })
+  return { ...scene, frames }
 }

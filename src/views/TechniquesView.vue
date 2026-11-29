@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { ArrowRight } from 'lucide-vue-next'
+import { RouteName } from '@/models/RouteName'
 import { computed } from 'vue'
 import { useHemaStore } from '@/stores/hema'
 import { kindLabels, kindOrder } from '@/utils/labels'
@@ -31,6 +34,14 @@ const groups = computed(() =>
           {{ g.title }}
         </a>
       </nav>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <RouterLink :to="{ name: RouteName.ComparePage }" class="inline-flex items-center gap-1 text-primary hover:underline">
+          Сравнение со школой Фиоре <ArrowRight class="size-3.5" />
+        </RouterLink>
+        <RouterLink :to="{ name: RouteName.QuizPage }" class="inline-flex items-center gap-1 text-primary hover:underline">
+          Проверить себя <ArrowRight class="size-3.5" />
+        </RouterLink>
+      </div>
     </header>
 
     <section v-for="g in groups" :id="g.kind" :key="g.kind" class="flex scroll-mt-4 flex-col gap-4">

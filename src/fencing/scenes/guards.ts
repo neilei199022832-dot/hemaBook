@@ -12,6 +12,24 @@ const oberhauHit = () =>
   pose({ leg: 'right', x: 0.42, hilt: [0.56, 1.3, 0.02], pitch: -6, yaw: -3, lean: 12, torsoYaw: -8 })
 
 export const guardScenes: Record<string, Scene> = {
+  // Учебная средняя стойка — в ней противник стоит в большинстве иллюстраций
+  neutral: {
+    distance: D,
+    poster: 0,
+    frames: [
+      { me: inGuard('neutral'), opp: oppIdle(), hold: 1, caption: 'Средняя стойка: руки перед животом, остриё на горло противника' },
+      {
+        me: pose({ leg: 'left', x: 0.4, hilt: [0.6, 1.3, 0.04], pitch: 6, lean: 12, torsoYaw: 8 }),
+        opp: oppIdle(),
+        dur: 0.35,
+        hold: 0.8,
+        hit: 'me',
+        caption: 'Из неё ближе всего до укола — остриё уже на линии'
+      },
+      { me: inGuard('neutral'), opp: oppIdle(), dur: 0.5, hold: 0.3, caption: 'Возврат в стойку' }
+    ]
+  },
+
   'vom-tag': {
     distance: D,
     poster: 1,

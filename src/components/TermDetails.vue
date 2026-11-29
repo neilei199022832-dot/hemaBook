@@ -9,7 +9,8 @@ import { traditionLabels } from '@/utils/labels'
 import TermChip from '@/components/TermChip.vue'
 import GripChip from '@/components/GripChip.vue'
 import FencingScene from '@/components/FencingScene.vue'
-import { guardChoice, sceneFor } from '@/fencing/variants'
+import { GUARD_POSE, detectOppGuard, guardChoice, sceneFor, withOppGuard } from '@/fencing/variants'
+import { useRoute } from 'vue-router'
 import { isGuard } from '@/models/hema'
 
 
@@ -21,7 +22,7 @@ const props = defineProps<{
   /** Подпись над названием: «Стойка», «Мастерский удар» и т.п. */
   label: string
   /** Блоки связей: заголовок + список id */
-  relations: { title: string; ids: string[] }[]
+  relations: { title: string; ids: string[]; query?: Record<string, string> }[]
 }>()
 
 const choice = computed(() =>
@@ -30,10 +31,14 @@ const choice = computed(() =>
 /** Выбранная стойка; null — базовая сцена */
 const startGuard = ref<string | null>(null)
 const userPicked = ref(false)
+const route = useRoute()
+const queryId = (k: string) => (typeof route.query[k] === 'string' ? (route.query[k] as string) : null)
 watch(
   () => props.term.id,
   () => {
-    startGuard.value = choice.value?.defaultGuard ?? null
+    // ?start=… — пришли со страницы стойки: показать приём из неё
+    const fromQuery = queryId('start')
+    startGuard.value = fromQuery && choice.value?.guards.includes(fromQuery) ? fromQuery : (choice.value?.defaultGuard ?? null)
     userPicked.value = false
   },
   { immediate: true }
@@ -42,7 +47,43 @@ function pickGuard(g: string | null) {
   startGuard.value = g
   userPicked.value = true
 }
-const baseScene = computed(() => sceneFor(props.term.id, startGuard.value))
+// ── Стойка противника ──
+const myScene = computed(() => sceneFor(props.term.id, startGuard.value))
+/** Стойка противника в исходной иллюстрации */
+const oppDefault = computed(() => (myScene.value ? detectOppGuard(myScene.value) : null))
+/** Выбранная стойка противника; null — как в описании */
+const oppGuard = ref<string | null>(null)
+watch(
+  () => props.term.id,
+  () => {
+    // ?opp=… — пришли со страницы стойки, которую этот приём ломает
+    const q = queryId('opp')
+    oppGuard.value = q && GUARD_POSE[q] ? q : null
+  },
+  { immediate: true }
+)
+/** Стойки, против которых приём осмыслен: из «работает против» и «ломает» */
+const oppRelevant = computed(() => {
+  if (!oppDefault.value || isGuard(props.term)) return []
+  const id = props.term.id
+  const ids = [
+    oppDefault.value,
+    ...props.term.counters.filter((c) => store.getGuard(c)),
+    ...store.allGuards.filter((g) => g.brokenBy.includes(id)).map((g) => g.id),
+    'neutral'
+  ]
+  return [...new Set(ids)].filter((g) => GUARD_POSE[g])
+})
+/** Остальные стойки выбранной школы — в выпадающем списке */
+const oppOthers = computed(() =>
+  store.visibleGuards.filter((g) => GUARD_POSE[g.id] && !oppRelevant.value.includes(g.id))
+)
+const oppActive = computed(() => oppGuard.value ?? oppDefault.value)
+function pickOpp(g: string) {
+  oppGuard.value = g === oppDefault.value ? null : g
+  userPicked.value = true
+}
+const baseScene = computed(() => (myScene.value ? withOppGuard(myScene.value, oppGuard.value) : undefined))
 
 // ── Правильно / с ошибкой ──
 const mistake = ref<MistakeDemo | null>(null)
@@ -159,6 +200,31 @@ function showChain() {
               {{ store.getGuard(g)?.name.original ?? g }}
             </button>
           </div>
+          <!-- Стойка противника -->
+          <div v-if="oppRelevant.length > 1 || oppOthers.length" class="flex flex-wrap items-center gap-1.5 px-1 sm:px-0">
+            <span class="text-hint mr-1 text-sm">Противник:</span>
+            <button
+              v-for="g in oppRelevant"
+              :key="g"
+              class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+              :class="oppActive === g ? 'border-transparent bg-[#3b5b8a] text-white' : 'border-border-default hover:border-[#3b5b8a]/60'"
+              :title="store.getGuard(g)?.summary"
+              @click="pickOpp(g)"
+            >
+              {{ store.getGuard(g)?.name.original ?? g }}
+            </button>
+            <select
+              v-if="oppOthers.length"
+              class="input-base w-auto py-1 text-sm"
+              :value="oppOthers.some((g) => g.id === oppActive) ? oppActive : ''"
+              aria-label="Другая стойка противника"
+              @change="pickOpp(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="" disabled>Другая…</option>
+              <option v-for="g in oppOthers" :key="g.id" :value="g.id">{{ g.name.original }}</option>
+            </select>
+          </div>
+
           <!-- Правильно / с ошибкой -->
           <div v-if="term.biomech?.mistakes.length" class="flex flex-col gap-2 px-1 sm:px-0">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -185,7 +251,7 @@ function showChain() {
             </p>
           </div>
           <FencingScene
-            :key="`${term.id}:${startGuard}:${mistake?.label ?? 'ok'}`"
+            :key="`${term.id}:${startGuard}:${oppActive}:${mistake?.label ?? 'ok'}`"
             v-model:chain="chain"
             :scene="scene"
             :autoplay="userPicked || chain || variantPicked"
@@ -291,7 +357,7 @@ function showChain() {
           <section v-if="r.ids.length" class="card flex flex-col gap-3 p-4">
             <h3 class="text-hint text-xs font-medium uppercase tracking-wider">{{ r.title }}</h3>
             <div class="flex flex-wrap gap-2">
-              <TermChip v-for="id in r.ids" :key="id" :id="id" />
+              <TermChip v-for="id in r.ids" :key="id" :id="id" :query="r.query" />
             </div>
           </section>
         </template>

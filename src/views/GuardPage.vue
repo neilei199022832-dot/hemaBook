@@ -9,11 +9,12 @@ const props = defineProps<{ id: string }>()
 const store = useHemaStore()
 const guard = computed(() => store.getGuard(props.id))
 
-const relations = computed(() =>
+const relations = computed((): { title: string; ids: string[]; query?: Record<string, string> }[] =>
   guard.value
     ? [
-        { title: 'Из стойки выполняются', ids: guard.value.techniques },
-        { title: 'Стойку ломает', ids: guard.value.brokenBy }
+        // Ссылки сразу открывают иллюстрацию из этой стойки / против этой стойки
+        { title: 'Из стойки выполняются', ids: guard.value.techniques, query: { start: guard.value.id } },
+        { title: 'Стойку ломает', ids: guard.value.brokenBy, query: { opp: guard.value.id } }
       ]
     : []
 )

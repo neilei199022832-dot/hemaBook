@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { Gamepad2, Hand, House, ListOrdered, Shield, Swords } from 'lucide-vue-next'
+import { ref } from 'vue'
+import { Gamepad2, Hand, House, ListOrdered, Search, Shield, Swords } from 'lucide-vue-next'
+import SearchPalette from '@/components/SearchPalette.vue'
 import { RouteName } from '@/models/RouteName'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import RenderModeToggle from '@/components/RenderModeToggle.vue'
@@ -13,6 +15,8 @@ const links = [
   { to: { name: RouteName.GripsPage }, label: 'Хваты', icon: Hand },
   { to: { name: RouteName.SimulatorPage }, label: 'Эмулятор боя', short: 'Эмулятор', icon: Gamepad2 }
 ]
+
+const searchOpen = ref(false)
 </script>
 
 <template>
@@ -41,6 +45,15 @@ const links = [
       </nav>
 
       <div class="ml-auto flex items-center gap-1 sm:gap-2">
+        <button
+          class="btn-ghost flex items-center gap-2 rounded-md border border-border-default px-2 py-1.5 text-sm text-content-tertiary hover:text-content"
+          title="Поиск (Ctrl+K или /)"
+          aria-label="Поиск"
+          @click="searchOpen = true"
+        >
+          <Search class="size-4" />
+          <kbd class="hidden rounded bg-surface-muted px-1.5 text-[11px] xl:inline">Ctrl K</kbd>
+        </button>
         <TraditionFilter />
         <RenderModeToggle />
         <ThemeSwitcher />
@@ -71,4 +84,5 @@ const links = [
       </RouterLink>
     </div>
   </nav>
+  <SearchPalette v-model:open="searchOpen" />
 </template>

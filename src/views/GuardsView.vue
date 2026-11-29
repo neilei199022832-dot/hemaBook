@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
+import { ArrowRight } from 'lucide-vue-next'
+import { RouteName } from '@/models/RouteName'
 import { computed } from 'vue'
 import { useHemaStore } from '@/stores/hema'
 import TermCard from '@/components/TermCard.vue'
@@ -8,8 +11,12 @@ const store = useHemaStore()
 const isFiore = (g: { tradition: string[] }) => g.tradition.length === 1 && g.tradition[0] === 'fiore'
 const groups = computed(() => [
   { title: 'Четыре основные стойки', items: store.visibleGuards.filter((g) => g.primary) },
-  { title: 'Дополнительные стойки', items: store.visibleGuards.filter((g) => !g.primary && !isFiore(g)) },
-  { title: 'Стойки Фиоре (poste)', items: store.visibleGuards.filter(isFiore) }
+  {
+    title: 'Дополнительные стойки',
+    items: store.visibleGuards.filter((g) => !g.primary && !isFiore(g) && g.id !== 'neutral')
+  },
+  { title: 'Стойки Фиоре (poste)', items: store.visibleGuards.filter(isFiore) },
+  { title: 'Учебная позиция', items: store.visibleGuards.filter((g) => g.id === 'neutral') }
 ])
 </script>
 
@@ -22,6 +29,14 @@ const groups = computed(() => [
         основные стойки, остальные — их вариации и дополнения поздних мастеров. У Фиоре де'и Либери
         двенадцать стоек (poste) меча в двух руках.
       </p>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <RouterLink :to="{ name: RouteName.ComparePage }" class="inline-flex items-center gap-1 text-primary hover:underline">
+          Сравнение со школой Фиоре <ArrowRight class="size-3.5" />
+        </RouterLink>
+        <RouterLink :to="{ name: RouteName.QuizPage }" class="inline-flex items-center gap-1 text-primary hover:underline">
+          Проверить себя <ArrowRight class="size-3.5" />
+        </RouterLink>
+      </div>
     </header>
 
     <template v-for="group in groups" :key="group.title">
