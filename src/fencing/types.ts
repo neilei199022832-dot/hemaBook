@@ -30,6 +30,29 @@ export interface Pose {
   crossed?: boolean
 }
 
+/** Суставы, на которые приходится вредная нагрузка (демонстрация ошибок) */
+export type Joint = 'wristL' | 'wristR' | 'elbowL' | 'elbowR' | 'shoulderL' | 'shoulderR' | 'lowBack' | 'kneeL' | 'kneeR'
+
+/** Ошибки, которые можно показать на анимации */
+export type MistakeKind =
+  | 'noStep'
+  | 'brokenWrist'
+  | 'leanNoStep'
+  | 'waistBend'
+  | 'straightArms'
+  | 'swordBehind'
+  | 'armsHanging'
+  | 'leanBack'
+  | 'shoulderMill'
+
+/** Дополнительные слои отрисовки */
+export interface RenderOpts {
+  /** Волна кинетической цепи */
+  chain?: boolean
+  /** Длинные следы острия и рукояти бойца */
+  paths?: boolean
+}
+
 export interface Frame {
   me: Pose
   opp?: Pose
@@ -43,6 +66,8 @@ export interface Frame {
   hit?: 'me' | 'opp' | 'both'
   /** Подсветить место связки клинков */
   bind?: boolean
+  /** Перегруженные суставы бойца в этом кадре */
+  strain?: Joint[]
 }
 
 export interface Scene {
@@ -76,6 +101,8 @@ export type Paint =
   | 'hit'
   | 'bind'
   | 'chain'
+  | 'strain'
+  | 'trailHilt'
 
 interface Base {
   depth: number
@@ -85,6 +112,7 @@ interface Base {
 export type Drawable =
   | (Base & { kind: 'line'; pts: Vec2[]; width: number; paint: Paint; outline?: number })
   | (Base & { kind: 'poly'; pts: Vec2[]; paint: Paint; stroke?: number })
+  | (Base & { kind: 'polyline'; pts: Vec2[]; width: number; paint: Paint })
   | (Base & { kind: 'circle'; c: Vec2; r: number; paint: Paint; ring?: boolean; stroke?: number })
   | (Base & { kind: 'ellipse'; c: Vec2; rx: number; ry: number; paint: Paint })
 

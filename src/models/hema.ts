@@ -1,3 +1,5 @@
+import type { MistakeKind } from '@/fencing/types'
+
 /** Фехтовальная традиция / источник интерпретации */
 export type Tradition = 'lichtenauer' | 'meyer' | 'fiore'
 
@@ -41,6 +43,24 @@ export interface SourceRef {
   url?: string
 }
 
+/** Ошибка, которую можно показать на анимации */
+export interface MistakeDemo {
+  kind: MistakeKind
+  /** Где видна ошибка: в стойке или в силовом кадре удара (по умолчанию) */
+  at?: 'guard' | 'power'
+  /** Коротко, для переключателя */
+  label: string
+  /** Что происходит и почему это вредно */
+  explain: string
+}
+
+/** Упражнение: отработка техники или физподготовка */
+export interface Exercise {
+  title: string
+  how: string
+  kind: 'drill' | 'conditioning'
+}
+
 /** Биомеханика приёма — современная интерпретация */
 export interface Biomech {
   /** Откуда берётся сила */
@@ -51,6 +71,10 @@ export interface Biomech {
   errors: string[]
   /** Уточнение для конкретного приёма */
   note?: string
+  /** Ошибки с демонстрацией на анимации */
+  mistakes: MistakeDemo[]
+  /** Упражнения */
+  exercises: Exercise[]
 }
 
 interface HemaEntity {

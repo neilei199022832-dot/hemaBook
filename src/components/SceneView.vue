@@ -11,8 +11,8 @@ import SceneCanvas from '@/components/SceneCanvas.vue'
  * всегда в SVG: у браузера ограничено число одновременных WebGL-холстов.
  */
 const props = withDefaults(
-  defineProps<{ scene: Scene; time: number; trail?: boolean; allow3d?: boolean; chain?: boolean }>(),
-  { trail: true, allow3d: true, chain: false }
+  defineProps<{ scene: Scene; time: number; trail?: boolean; allow3d?: boolean; chain?: boolean; paths?: boolean }>(),
+  { trail: true, allow3d: true, chain: false, paths: false }
 )
 
 const { detailed } = storeToRefs(useSettingsStore())
@@ -54,7 +54,7 @@ function onClickCapture(e: MouseEvent) {
 
 <template>
   <div class="h-full w-full" @pointerdown="onDown" @click.capture="onClickCapture">
-    <component :is="Canvas3D" v-if="want3d && Canvas3D" :scene="scene" :time="time" :trail="trail" :chain="chain" />
-    <SceneCanvas v-else :scene="scene" :time="time" :trail="trail" :chain="chain" />
+    <component :is="Canvas3D" v-if="want3d && Canvas3D" :scene="scene" :time="time" :trail="trail" :chain="chain" :paths="paths" />
+    <SceneCanvas v-else :scene="scene" :time="time" :trail="trail" :chain="chain" :paths="paths" />
   </div>
 </template>

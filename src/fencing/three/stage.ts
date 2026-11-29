@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import type { Scene, Vec3 } from '../types'
+import type { RenderOpts, Scene, Vec3 } from '../types'
+import { jointPoint } from '../render'
+import { pathProgress, scenePaths } from '../paths'
 import { BODY, solveSkeleton, type Skeleton } from '../rig'
 import { samplePose } from '../timeline'
 import { chainAt, type ChainPart } from '../chain'
@@ -29,6 +31,8 @@ function createMaterials() {
     trailRed: new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55, depthWrite: false }),
     chain: new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false }),
     trailGrey: new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45, depthWrite: false }),
+    trailHilt: new THREE.MeshBasicMaterial({ color: 0x7c3aed, transparent: true, opacity: 0.7, depthWrite: false }),
+    strain: new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }),
     hit: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, depthTest: false }),
     bind: new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, depthTest: false })
   }
@@ -259,7 +263,7 @@ class Knight {
 // ── Сцена ────────────────────────────────────────────────────────────
 export interface Stage {
   setScene(scene: Scene): void
-  render(time: number, trail: boolean, chain?: boolean): void
+  render(time: number, trail: boolean, opts?: RenderOpts): void
   resetView(): void
   resize(): void
   dispose(): void
@@ -332,7 +336,19 @@ export function createStage(container: HTMLElement): Stage {
   scene3.add(opp.root)
 
   // Следы острия и отметки
-  const trails = { me: null as THREE.Mesh | null, opp: null as THREE.Mesh | null }
+  const trails = {
+    me: null as THREE.Mesh | null,
+    opp: null as THREE.Mesh | null,
+    meHilt: null as THREE.Mesh | null
+  }
+  // Метки перегруженных суставов
+  const strainMarks = [0, 1].map(() => {
+    const m = new THREE.Mesh(G.hitDot, M.strain)
+    m.renderOrder = 21
+    m.visible = false
+    scene3.add(m)
+    return m
+  })
   const hitRings = [new THREE.Mesh(G.hitRing, M.hit), new THREE.Mesh(G.hitRing, M.hit)]
   const hitDots = [new THREE.Mesh(G.hitDot, M.hit), new THREE.Mesh(G.hitDot, M.hit)]
   const bindRing = new THREE.Mesh(G.hitRing, M.bind)
@@ -379,7 +395,15 @@ export function createStage(container: HTMLElement): Stage {
     if (changedLayout) resetView()
   }
 
-  function updateTrail(key: 'me' | 'opp', time: number, isOpp: boolean, enabled: boolean) {
+  function updateTrail(
+    key: 'me' | 'opp' | 'meHilt',
+    time: number,
+    isOpp: boolean,
+    enabled: boolean,
+    point: 'tip' | 'hilt' = 'tip',
+    steps = 14,
+    dt = 0.022
+  ) {
     const old = trails[key]
     if (old) {
       old.geometry.dispose()
@@ -388,20 +412,105 @@ export function createStage(container: HTMLElement): Stage {
     }
     if (!enabled || !current) return
     const pts: THREE.Vector3[] = []
-    for (let k = 0; k <= 14; k++) {
-      const tk = time - k * 0.022
+    for (let k = 0; k <= steps; k++) {
+      const tk = time - k * dt
       if (tk < 0) break
       const s = samplePose(current, tk)
       const pose = isOpp ? s.opp : s.me
       if (!pose) return
-      pts.push(toWorld(solveSkeleton(pose, isOpp ? s.oppLift : s.meLift).tip, isOpp))
+      pts.push(toWorld(solveSkeleton(pose, isOpp ? s.oppLift : s.meLift)[point], isOpp))
     }
     if (pts.length < 3 || pts[0].distanceTo(pts[pts.length - 1]) < 0.05) return
     const curve = new THREE.CatmullRomCurve3(pts)
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.008, 6, false), isOpp ? M.trailGrey : M.trailRed)
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.008, 6, false), point === 'hilt' ? M.trailHilt : isOpp ? M.trailGrey : M.trailRed)
     mesh.renderOrder = 5
     scene3.add(mesh)
     trails[key] = mesh
+  }
+
+  // ── Траектории: строятся один раз на сцену, прогресс — через drawRange ──
+  const RADIAL = 6
+  interface PathMesh {
+    faint: THREE.Mesh
+    bright: THREE.Mesh
+    /** Доля длины пути, пройденная к каждой исходной точке */
+    frac: number[]
+    segments: number
+  }
+  let pathScene: Scene | null = null
+  let pathMeshes: PathMesh[] = []
+  const pathDots = [M.trailRed, M.trailHilt].map((mat) => {
+    const m = new THREE.Mesh(G.hitDot, mat)
+    m.renderOrder = 6
+    m.visible = false
+    scene3.add(m)
+    return m
+  })
+
+  function disposePaths() {
+    pathMeshes.forEach((p) => {
+      for (const m of [p.faint, p.bright]) {
+        m.geometry.dispose()
+        ;(m.material as THREE.Material).dispose()
+        m.removeFromParent()
+      }
+    })
+    pathMeshes = []
+    pathScene = null
+  }
+
+  function buildPath(points: Vec3[], color: number, radius: number): PathMesh | null {
+    // Совпадающие точки (выдержки кадров) убираем — кривая из них вырождается
+    const pts: THREE.Vector3[] = []
+    const idx: number[] = []
+    points.forEach((p) => {
+      const v = toWorld(p, false)
+      if (!pts.length || v.distanceTo(pts[pts.length - 1]) > 0.002) pts.push(v)
+      idx.push(pts.length - 1)
+    })
+    if (pts.length < 3) return null
+    const cum = [0]
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]))
+    const len = cum[cum.length - 1] || 1
+    const curve = new THREE.CatmullRomCurve3(pts)
+    const segments = Math.min(400, pts.length * 2)
+    const make = (opacity: number) =>
+      new THREE.Mesh(
+        new THREE.TubeGeometry(curve, segments, radius, RADIAL, false),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+      )
+    const faint = make(0.22)
+    const bright = make(0.85)
+    faint.renderOrder = bright.renderOrder = 5
+    scene3.add(faint, bright)
+    return { faint, bright, frac: idx.map((k) => cum[k] / len), segments }
+  }
+
+  function updatePaths(time: number, enabled: boolean, sk: Skeleton) {
+    if (!enabled || !current) {
+      pathMeshes.forEach((p) => (p.faint.visible = p.bright.visible = false))
+      pathDots.forEach((d) => (d.visible = false))
+      return
+    }
+    if (pathScene !== current) {
+      disposePaths()
+      const data = scenePaths(current)
+      pathMeshes = [buildPath(data.tip, 0xef4444, 0.006), buildPath(data.hilt, 0x7c3aed, 0.008)].filter(
+        (p): p is PathMesh => !!p
+      )
+      pathScene = current
+    }
+    const n = pathProgress(scenePaths(current), time)
+    pathMeshes.forEach((p) => {
+      p.faint.visible = p.bright.visible = true
+      const f = n > 0 ? p.frac[Math.min(p.frac.length - 1, n - 1)] : 0
+      p.bright.geometry.setDrawRange(0, Math.floor(f * p.segments) * RADIAL * 6)
+    })
+    ;[sk.tip, sk.hilt].forEach((v, i) => {
+      pathDots[i].visible = true
+      pathDots[i].position.copy(toWorld(v, false))
+      pathDots[i].scale.setScalar(0.7)
+    })
   }
 
   function updateChain(time: number, enabled: boolean, sk: Skeleton) {
@@ -428,7 +537,7 @@ export function createStage(container: HTMLElement): Stage {
     })
   }
 
-  function render(time: number, trail: boolean, chain = false) {
+  function render(time: number, trail: boolean, opts: RenderOpts = {}) {
     if (!current) return
     const s = samplePose(current, time)
     const meSk = solveSkeleton(s.me, s.meLift)
@@ -447,8 +556,20 @@ export function createStage(container: HTMLElement): Stage {
       )
     }
 
-    updateTrail('me', time, false, trail)
-    updateChain(time, chain, meSk)
+    // Полные траектории острия и рукояти; короткий след острия при них не нужен
+    updateTrail('me', time, false, trail && !opts.paths)
+    updatePaths(time, !!opts.paths, meSk)
+    updateChain(time, !!opts.chain, meSk)
+
+    // Перегруженные суставы (демонстрация ошибки)
+    const strained = current.frames[s.frame].strain
+    strainMarks.forEach((m, i) => {
+      const j = strained?.[i]
+      m.visible = !!j && s.sinceArrival >= 0
+      if (!m.visible || !j) return
+      m.position.copy(toWorld(jointPoint(meSk, j), false))
+      m.scale.setScalar(1.6 + 0.4 * Math.sin(time * 9))
+    })
     updateTrail('opp', time, true, trail && !!s.opp)
 
     // Попадание
@@ -514,6 +635,7 @@ export function createStage(container: HTMLElement): Stage {
   function dispose() {
     controls.dispose()
     for (const t of Object.values(trails)) t?.geometry.dispose()
+    disposePaths()
     chainMeshes.forEach((m) => (m.material as THREE.Material).dispose())
     Object.values(G).forEach((g) => g.dispose())
     Object.values(M).forEach((m) => m.dispose())

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { Activity, Pause, Play, Snail } from 'lucide-vue-next'
+import { Activity, Pause, Play, Snail, Spline } from 'lucide-vue-next'
+import { frontWeight } from '@/fencing/mistakes'
 import { CHAIN_LABEL, CHAIN_PARTS, chainAt } from '@/fencing/chain'
 import type { Scene } from '@/fencing/types'
 import { samplePose } from '@/fencing/timeline'
@@ -21,8 +22,10 @@ const props = withDefaults(
     autoplay?: boolean
     /** Подсветка кинетической цепи (v-model:chain); не задано — без кнопки */
     chain?: boolean
+    /** Инструменты разбора: распределение веса и траектории */
+    analysis?: boolean
   }>(),
-  { active: undefined, compact: false, once: false, autoplay: false, chain: undefined }
+  { active: undefined, compact: false, once: false, autoplay: false, chain: undefined, analysis: false }
 )
 
 const emit = defineEmits<{ finished: []; 'update:chain': [value: boolean] }>()
@@ -90,6 +93,20 @@ watch(
   },
   { immediate: true }
 )
+// Траектории острия и рукояти
+const paths = ref(false)
+function togglePaths() {
+  paths.value = !paths.value
+  if (paths.value) {
+    slow.value = true
+    tapped.value = true
+  }
+}
+/** Доля веса на передней ноге в текущий момент */
+const weight = computed(() => {
+  const s = samplePose(props.scene, playing.value ? time.value : posterTime.value)
+  return Math.round(frontWeight(s.me, s.meLift) * 100)
+})
 const chainState = computed(() => (props.chain && playing.value ? chainAt(props.scene, time.value) : null))
 
 const steps = computed(() =>
@@ -111,7 +128,16 @@ defineExpose({ slow })
       @mouseleave="hovered = false"
       @click="active === undefined && (tapped = !tapped)"
     >
-      <SceneView :scene="scene" :time="time" :trail="playing" :allow3d="!compact" :chain="!!chain && playing" />
+      <SceneView :scene="scene" :time="time" :trail="playing" :allow3d="!compact" :chain="!!chain && playing" :paths="paths && playing" />
+
+      <!-- Легенда траекторий -->
+      <div
+        v-if="paths"
+        class="pointer-events-none absolute bottom-2 left-2 flex items-center gap-2 rounded-full bg-surface-elevated/90 px-2 py-1 text-[11px] shadow-sm"
+      >
+        <span class="flex items-center gap-1"><span class="h-1 w-4 rounded bg-red-500" /> остриё</span>
+        <span class="flex items-center gap-1"><span class="h-1 w-4 rounded bg-violet-600" /> рукоять</span>
+      </div>
 
       <!-- Легенда цепи: какое звено сейчас работает -->
       <div
@@ -137,6 +163,16 @@ defineExpose({ slow })
       >
         <Play class="size-3" /> {{ touch ? 'нажмите' : compact ? 'наведите' : 'наведите или нажмите' }}
       </div>
+    </div>
+
+    <!-- Распределение веса между ногами -->
+    <div v-if="analysis && !compact" class="flex items-center gap-2 px-1 text-xs text-content-secondary" title="Доля веса на ногах">
+      <span class="w-20 shrink-0 text-right">Задняя {{ 100 - weight }}%</span>
+      <div class="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-muted">
+        <div class="absolute inset-y-0 left-0 rounded-full bg-sky-500/60 transition-[width] duration-100" :style="{ width: `${100 - weight}%` }" />
+        <div class="absolute inset-y-0 left-1/2 w-px bg-content-tertiary/50" />
+      </div>
+      <span class="w-20 shrink-0">Передняя {{ weight }}%</span>
     </div>
 
     <div v-if="!compact" class="flex flex-col gap-3">
@@ -174,6 +210,15 @@ defineExpose({ slow })
           @click="emit('update:chain', !chain)"
         >
           <Activity class="size-4" /> Цепь силы
+        </button>
+        <button
+          v-if="analysis"
+          class="btn border border-border-default px-3 py-1.5 text-sm"
+          :class="paths ? 'bg-violet-500/15 text-violet-600 dark:text-violet-400' : 'hover:bg-surface-hover'"
+          title="Следы острия и рукояти: рукоять должна идти коротким путём"
+          @click="togglePaths"
+        >
+          <Spline class="size-4" /> Траектории
         </button>
       </div>
     </div>

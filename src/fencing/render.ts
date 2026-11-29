@@ -1,8 +1,9 @@
-import type { Drawable, Paint, Scene, Vec2, Vec3 } from './types'
+import type { Drawable, Joint, Paint, RenderOpts, Scene, Vec2, Vec3 } from './types'
 import { BODY, solveSkeleton, type Skeleton } from './rig'
 import { DEG, add, mul, norm, sub } from './math'
 import { samplePose } from './timeline'
 import { chainAt } from './chain'
+import { pathProgress, scenePaths } from './paths'
 
 /** Камера: чуть спереди-справа от ученика и немного сверху */
 let CAM_YAW = 20 * DEG
@@ -238,13 +239,76 @@ function chainOverlay(scene: Scene, time: number, sk: Skeleton, distance: number
   return out
 }
 
+/** Точка сустава на скелете */
+export function jointPoint(sk: Skeleton, j: Joint): Vec3 {
+  switch (j) {
+    case 'wristL':
+      return sk.handL
+    case 'wristR':
+      return sk.handR
+    case 'elbowL':
+      return sk.elbowL
+    case 'elbowR':
+      return sk.elbowR
+    case 'shoulderL':
+      return sk.shoulderL
+    case 'shoulderR':
+      return sk.shoulderR
+    case 'kneeL':
+      return sk.kneeL
+    case 'kneeR':
+      return sk.kneeR
+    case 'lowBack':
+      return add(sk.pelvis, mul(sk.spine, 0.14))
+  }
+}
+
+/** Красные пульсирующие метки на перегруженных суставах */
+function strainOverlay(scene: Scene, time: number, sk: Skeleton, distance: number, frame: number, since: number): Drawable[] {
+  const joints = scene.frames[frame]?.strain
+  if (!joints?.length || since < 0) return []
+  const k = Math.min(1, since / 0.25)
+  const pulse = 1 + 0.25 * Math.sin(time * 9)
+  return joints.flatMap((j): Drawable[] => {
+    const c = project(toWorld(jointPoint(sk, j), false, distance)).s
+    return [
+      { kind: 'circle', c, r: 0.075 * SCALE * pulse, paint: 'strain', depth: 103, ring: true, opacity: 0.9 * k },
+      { kind: 'circle', c, r: 0.032 * SCALE, paint: 'strain', depth: 103, opacity: 0.85 * k }
+    ]
+  })
+}
+
+/**
+ * Траектории острия и рукояти: весь путь бледной линией, пройденная часть — ярко,
+ * текущее положение — точкой. Путь считается один раз на сцену, поэтому не моргает.
+ */
+function pathsOverlay(scene: Scene, time: number, distance: number): Drawable[] {
+  const p = scenePaths(scene)
+  const n = pathProgress(p, time)
+  const W = (v: Vec3) => project(toWorld(v, false, distance)).s
+  const out: Drawable[] = []
+  const draw = (pts: Vec3[], paint: Paint, w: number) => {
+    const all = pts.map(W)
+    out.push({ kind: 'polyline', pts: all, width: w, paint, depth: 98, opacity: 0.22 })
+    if (n > 1) out.push({ kind: 'polyline', pts: all.slice(0, n), width: w, paint, depth: 99, opacity: 0.85 })
+  }
+  draw(p.tip, 'trail', 4)
+  draw(p.hilt, 'trailHilt', 5)
+  // Текущее положение
+  const s = samplePose(scene, time)
+  const sk = solveSkeleton(s.me, s.meLift)
+  out.push({ kind: 'circle', c: W(sk.tip), r: 0.022 * SCALE, paint: 'trail', depth: 100 })
+  out.push({ kind: 'circle', c: W(sk.hilt), r: 0.026 * SCALE, paint: 'trailHilt', depth: 100 })
+  return out
+}
+
 export interface RenderResult {
   drawables: Drawable[]
   frame: number
 }
 
 /** Полный кадр сцены в момент time (секунды). trail — рисовать след острия */
-export function renderScene(scene: Scene, time: number, trail = true, chain = false): RenderResult {
+export function renderScene(scene: Scene, time: number, trail = true, opts: RenderOpts = {}): RenderResult {
   const hasOpp = !!scene.frames[0].opp
   const distance = hasOpp ? (scene.distance ?? DEFAULT_DISTANCE) : 0
   const s = samplePose(scene, time)
@@ -270,10 +334,12 @@ export function renderScene(scene: Scene, time: number, trail = true, chain = fa
   if (oppSk) figs.push(...figure(oppSk, true, distance, { cloth: 'oppCloth', clothFar: 'oppClothFar' }))
   figs.sort((a, b) => a.depth - b.depth)
   out.push(...figs)
-  if (chain) out.push(...chainOverlay(scene, time, meSk, distance))
+  if (opts.chain) out.push(...chainOverlay(scene, time, meSk, distance))
+  if (opts.paths) out.push(...pathsOverlay(scene, time, distance))
+  out.push(...strainOverlay(scene, time, meSk, distance, s.frame, s.sinceArrival))
 
-  // След острия: позиции острия в недавнем прошлом
-  if (trail) {
+  // След острия: позиции острия в недавнем прошлом (при траекториях не нужен)
+  if (trail && !opts.paths) {
     const tails = (isOpp: boolean) => {
       const pts: Vec2[] = []
       for (let k = 0; k <= 14; k++) {

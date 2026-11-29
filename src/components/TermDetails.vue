@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Activity, BookOpen, CircleCheck, Circle, ExternalLink, Hand, TriangleAlert, Zap } from 'lucide-vue-next'
+import { Activity, BookOpen, CircleCheck, Circle, CircleX, Dumbbell, ExternalLink, Hand, Repeat, TriangleAlert, Zap } from 'lucide-vue-next'
+import type { MistakeDemo } from '@/models/hema'
+import { mistakeScene } from '@/fencing/mistakes'
 import type { HemaTerm } from '@/models/hema'
 import { useHemaStore } from '@/stores/hema'
 import { traditionLabels } from '@/utils/labels'
@@ -40,7 +42,28 @@ function pickGuard(g: string | null) {
   startGuard.value = g
   userPicked.value = true
 }
-const scene = computed(() => sceneFor(props.term.id, startGuard.value))
+const baseScene = computed(() => sceneFor(props.term.id, startGuard.value))
+
+// ── Правильно / с ошибкой ──
+const mistake = ref<MistakeDemo | null>(null)
+watch(
+  () => props.term.id,
+  () => (mistake.value = null)
+)
+const scene = computed(() =>
+  baseScene.value && mistake.value
+    ? mistakeScene(baseScene.value, mistake.value.kind, mistake.value.at ?? 'power', mistake.value.label)
+    : baseScene.value
+)
+const variantPicked = ref(false)
+function pickMistake(m: MistakeDemo | null) {
+  mistake.value = m
+  variantPicked.value = true
+}
+function showMistake(m: MistakeDemo) {
+  pickMistake(m)
+  sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 // ── Цепь силы на иллюстрации ──
 const chain = ref(false)
@@ -136,7 +159,38 @@ function showChain() {
               {{ store.getGuard(g)?.name.original ?? g }}
             </button>
           </div>
-          <FencingScene :key="`${term.id}:${startGuard}`" v-model:chain="chain" :scene="scene" :autoplay="userPicked || chain" />
+          <!-- Правильно / с ошибкой -->
+          <div v-if="term.biomech?.mistakes.length" class="flex flex-col gap-2 px-1 sm:px-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-hint mr-1 text-sm">Вариант:</span>
+              <button
+                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
+                :class="!mistake ? 'border-transparent bg-emerald-600 text-white' : 'border-border-default hover:border-border-focus'"
+                @click="pickMistake(null)"
+              >
+                <CircleCheck class="size-3.5" /> Правильно
+              </button>
+              <button
+                v-for="m in term.biomech.mistakes"
+                :key="m.label"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
+                :class="mistake?.label === m.label ? 'border-transparent bg-red-600 text-white' : 'border-border-default hover:border-red-500/60 hover:text-red-600'"
+                @click="pickMistake(m)"
+              >
+                <CircleX class="size-3.5" /> {{ m.label }}
+              </button>
+            </div>
+            <p v-if="mistake" class="rounded-md bg-red-500/10 px-3 py-2 text-sm">
+              {{ mistake.explain }} <span class="text-hint">Красным отмечены перегруженные суставы.</span>
+            </p>
+          </div>
+          <FencingScene
+            :key="`${term.id}:${startGuard}:${mistake?.label ?? 'ok'}`"
+            v-model:chain="chain"
+            :scene="scene"
+            :autoplay="userPicked || chain || variantPicked"
+            :analysis="!!term.biomech"
+          />
         </div>
         <div v-else class="card flex aspect-video items-center justify-center text-hint" :class="{ 'p-0': term.image }">
           <img v-if="term.image" :src="term.image" :alt="term.name.original" class="h-full w-full rounded-lg object-cover" />
@@ -187,9 +241,39 @@ function showChain() {
               <li v-for="(e, i) in term.biomech.errors" :key="i">{{ e }}</li>
             </ul>
           </div>
-          <button v-if="scene" class="btn btn-ghost self-start border border-border-default text-sm" @click="showChain">
-            <Activity class="size-4" /> Показать цепь силы на анимации
-          </button>
+          <div v-if="scene" class="flex flex-wrap gap-2">
+            <button class="btn btn-ghost border border-border-default text-sm" @click="showChain">
+              <Activity class="size-4" /> Цепь силы на анимации
+            </button>
+            <button
+              v-for="m in term.biomech.mistakes"
+              :key="m.label"
+              class="btn btn-ghost border border-border-default text-sm hover:text-red-600"
+              @click="showMistake(m)"
+            >
+              <CircleX class="size-4" /> Показать ошибку: {{ m.label.toLowerCase() }}
+            </button>
+          </div>
+
+          <div v-if="term.biomech.exercises.length" class="flex flex-col gap-2 border-t border-border-default pt-4">
+            <h3 class="text-sm font-semibold">Упражнения</h3>
+            <ul class="grid gap-2 sm:grid-cols-2">
+              <li v-for="e in term.biomech.exercises" :key="e.title" class="flex gap-2.5 rounded-lg bg-surface-muted p-3">
+                <component
+                  :is="e.kind === 'drill' ? Repeat : Dumbbell"
+                  class="mt-0.5 size-4 shrink-0"
+                  :class="e.kind === 'drill' ? 'text-primary' : 'text-sky-600 dark:text-sky-400'"
+                />
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-sm font-medium">
+                    {{ e.title }}
+                    <span class="text-hint ml-1 text-xs font-normal">{{ e.kind === 'drill' ? 'техника' : 'физподготовка' }}</span>
+                  </span>
+                  <span class="text-sm text-content-secondary">{{ e.how }}</span>
+                </div>
+              </li>
+            </ul>
+          </div>
         </section>
 
         <section v-if="term.mistakes?.length" class="flex flex-col gap-2">

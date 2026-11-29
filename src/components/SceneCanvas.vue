@@ -4,9 +4,10 @@ import type { Paint, Scene } from '@/fencing/types'
 import { renderScene, sceneBounds } from '@/fencing/render'
 
 /** Отрисовка сцены в момент времени time — без логики проигрывания */
-const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean }>(), {
+const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean; paths?: boolean }>(), {
   trail: true,
-  chain: false
+  chain: false,
+  paths: false
 })
 
 /** Цвета фигур фиксированные (геральдика), служебные — из темы */
@@ -29,11 +30,13 @@ const PAINT: Record<Paint, string> = {
   trailOpp: 'var(--content-tertiary)',
   hit: '#f59e0b',
   bind: '#3b82f6',
-  chain: '#34d399'
+  chain: '#34d399',
+  strain: '#dc2626',
+  trailHilt: '#7c3aed'
 }
 
 const bounds = computed(() => sceneBounds(props.scene))
-const result = computed(() => renderScene(props.scene, props.time, props.trail, props.chain))
+const result = computed(() => renderScene(props.scene, props.time, props.trail, { chain: props.chain, paths: props.paths }))
 
 defineExpose({ result })
 </script>
@@ -93,6 +96,14 @@ defineExpose({ result })
             }
       "
       :stroke-width="d.ring ? 4 : (d.stroke ?? 0)"
+    />
+    <polyline
+      v-else-if="d.kind === 'polyline'"
+      :points="d.pts.map((p) => p.join(',')).join(' ')"
+      :style="{ fill: 'none', stroke: PAINT[d.paint], opacity: d.opacity }"
+      :stroke-width="d.width"
+      stroke-linejoin="round"
+      stroke-linecap="round"
     />
     <ellipse
       v-else
