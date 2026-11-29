@@ -18,9 +18,9 @@ const DANZIG_PAGE = 'https://wiktenauer.com/wiki/Peter_von_Danzig_zum_Ingolstadt
 const fragment = (text: string) =>
   encodeURIComponent(text).replace(/-/g, '%2D').replace(/,/g, '%2C').replace(/&/g, '%26')
 
-const ringeck = (heading: string, verse: number): SourceRef => ({
+export const ringeck = (heading: string, verse?: number): SourceRef => ({
   treatise: 'Sigmund ain Ringeck — перевод Trosclair, 2022',
-  folio: `«${heading}», стих ${verse}`,
+  folio: verse ? `«${heading}», стих ${verse}` : `«${heading}»`,
   url: `${RINGECK_PAGE}#:~:text=${fragment(heading)}`
 })
 
@@ -38,7 +38,7 @@ const MEYER_SECTIONS = {
   fromStances: { anchor: '11_-_Fencing_from_the_Stances', title: 'Гл. 11 — Fencing from the Stances' }
 } as const
 
-const meyer = (section: keyof typeof MEYER_SECTIONS): SourceRef => ({
+export const meyer = (section: keyof typeof MEYER_SECTIONS): SourceRef => ({
   treatise: 'Joachim Meyer, Gründtliche Beschreibung, 1570 — меч',
   folio: MEYER_SECTIONS[section].title,
   url: `${MEYER_PAGE}#${MEYER_SECTIONS[section].anchor}`

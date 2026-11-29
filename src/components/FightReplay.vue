@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-vue-next'
-import type { Scene } from '@/fencing/types'
+import type { ReplayMark, Scene } from '@/fencing/types'
 import { samplePose, timeOfFrame } from '@/fencing/timeline'
-import type { ReplayMark } from '@/stores/simulator'
-import { RATING_LABEL } from '@/simulator/graph'
 import SceneView from '@/components/SceneView.vue'
 
 const props = defineProps<{ scene: Scene; marks: ReplayMark[] }>()
@@ -36,7 +34,7 @@ const currentMove = computed(() => {
 })
 const caption = computed(() => {
   const f = samplePose(props.scene, Math.min(time.value, end.value - 0.001)).frame
-  return props.scene.frames[f]?.caption || props.marks[currentMove.value]?.move.option.label || ''
+  return props.scene.frames[f]?.caption || props.marks[currentMove.value]?.label || ''
 })
 
 // ── Проигрывание ──
@@ -118,7 +116,7 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
       <span
         v-if="marks[currentMove]"
         class="size-2.5 shrink-0 rounded-full"
-        :class="SIDE_DOT[marks[currentMove].move.side]"
+        :class="SIDE_DOT[marks[currentMove].side]"
       />
       <span>{{ caption }}</span>
     </div>
@@ -146,7 +144,7 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
         v-for="(t, i) in markTimes"
         :key="i"
         class="absolute top-1/2 h-3.5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
-        :class="SIDE_DOT[marks[i].move.side]"
+        :class="SIDE_DOT[marks[i].side]"
         :style="{ left: `${(t / end) * 100}%` }"
       />
       <div
@@ -194,9 +192,9 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
           @click="seek(markTimes[i])"
         >
           <span class="w-4 shrink-0 text-xs text-content-tertiary">{{ i + 1 }}</span>
-          <span class="size-2.5 shrink-0 rounded-full" :class="SIDE_DOT[m.move.side]" />
-          <span class="flex-1">{{ m.move.option.label }}</span>
-          <span class="text-hint text-xs">{{ RATING_LABEL[m.move.option.rating] }}</span>
+          <span class="size-2.5 shrink-0 rounded-full" :class="SIDE_DOT[m.side]" />
+          <span class="flex-1">{{ m.label }}</span>
+          <span v-if="m.note" class="text-hint text-xs">{{ m.note }}</span>
         </button>
       </li>
     </ol>

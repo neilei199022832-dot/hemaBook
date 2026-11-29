@@ -86,3 +86,13 @@ export type Drawable =
   | (Base & { kind: 'poly'; pts: Vec2[]; paint: Paint; stroke?: number })
   | (Base & { kind: 'circle'; c: Vec2; r: number; paint: Paint; ring?: boolean; stroke?: number })
   | (Base & { kind: 'ellipse'; c: Vec2; rx: number; ry: number; paint: Paint })
+
+/** Отметка шага на шкале повтора серии или боя */
+export interface ReplayMark {
+  /** Индекс кадра, с которого начинается шаг */
+  frame: number
+  label: string
+  side: 'red' | 'blue'
+  /** Короткая пометка справа: оценка, «реакция противника» */
+  note?: string
+}

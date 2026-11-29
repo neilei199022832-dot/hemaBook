@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, Shield, Swords, Gamepad2 } from 'lucide-vue-next'
+import { ArrowRight, Shield, Swords, Gamepad2, ListOrdered } from 'lucide-vue-next'
+import { PRESETS } from '@/combos/presets'
 import { RouteName } from '@/models/RouteName'
 import { useHemaStore } from '@/stores/hema'
 
@@ -26,6 +27,13 @@ const sections = computed(() => [
     title: 'Техника',
     text: 'Удары, мастерские удары, уколы, защиты и работа в связке.',
     count: store.visibleTechniques.length
+  },
+  {
+    to: { name: RouteName.CombosPage },
+    icon: ListOrdered,
+    title: 'Связки',
+    text: 'Известные серии атак из трактатов и конструктор собственных серий.',
+    count: PRESETS.length
   },
   {
     to: { name: RouteName.SimulatorPage },
@@ -57,7 +65,7 @@ const sections = computed(() => [
       </div>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <RouterLink
         v-for="s in sections"
         :key="s.title"

@@ -6,5 +6,6 @@ export enum RouteName {
   TechniquePage = 'TechniquePage',
   SimulatorPage = 'SimulatorPage',
   GripsPage = 'GripsPage',
+  CombosPage = 'CombosPage',
   NotFound = 'NotFound'
 }

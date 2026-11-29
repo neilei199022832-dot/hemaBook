@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
-import { Gamepad2, Hand, House, Shield, Swords } from 'lucide-vue-next'
+import { Gamepad2, Hand, House, ListOrdered, Shield, Swords } from 'lucide-vue-next'
 import { RouteName } from '@/models/RouteName'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import RenderModeToggle from '@/components/RenderModeToggle.vue'
@@ -9,6 +9,7 @@ import TraditionFilter from '@/components/TraditionFilter.vue'
 const links = [
   { to: { name: RouteName.GuardsPage }, label: 'Стойки', icon: Shield },
   { to: { name: RouteName.TechniquesPage }, label: 'Техника', icon: Swords },
+  { to: { name: RouteName.CombosPage }, label: 'Связки', icon: ListOrdered },
   { to: { name: RouteName.GripsPage }, label: 'Хваты', icon: Hand },
   { to: { name: RouteName.SimulatorPage }, label: 'Эмулятор боя', short: 'Эмулятор', icon: Gamepad2 }
 ]
@@ -22,7 +23,7 @@ const links = [
         class="flex shrink-0 items-center gap-2 font-semibold whitespace-nowrap"
       >
         <Swords class="size-5 text-primary" />
-        <span>HEMA<span class="hidden sm:inline"> · длинный меч</span></span>
+        <span>HEMA<span class="hidden sm:inline md:hidden lg:inline"> · длинный меч</span></span>
       </RouterLink>
 
       <!-- На широких экранах навигация в шапке, на телефоне — внизу -->
@@ -31,10 +32,11 @@ const links = [
           v-for="link in links"
           :key="link.label"
           :to="link.to"
-          class="rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content"
+          class="rounded-md px-2 py-1.5 text-sm whitespace-nowrap lg:px-3 text-content-secondary transition-colors hover:bg-surface-hover hover:text-content"
           active-class="!text-primary bg-primary-muted"
         >
-          {{ link.label }}
+          <span class="lg:hidden">{{ link.short ?? link.label }}</span>
+          <span class="hidden lg:inline">{{ link.label }}</span>
         </RouterLink>
       </nav>
 
@@ -50,7 +52,7 @@ const links = [
   <nav
     class="fixed inset-x-0 bottom-0 z-40 border-t border-border-default bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
   >
-    <div class="grid grid-cols-5">
+    <div class="grid grid-cols-6">
       <RouterLink
         :to="{ name: RouteName.HomePage }"
         class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"

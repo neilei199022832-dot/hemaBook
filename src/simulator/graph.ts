@@ -12,7 +12,7 @@ const MILL = millPhases(0, true)
 /** Мельница продолжается на месте, куда боец уже надвинулся */
 const MILLC = millPhases(0.6)
 
-const P = {
+export const P = {
   neutral: inGuard('neutral'),
   vomTag: inGuard('vomTagShoulder'),
   pflug: inGuard('pflug'),

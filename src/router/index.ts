@@ -47,6 +47,12 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default }
     },
     {
+      path: '/combos',
+      name: RouteName.CombosPage,
+      component: () => import('@/views/CombosView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Связки' }
+    },
+    {
       path: '/grips',
       name: RouteName.GripsPage,
       component: () => import('@/views/GripsView.vue'),

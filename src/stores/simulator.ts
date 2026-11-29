@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { useStorage } from '@vueuse/core'
-import type { Frame, Pose, Scene } from '@/fencing/types'
+import type { Frame, Pose, ReplayMark, Scene } from '@/fencing/types'
 import { inGuard, type GuardName } from '@/fencing/poses'
-import { FIGHT, RATING_SCORE, SIM_GUARDS, guardChangeOption, startOptions } from '@/simulator/graph'
+import { FIGHT, RATING_LABEL, RATING_SCORE, SIM_GUARDS, guardChangeOption, startOptions } from '@/simulator/graph'
 import type { FightOption, Rating, Role, StateId } from '@/simulator/types'
 
 export type Side = 'red' | 'blue'
@@ -17,12 +17,6 @@ export interface Move {
   frames: Frame[]
 }
 
-/** Отметка хода на шкале повтора */
-export interface ReplayMark {
-  /** Индекс кадра, с которого начинается ход в общей сцене */
-  frame: number
-  move: Move
-}
 
 const SIDE_NAME: Record<Side, string> = { red: 'красный', blue: 'синий' }
 const DISTANCE = 2.3
@@ -93,7 +87,12 @@ export const useSimulatorStore = defineStore('simulator', () => {
     const marks: ReplayMark[] = []
     history.value.forEach((move, i) => {
       const part = i === 0 ? move.frames : move.frames.slice(1)
-      marks.push({ move, frame: i === 0 ? 0 : frames.length })
+      marks.push({
+        frame: i === 0 ? 0 : frames.length,
+        label: move.option.label,
+        side: move.side,
+        note: RATING_LABEL[move.option.rating]
+      })
       // Чуть дольше держим конец каждого хода, чтобы успеть рассмотреть
       part.forEach((f, k) =>
         frames.push(k === part.length - 1 ? { ...f, hold: Math.max(f.hold ?? 0.45, 0.6) } : f)
