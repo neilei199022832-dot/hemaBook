@@ -1,6 +1,7 @@
 import { withSources } from './sources'
 import { withGrips } from './grips'
 import { fioreGuards } from './fiore'
+import { withBiomech } from './biomech'
 import type { Guard } from '@/models/hema'
 
 const ringeck = {
@@ -169,4 +170,4 @@ const raw: Guard[] = [
 ]
 
 /** Точные ссылки на разделы трактатов — из sources.ts */
-export const guards: Guard[] = [...raw, ...fioreGuards].map(withSources).map(withGrips)
+export const guards: Guard[] = [...raw, ...fioreGuards].map(withSources).map(withGrips).map(withBiomech)

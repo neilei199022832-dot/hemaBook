@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { BookOpen, CircleCheck, Circle, ExternalLink, TriangleAlert } from 'lucide-vue-next'
+import { Activity, BookOpen, CircleCheck, Circle, ExternalLink, Hand, TriangleAlert, Zap } from 'lucide-vue-next'
 import type { HemaTerm } from '@/models/hema'
 import { useHemaStore } from '@/stores/hema'
 import { traditionLabels } from '@/utils/labels'
@@ -41,6 +41,18 @@ function pickGuard(g: string | null) {
   userPicked.value = true
 }
 const scene = computed(() => sceneFor(props.term.id, startGuard.value))
+
+// ── Цепь силы на иллюстрации ──
+const chain = ref(false)
+const sceneBox = ref<HTMLElement>()
+watch(
+  () => props.term.id,
+  () => (chain.value = false)
+)
+function showChain() {
+  chain.value = true
+  sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+}
 
 </script>
 
@@ -102,7 +114,7 @@ const scene = computed(() => sceneFor(props.term.id, startGuard.value))
     <div class="grid gap-6 lg:grid-cols-[1fr_320px] lg:gap-8">
       <div class="flex flex-col gap-6">
         <!-- Анимированная иллюстрация -->
-        <div v-if="scene" class="card flex flex-col gap-3 p-2 sm:p-4">
+        <div v-if="scene" ref="sceneBox" class="card flex flex-col gap-3 p-2 sm:p-4">
           <div v-if="choice" class="flex flex-wrap items-center gap-1.5 px-1 pt-1 sm:px-0 sm:pt-0">
             <span class="text-hint mr-1 text-sm">Исходная стойка:</span>
             <button
@@ -124,7 +136,7 @@ const scene = computed(() => sceneFor(props.term.id, startGuard.value))
               {{ store.getGuard(g)?.name.original ?? g }}
             </button>
           </div>
-          <FencingScene :key="`${term.id}:${startGuard}`" :scene="scene" :autoplay="userPicked" />
+          <FencingScene :key="`${term.id}:${startGuard}`" v-model:chain="chain" :scene="scene" :autoplay="userPicked || chain" />
         </div>
         <div v-else class="card flex aspect-video items-center justify-center text-hint" :class="{ 'p-0': term.image }">
           <img v-if="term.image" :src="term.image" :alt="term.name.original" class="h-full w-full rounded-lg object-cover" />
@@ -140,6 +152,44 @@ const scene = computed(() => sceneFor(props.term.id, startGuard.value))
           <ul class="list-disc space-y-1 pl-5 text-content-secondary">
             <li v-for="(k, i) in term.keyPoints" :key="i">{{ k }}</li>
           </ul>
+        </section>
+
+        <!-- Биомеханика: современная интерпретация -->
+        <section v-if="term.biomech" class="card flex flex-col gap-4 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="flex items-center gap-2 text-lg font-semibold">
+              <Activity class="size-5 text-emerald-600 dark:text-emerald-400" /> Биомеханика
+            </h2>
+            <span class="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-content-secondary">
+              Современная интерпретация
+            </span>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-1.5">
+              <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+                <Zap class="size-4 text-emerald-600 dark:text-emerald-400" /> Откуда сила
+              </h3>
+              <p class="text-sm leading-relaxed text-content-secondary">{{ term.biomech.power }}</p>
+            </div>
+            <div class="flex flex-col gap-1.5">
+              <h3 class="flex items-center gap-1.5 text-sm font-semibold">
+                <Hand class="size-4 text-emerald-600 dark:text-emerald-400" /> Запястья и хват
+              </h3>
+              <p class="text-sm leading-relaxed text-content-secondary">{{ term.biomech.wrist }}</p>
+            </div>
+          </div>
+          <p v-if="term.biomech.note" class="rounded-md bg-emerald-500/10 px-3 py-2 text-sm">
+            {{ term.biomech.note }}
+          </p>
+          <div class="flex flex-col gap-1.5">
+            <h3 class="text-sm font-semibold">Эргономические ошибки</h3>
+            <ul class="list-disc space-y-1 pl-5 text-sm text-content-secondary">
+              <li v-for="(e, i) in term.biomech.errors" :key="i">{{ e }}</li>
+            </ul>
+          </div>
+          <button v-if="scene" class="btn btn-ghost self-start border border-border-default text-sm" @click="showChain">
+            <Activity class="size-4" /> Показать цепь силы на анимации
+          </button>
         </section>
 
         <section v-if="term.mistakes?.length" class="flex flex-col gap-2">

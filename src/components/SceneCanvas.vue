@@ -4,8 +4,9 @@ import type { Paint, Scene } from '@/fencing/types'
 import { renderScene, sceneBounds } from '@/fencing/render'
 
 /** Отрисовка сцены в момент времени time — без логики проигрывания */
-const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean }>(), {
-  trail: true
+const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean }>(), {
+  trail: true,
+  chain: false
 })
 
 /** Цвета фигур фиксированные (геральдика), служебные — из темы */
@@ -27,11 +28,12 @@ const PAINT: Record<Paint, string> = {
   trail: '#ef4444',
   trailOpp: 'var(--content-tertiary)',
   hit: '#f59e0b',
-  bind: '#3b82f6'
+  bind: '#3b82f6',
+  chain: '#34d399'
 }
 
 const bounds = computed(() => sceneBounds(props.scene))
-const result = computed(() => renderScene(props.scene, props.time, props.trail))
+const result = computed(() => renderScene(props.scene, props.time, props.trail, props.chain))
 
 defineExpose({ result })
 </script>

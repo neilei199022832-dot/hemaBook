@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
-import { Pause, Play, Snail } from 'lucide-vue-next'
+import { Activity, Pause, Play, Snail } from 'lucide-vue-next'
+import { CHAIN_LABEL, CHAIN_PARTS, chainAt } from '@/fencing/chain'
 import type { Scene } from '@/fencing/types'
 import { samplePose } from '@/fencing/timeline'
 import SceneView from '@/components/SceneView.vue'
@@ -18,11 +19,13 @@ const props = withDefaults(
     once?: boolean
     /** Сразу запустить проигрывание (например, после выбора исходной стойки) */
     autoplay?: boolean
+    /** Подсветка кинетической цепи (v-model:chain); не задано — без кнопки */
+    chain?: boolean
   }>(),
-  { active: undefined, compact: false, once: false, autoplay: false }
+  { active: undefined, compact: false, once: false, autoplay: false, chain: undefined }
 )
 
-const emit = defineEmits<{ finished: [] }>()
+const emit = defineEmits<{ finished: []; 'update:chain': [value: boolean] }>()
 
 
 /** Сенсорный экран без наведения */
@@ -76,6 +79,19 @@ watch(
 )
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 
+// Цепь силы: удобнее смотреть замедленно, поэтому включение запускает медленный повтор
+watch(
+  () => props.chain,
+  (on) => {
+    if (on) {
+      slow.value = true
+      tapped.value = true
+    }
+  },
+  { immediate: true }
+)
+const chainState = computed(() => (props.chain && playing.value ? chainAt(props.scene, time.value) : null))
+
 const steps = computed(() =>
   props.scene.frames.map((f, i) => ({ i, caption: f.caption })).filter((s) => s.caption)
 )
@@ -95,7 +111,25 @@ defineExpose({ slow })
       @mouseleave="hovered = false"
       @click="active === undefined && (tapped = !tapped)"
     >
-      <SceneView :scene="scene" :time="time" :trail="playing" :allow3d="!compact" />
+      <SceneView :scene="scene" :time="time" :trail="playing" :allow3d="!compact" :chain="!!chain && playing" />
+
+      <!-- Легенда цепи: какое звено сейчас работает -->
+      <div
+        v-if="chain"
+        class="pointer-events-none absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-surface-elevated/90 px-2 py-1 text-[11px] shadow-sm"
+      >
+        <template v-for="(p, i) in CHAIN_PARTS" :key="p">
+          <span
+            class="rounded-full px-1.5 py-0.5 transition-colors"
+            :style="{
+              backgroundColor: `color-mix(in srgb, #34d399 ${Math.round((chainState?.[p] ?? 0) * 70)}%, transparent)`
+            }"
+          >
+            {{ CHAIN_LABEL[p] }}
+          </span>
+          <span v-if="i < CHAIN_PARTS.length - 1" class="text-content-tertiary">→</span>
+        </template>
+      </div>
 
       <div
         v-if="!playing && !once && !(compact && touch)"
@@ -119,7 +153,7 @@ defineExpose({ slow })
           <span>{{ s.caption }}</span>
         </li>
       </ol>
-      <div v-if="active === undefined" class="flex gap-2">
+      <div v-if="active === undefined" class="flex flex-wrap gap-2">
         <button class="btn-ghost border border-border-default px-3 py-1.5 text-sm" @click="tapped = !tapped">
           <Pause v-if="tapped" class="size-4" />
           <Play v-else class="size-4" />
@@ -131,6 +165,15 @@ defineExpose({ slow })
           @click="slow = !slow"
         >
           <Snail class="size-4" /> Медленно
+        </button>
+        <button
+          v-if="chain !== undefined"
+          class="btn border border-border-default px-3 py-1.5 text-sm"
+          :class="chain ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'hover:bg-surface-hover'"
+          title="Подсветить, как сила идёт от ног к клинку"
+          @click="emit('update:chain', !chain)"
+        >
+          <Activity class="size-4" /> Цепь силы
         </button>
       </div>
     </div>

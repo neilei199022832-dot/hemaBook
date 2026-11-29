@@ -2,6 +2,7 @@ import type { Drawable, Paint, Scene, Vec2, Vec3 } from './types'
 import { BODY, solveSkeleton, type Skeleton } from './rig'
 import { DEG, add, mul, norm, sub } from './math'
 import { samplePose } from './timeline'
+import { chainAt } from './chain'
 
 /** Камера: чуть спереди-справа от ученика и немного сверху */
 let CAM_YAW = 20 * DEG
@@ -211,13 +212,39 @@ function closestBetween(a0: Vec3, a1: Vec3, b0: Vec3, b1: Vec3): { p: Vec3; dist
   return best
 }
 
+/** Подсветка кинетической цепи бойца поверх фигуры */
+function chainOverlay(scene: Scene, time: number, sk: Skeleton, distance: number): Drawable[] {
+  const st = chainAt(scene, time)
+  if (!st) return []
+  const W = (p: Vec3) => project(toWorld(p, false, distance)).s
+  const out: Drawable[] = []
+  const line = (a: Vec3, b: Vec3, width: number, v: number) => {
+    if (v < 0.03) return
+    out.push({ kind: 'line', pts: [W(a), W(b)], width: width * SCALE, paint: 'chain', depth: 50, opacity: 0.85 * v })
+  }
+  line(sk.hipL, sk.kneeL, 0.11, st.legs)
+  line(sk.kneeL, sk.footL, 0.09, st.legs)
+  line(sk.hipR, sk.kneeR, 0.11, st.legs)
+  line(sk.kneeR, sk.footR, 0.09, st.legs)
+  line(sk.hipL, sk.hipR, 0.16, st.pelvis)
+  line(sk.pelvis, add(sk.pelvis, mul(sk.spine, 0.12)), 0.2, st.pelvis)
+  line(add(sk.pelvis, mul(sk.spine, 0.12)), sk.chest, 0.2, st.torso)
+  line(sk.shoulderL, sk.shoulderR, 0.1, st.torso)
+  line(sk.shoulderL, sk.elbowL, 0.08, st.arms)
+  line(sk.elbowL, sk.handL, 0.07, st.arms)
+  line(sk.shoulderR, sk.elbowR, 0.08, st.arms)
+  line(sk.elbowR, sk.handR, 0.07, st.arms)
+  line(sk.hilt, add(sk.hilt, mul(sk.dir, 0.35)), 0.035, st.arms)
+  return out
+}
+
 export interface RenderResult {
   drawables: Drawable[]
   frame: number
 }
 
 /** Полный кадр сцены в момент time (секунды). trail — рисовать след острия */
-export function renderScene(scene: Scene, time: number, trail = true): RenderResult {
+export function renderScene(scene: Scene, time: number, trail = true, chain = false): RenderResult {
   const hasOpp = !!scene.frames[0].opp
   const distance = hasOpp ? (scene.distance ?? DEFAULT_DISTANCE) : 0
   const s = samplePose(scene, time)
@@ -243,6 +270,7 @@ export function renderScene(scene: Scene, time: number, trail = true): RenderRes
   if (oppSk) figs.push(...figure(oppSk, true, distance, { cloth: 'oppCloth', clothFar: 'oppClothFar' }))
   figs.sort((a, b) => a.depth - b.depth)
   out.push(...figs)
+  if (chain) out.push(...chainOverlay(scene, time, meSk, distance))
 
   // След острия: позиции острия в недавнем прошлом
   if (trail) {

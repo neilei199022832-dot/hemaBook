@@ -46,7 +46,7 @@ function buildSegments(scene: Scene) {
 }
 
 const cache = new WeakMap<Scene, ReturnType<typeof buildSegments>>()
-function segmentsOf(scene: Scene) {
+export function segmentsOf(scene: Scene) {
   let s = cache.get(scene)
   if (!s) {
     s = buildSegments(scene)

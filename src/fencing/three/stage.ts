@@ -4,6 +4,8 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Scene, Vec3 } from '../types'
 import { BODY, solveSkeleton, type Skeleton } from '../rig'
 import { samplePose } from '../timeline'
+import { chainAt, type ChainPart } from '../chain'
+import { add, mul } from '../math'
 
 /**
  * 3D-сцена поединка. Позы берутся из того же движка, что и SVG (solveSkeleton),
@@ -25,6 +27,7 @@ function createMaterials() {
     red: new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0, roughness: 0.85, side: THREE.DoubleSide }),
     blue: new THREE.MeshStandardMaterial({ color: 0x3b5b8a, metalness: 0, roughness: 0.85, side: THREE.DoubleSide }),
     trailRed: new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.55, depthWrite: false }),
+    chain: new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false }),
     trailGrey: new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.45, depthWrite: false }),
     hit: new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, depthTest: false }),
     bind: new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, depthTest: false })
@@ -256,7 +259,7 @@ class Knight {
 // ── Сцена ────────────────────────────────────────────────────────────
 export interface Stage {
   setScene(scene: Scene): void
-  render(time: number, trail: boolean): void
+  render(time: number, trail: boolean, chain?: boolean): void
   resetView(): void
   resize(): void
   dispose(): void
@@ -313,6 +316,19 @@ export function createStage(container: HTMLElement): Stage {
   const me = new Knight(G, M, M.red)
   const opp = new Knight(G, M, M.blue)
   scene3.add(me.root)
+  // Подсветка кинетической цепи: полупрозрачные «лучи» поверх звеньев бойца
+  const CHAIN_SEGS: [ChainPart, number][] = [
+    ['legs', 0.06], ['legs', 0.05], ['legs', 0.06], ['legs', 0.05],
+    ['pelvis', 0.08], ['pelvis', 0.1], ['torso', 0.1], ['torso', 0.05],
+    ['arms', 0.045], ['arms', 0.04], ['arms', 0.045], ['arms', 0.04], ['arms', 0.02]
+  ]
+  const chainMeshes = CHAIN_SEGS.map(() => {
+    const m = new THREE.Mesh(G.limb, M.chain.clone())
+    m.renderOrder = 20
+    m.visible = false
+    scene3.add(m)
+    return m
+  })
   scene3.add(opp.root)
 
   // Следы острия и отметки
@@ -388,7 +404,31 @@ export function createStage(container: HTMLElement): Stage {
     trails[key] = mesh
   }
 
-  function render(time: number, trail: boolean) {
+  function updateChain(time: number, enabled: boolean, sk: Skeleton) {
+    const st = enabled && current ? chainAt(current, time) : null
+    if (!st) {
+      chainMeshes.forEach((m) => (m.visible = false))
+      return
+    }
+    const W = (p: Vec3) => toWorld(p, false)
+    const waist = add(sk.pelvis, mul(sk.spine, 0.12))
+    const ends: [Vec3, Vec3][] = [
+      [sk.hipL, sk.kneeL], [sk.kneeL, sk.footL], [sk.hipR, sk.kneeR], [sk.kneeR, sk.footR],
+      [sk.hipL, sk.hipR], [sk.pelvis, waist], [waist, sk.chest], [sk.shoulderL, sk.shoulderR],
+      [sk.shoulderL, sk.elbowL], [sk.elbowL, sk.handL], [sk.shoulderR, sk.elbowR], [sk.elbowR, sk.handR],
+      [sk.hilt, add(sk.hilt, mul(sk.dir, 0.35))]
+    ]
+    chainMeshes.forEach((m, i) => {
+      const [part, r] = CHAIN_SEGS[i]
+      const v = st[part]
+      m.visible = v > 0.03
+      if (!m.visible) return
+      placeSegment(m, W(ends[i][0]), W(ends[i][1]), r)
+      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.8 * v
+    })
+  }
+
+  function render(time: number, trail: boolean, chain = false) {
     if (!current) return
     const s = samplePose(current, time)
     const meSk = solveSkeleton(s.me, s.meLift)
@@ -408,6 +448,7 @@ export function createStage(container: HTMLElement): Stage {
     }
 
     updateTrail('me', time, false, trail)
+    updateChain(time, chain, meSk)
     updateTrail('opp', time, true, trail && !!s.opp)
 
     // Попадание
@@ -473,6 +514,7 @@ export function createStage(container: HTMLElement): Stage {
   function dispose() {
     controls.dispose()
     for (const t of Object.values(trails)) t?.geometry.dispose()
+    chainMeshes.forEach((m) => (m.material as THREE.Material).dispose())
     Object.values(G).forEach((g) => g.dispose())
     Object.values(M).forEach((m) => m.dispose())
     ground.geometry.dispose()

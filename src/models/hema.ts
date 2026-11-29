@@ -41,6 +41,18 @@ export interface SourceRef {
   url?: string
 }
 
+/** Биомеханика приёма — современная интерпретация */
+export interface Biomech {
+  /** Откуда берётся сила */
+  power: string
+  /** Что делают запястья и хват */
+  wrist: string
+  /** Эргономические ошибки */
+  errors: string[]
+  /** Уточнение для конкретного приёма */
+  note?: string
+}
+
 interface HemaEntity {
   id: string
   name: LocalizedName
@@ -57,6 +69,7 @@ interface HemaEntity {
   image?: string
   /** Хваты: первый — основной, остальные — допустимые варианты */
   grips?: GripUse[]
+  biomech?: Biomech
 }
 
 export interface Guard extends HemaEntity {

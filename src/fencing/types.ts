@@ -75,6 +75,7 @@ export type Paint =
   | 'trailOpp'
   | 'hit'
   | 'bind'
+  | 'chain'
 
 interface Base {
   depth: number

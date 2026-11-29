@@ -6,8 +6,9 @@ import type { Scene } from '@/fencing/types'
 import { createStage, type Stage } from '@/fencing/three/stage'
 
 /** 3D-отрисовка сцены в момент time (Three.js). Камеру можно вращать и приближать. */
-const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean }>(), {
-  trail: true
+const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean }>(), {
+  trail: true,
+  chain: false
 })
 
 const host = ref<HTMLElement | null>(null)
@@ -17,7 +18,7 @@ let stage: Stage | null = null
 let raf = 0
 
 function loop() {
-  if (stage && visible.value) stage.render(props.time, props.trail)
+  if (stage && visible.value) stage.render(props.time, props.trail, props.chain)
   raf = requestAnimationFrame(loop)
 }
 
