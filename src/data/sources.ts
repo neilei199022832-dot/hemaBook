@@ -74,6 +74,14 @@ export const fioreNarrow = (text: string, folio: string): SourceRef => ({
   url: `${FIORE_NARROW_PAGE}#:~:text=${fragment(text)}`
 })
 
+/** Рингек в переводе Trosclair 2015 — там главы о финтах и о «до и после» названы отдельно */
+const RINGECK_2015_PAGE = 'https://wiktenauer.com/wiki/Sigmund_ain_Ringeck/Christian_Trosclair'
+export const ringeck2015 = (text: string, folio: string): SourceRef => ({
+  treatise: 'Sigmund ain Ringeck — перевод Trosclair, 2015',
+  folio,
+  url: `${RINGECK_2015_PAGE}#:~:text=${fragment(text)}`
+})
+
 const FOUR_POSITIONS = ringeck('These are the four positions', 68)
 
 /** Источники по id термина: первым идёт самое точное место */
@@ -149,6 +157,12 @@ export const SOURCES: Record<string, SourceRef[]> = {
   'colpo-di-villano': [fioreFolio('Colpo di villano, Getty 26r (широкая игра)')],
   incrosare: [fioreFolio('Скрещение серединой в широкой игре, Getty 25v-a'), fioreNarrow('crossed swords', 'Тесная игра: первый мастер')],
   'colpo-di-pomo': [fioreNarrow('pommel strike', 'Тесная игра: удары навершием')],
+
+  // Финты
+  fehler: [ringeck2015('is called the failer', '«…and is called the failer»'), meyer('fromStances')],
+  doppelfehler: [ringeck2015('the double failer', '«This is the text and the gloss of a failer»')],
+  'fehler-tempo': [meyer('indes')],
+  'punta-falsa': [fioreFolio('Punta falsa — Getty 27v (широкая игра)')],
 
   // Борьба
   durchlaufen: [ringeck('About Slipping through', 91), danzig]

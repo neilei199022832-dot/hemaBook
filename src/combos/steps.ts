@@ -3,6 +3,7 @@ import { inGuard, millPhases, oppIdle, pose } from '../fencing/poses'
 import { GUARD_POSE } from '../fencing/variants'
 import { P } from '../simulator/graph'
 import { F } from '../fencing/fiorePoses'
+import { FE } from '../fencing/feintPoses'
 import type { Tradition } from '../models/hema'
 
 /**
@@ -403,6 +404,56 @@ export const STEPS: ComboStep[] = [
     frames: [{ me: Q.millThrust, hit: true, caption: 'Мельница обрывается уколом', dur: 0.3 }]
   },
 
+  // ── Финты ──
+  {
+    id: 'fehler',
+    label: 'Fehler: показ сверху, удар снизу',
+    actor: 'me',
+    technique: 'fehler',
+    traditions: GERMAN,
+    from: ['distance'],
+    to: 'close',
+    hint: 'Показать удар в голову и ударить в открывшееся нижнее отверстие.',
+    frames: [
+      { me: inGuard('vomTag'), caption: 'Vom Tag', dur: 0.35, hold: 0.05 },
+      { me: FE.showHigh, opp: FE.oppCoverHigh, caption: 'Показ удара в голову — противник закрывается…', dur: 0.32, hold: 0.05 },
+      { me: FE.dropLow, caption: '…клинок уходит вниз…', dur: 0.26, hold: 0.05 },
+      { me: FE.hitLow, hit: true, caption: '…удар в нижнее отверстие' }
+    ]
+  },
+  {
+    id: 'doppelfehler',
+    label: 'Двойной финт',
+    actor: 'me',
+    technique: 'doppelfehler',
+    traditions: GERMAN,
+    from: ['distance'],
+    to: 'close',
+    hint: 'Показ справа, показ слева — удар туда, откуда он ушёл.',
+    frames: [
+      { me: FE.windRight, caption: 'Руки над головой', dur: 0.3, hold: 0 },
+      { me: FE.showRight, opp: FE.oppCoverLeft, caption: 'Первый показ справа…', dur: 0.26, hold: 0.05 },
+      { me: FE.windLeft, opp: FE.oppCoverRight, caption: '…второй показ слева…', dur: 0.28, hold: 0.05 },
+      { me: FE.windRight, caption: '…клинок снова справа…', dur: 0.24, hold: 0 },
+      { me: FE.hitRight, hit: true, caption: '…удар в открытую сторону' }
+    ]
+  },
+  {
+    id: 'fehlerTempo',
+    label: 'Финт с остановкой',
+    actor: 'me',
+    technique: 'fehler-tempo',
+    from: ['distance'],
+    to: 'close',
+    hint: 'Начать удар, задержать — противник откроется — довести тот же удар.',
+    frames: [
+      { me: inGuard('vomTag'), caption: 'Vom Tag', dur: 0.35, hold: 0.05 },
+      { me: FE.showHigh, opp: FE.oppCoverHigh, caption: 'Удар начат и задержан…', dur: 0.32, hold: 0.4 },
+      { opp: FE.oppWindUp, caption: '…противник открылся…', dur: 0.35, hold: 0.05 },
+      { me: FE.hitHigh, hit: true, caption: '…тот же удар доведён' }
+    ]
+  },
+
   // ── Фиоре ──
   {
     id: 'fendente',
@@ -552,6 +603,23 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Тесная игра: шаг вплотную, навершие в лицо.',
     frames: [{ me: F.pomo, opp: F.oppPomoHit, caption: 'Шаг вплотную — удар навершием в лицо' }]
+  },
+
+  {
+    id: 'puntaFalsa',
+    label: 'Ложный укол',
+    actor: 'me',
+    technique: 'punta-falsa',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'close',
+    hint: 'Показать укол, дать его сбить и ударить с другой стороны.',
+    frames: [
+      { me: inGuard('breve'), caption: 'Posta Breve', dur: 0.35, hold: 0.1 },
+      { me: FE.showThrust, opp: FE.oppBeat, bind: true, caption: 'Показ укола — противник сбивает остриё…', dur: 0.3, hold: 0.05 },
+      { me: FE.turnOver, caption: '…клинок уходит на другую сторону…', dur: 0.3, hold: 0.05 },
+      { me: FE.hitOtherSide, hit: true, caption: '…удар сверху' }
+    ]
   },
 
   // ── Разрыв ──

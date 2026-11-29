@@ -44,6 +44,7 @@ export type MistakeKind =
   | 'armsHanging'
   | 'leanBack'
   | 'shoulderMill'
+  | 'bentArms'
 
 /** Дополнительные слои отрисовки */
 export interface RenderOpts {
@@ -68,6 +69,8 @@ export interface Frame {
   bind?: boolean
   /** Перегруженные суставы бойца в этом кадре */
   strain?: Joint[]
+  /** Не вытягивать руки в этом кадре (показ ошибки «согнутые локти») */
+  noReach?: boolean
 }
 
 export interface Scene {

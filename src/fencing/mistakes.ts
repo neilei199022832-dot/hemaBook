@@ -1,4 +1,5 @@
 import type { Frame, Joint, MistakeKind, Pose, Scene } from './types'
+import { extendArms } from './reach'
 
 /** Где показать ошибку: в стойке (кадр 1 сцены стойки) или в силовом кадре удара */
 export type MistakeAt = 'guard' | 'power'
@@ -12,7 +13,8 @@ const STRAIN: Record<MistakeKind, Joint[]> = {
   swordBehind: ['shoulderL', 'shoulderR'],
   armsHanging: ['shoulderL', 'shoulderR'],
   leanBack: ['lowBack'],
-  shoulderMill: ['shoulderL', 'shoulderR']
+  shoulderMill: ['shoulderL', 'shoulderR'],
+  bentArms: ['elbowL', 'elbowR']
 }
 
 const shift = (p: Pose, dx: number, dz = 0): Pose => ({
@@ -50,6 +52,13 @@ function distort(kind: MistakeKind, me: Pose, prev: Pose): Pose {
       return { ...me, pelvis: [me.pelvis[0] - 0.12, me.pelvis[1], me.pelvis[2]], lean: me.lean - 12 }
     case 'shoulderMill':
       return { ...me, hilt: [me.hilt[0] - 0.06, me.hilt[1] + 0.22, me.hilt[2]] }
+    case 'bentArms': {
+      // Стоим там же, где правильный удар на вытянутых руках, но руки согнуты:
+      // меч ближе к телу на ту же величину — и не достаёт
+      const ext = extendArms(me)
+      const d = me.pelvis[0] - ext.pelvis[0]
+      return { ...ext, hilt: [ext.hilt[0] - d, ext.hilt[1], ext.hilt[2]] }
+    }
   }
 }
 
@@ -71,13 +80,14 @@ export function mistakeScene(scene: Scene, kind: MistakeKind, at: MistakeAt, lab
   const frames: Frame[] = scene.frames.map((f, i) => {
     if (!idx.has(i)) return f
     const prev = scene.frames[Math.max(0, i - 1)].me
-    // Без шага удар не достаёт — попадания нет
-    const short = kind === 'noStep' || kind === 'leanNoStep'
+    // Без шага или на согнутых руках удар не достаёт — попадания нет
+    const short = kind === 'noStep' || kind === 'leanNoStep' || kind === 'bentArms'
     return {
       ...f,
       me: distort(kind, f.me, prev),
       strain: STRAIN[kind],
       hit: short && f.hit === 'me' ? undefined : f.hit,
+      noReach: kind === 'bentArms' || f.noReach,
       caption: `Ошибка: ${label}`
     }
   })

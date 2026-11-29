@@ -71,7 +71,7 @@ export function extendArms(p: Pose): Pose {
 /** Кадры сцены с вытянутыми руками в моменты попадания */
 export function withExtendedStrikes(frames: Frame[]): Frame[] {
   return frames.map((f) => {
-    if (!f.hit) return f
+    if (!f.hit || f.noReach) return f
     const me = f.hit === 'me' || f.hit === 'both' ? extendArms(f.me) : f.me
     const opp = f.opp && (f.hit === 'opp' || f.hit === 'both') ? extendArms(f.opp) : f.opp
     return me === f.me && opp === f.opp ? f : { ...f, me, opp }

@@ -10,6 +10,7 @@ export type Height = 'high' | 'middle' | 'low'
 export type TechniqueKind =
   | 'strike' // удар (Hau)
   | 'masterStrike' // мастерский удар (Meisterhau)
+  | 'feint' // финт (Fehler)
   | 'thrust' // укол (Stich)
   | 'cut' // режущее действие (Schnitt)
   | 'defense' // защитное действие (Versetzen, Absetzen...)

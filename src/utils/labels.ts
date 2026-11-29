@@ -2,6 +2,7 @@ import type { Height, TechniqueKind, Tradition } from '@/models/hema'
 
 export const kindLabels: Record<TechniqueKind, string> = {
   masterStrike: 'Мастерские удары',
+  feint: 'Финты',
   strike: 'Удары',
   thrust: 'Уколы',
   cut: 'Срезы',
@@ -15,6 +16,7 @@ export const kindLabels: Record<TechniqueKind, string> = {
 export const kindOrder: TechniqueKind[] = [
   'strike',
   'masterStrike',
+  'feint',
   'thrust',
   'cut',
   'defense',

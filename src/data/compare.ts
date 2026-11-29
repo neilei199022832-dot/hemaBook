@@ -139,6 +139,18 @@ export const COMPARE: CompareGroup[] = [
     ]
   },
   {
+    title: 'Финты',
+    rows: [
+      {
+        german: 'fehler',
+        fiore: 'punta-falsa',
+        similarity: 'partial',
+        common: 'Показать атаку, дождаться защиты и ударить туда, где её нет.',
+        diff: 'Fehler чаще показывают ударом сверху или поперечным; у Фиоре показ — укол, а удар приходит сверху с другой стороны.'
+      }
+    ]
+  },
+  {
     title: 'Связка и тесная игра',
     rows: [
       {

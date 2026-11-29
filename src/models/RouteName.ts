@@ -8,6 +8,7 @@ export enum RouteName {
   GripsPage = 'GripsPage',
   CombosPage = 'CombosPage',
   QuizPage = 'QuizPage',
+  StrategyPage = 'StrategyPage',
   ComparePage = 'ComparePage',
   NotFound = 'NotFound'
 }

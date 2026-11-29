@@ -4,6 +4,7 @@ import { strikeScenes } from './strikes'
 import { actionScenes } from './actions'
 import { muehleScenes } from './muehle'
 import { fioreScenes } from './fiore'
+import { feintScenes } from './feints'
 
 /** Анимации по id термина */
 export const scenes: Record<string, Scene> = {
@@ -11,5 +12,6 @@ export const scenes: Record<string, Scene> = {
   ...strikeScenes,
   ...actionScenes,
   ...muehleScenes,
-  ...fioreScenes
+  ...fioreScenes,
+  ...feintScenes
 }

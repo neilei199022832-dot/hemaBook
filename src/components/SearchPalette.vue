@@ -46,6 +46,7 @@ const PAGES: Item[] = [
   ['Техника', 'Удары, уколы, защиты, связка', RouteName.TechniquesPage],
   ['Связки', 'Серии атак и конструктор', RouteName.CombosPage],
   ['Хваты', 'Как держать меч', RouteName.GripsPage],
+  ['Стратегия', 'Против защитника, агрессора, финтёра…', RouteName.StrategyPage],
   ['Эмулятор боя', 'Пошаговый поединок', RouteName.SimulatorPage],
   ['Самопроверка', 'Квиз по анимациям и связям', RouteName.QuizPage],
   ['Сравнение школ', 'Лихтенауэр и Мейер против Фиоре', RouteName.ComparePage]
