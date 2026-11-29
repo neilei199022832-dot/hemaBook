@@ -56,6 +56,24 @@ const danzig: SourceRef = {
   url: DANZIG_PAGE
 }
 
+/** Фиоре: перевод Getty на Wiktenauer. Якорей у разделов нет — текстовые фрагменты, сверены со страницей */
+const FIORE_PAGE = 'https://wiktenauer.com/wiki/Fiore_de%27i_Liberi/Sword_in_Two_Hands'
+const FIORE_NARROW_PAGE = 'https://wiktenauer.com/wiki/Fiore_de%27i_Liberi/Sword_in_Two_Hands/Narrow_Play'
+const FIORE = "Fiore de'i Liberi, Fior di Battaglia — меч в двух руках"
+
+export const fiore = (text: string, folio: string): SourceRef => ({
+  treatise: FIORE,
+  folio,
+  url: `${FIORE_PAGE}#:~:text=${fragment(text)}`
+})
+/** Место без проверенного фрагмента: страница раздела и лист рукописи */
+export const fioreFolio = (folio: string): SourceRef => ({ treatise: FIORE, folio, url: FIORE_PAGE })
+export const fioreNarrow = (text: string, folio: string): SourceRef => ({
+  treatise: `${FIORE} — тесная игра`,
+  folio,
+  url: `${FIORE_NARROW_PAGE}#:~:text=${fragment(text)}`
+})
+
 const FOUR_POSITIONS = ringeck('These are the four positions', 68)
 
 /** Источники по id термина: первым идёт самое точное место */
@@ -107,6 +125,30 @@ export const SOURCES: Record<string, SourceRef[]> = {
   duplieren: [ringeck('The doubling', 39), danzig],
   mutieren: [ringeck('Note the mutating', 39), danzig],
   sprechfenster: [ringeck('About the speaking window', 98), danzig],
+
+  // Фиоре: стойки
+  'posta-di-donna': [fiore('Guard or Post of the Lady', 'Posta di Donna')],
+  'posta-di-donna-sinistra': [fiore('Guard of the Lady on the left', 'Posta di Donna la Sinestra')],
+  'posta-di-finestra': [fiore('Window Guard', 'Posta di Finestra')],
+  'posta-longa': [fiore('is the Long Guard', 'Posta Longa')],
+  'tutta-porta-di-ferro': [fiore('Iron Gate, which is a very strong guard', 'Tutta Porta di Ferro')],
+  'mezza-porta-di-ferro': [fiore('Half Iron Door', 'Mezza Porta di Ferro')],
+  'dente-di-zenghiaro': [fiore('wild boar', 'Dente di Zenghiaro')],
+  'posta-breve': [fiore('is the Short Guard', 'Posta Breve')],
+  'coda-longa': [fiore('Long Tail Guard', 'Posta di Coda Longa')],
+  'posta-di-bicorno': [fiore('Two Horned Guard', 'Posta di Bicorno')],
+  'posta-frontale': [fiore('Forehead Guard', 'Posta Frontale (Corona)')],
+
+  // Фиоре: удары и игры
+  fendente: [fiore('We are the downward blows', 'Fendenti')],
+  sottano: [fiore('We are the rising blows', 'Sottani')],
+  mezzano: [fiore('We are the middle blows', 'Mezani')],
+  punta: [fiore('deadly thrusts', 'Punte')],
+  'scambiar-di-punta': [fiore('Exchange of Thrusts', 'Scambiar de punta, Getty 26v-a')],
+  'rompere-di-punta': [fiore('Breaking of the Thrust', 'Rompere de punta, Getty 26v-c')],
+  'colpo-di-villano': [fioreFolio('Colpo di villano, Getty 26r (широкая игра)')],
+  incrosare: [fioreFolio('Скрещение серединой в широкой игре, Getty 25v-a'), fioreNarrow('crossed swords', 'Тесная игра: первый мастер')],
+  'colpo-di-pomo': [fioreNarrow('pommel strike', 'Тесная игра: удары навершием')],
 
   // Борьба
   durchlaufen: [ringeck('About Slipping through', 91), danzig]

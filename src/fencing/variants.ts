@@ -18,7 +18,18 @@ export const GUARD_POSE: Record<string, GuardName> = {
   zornhut: 'zornhut',
   schrankhut: 'schrankhut',
   nebenhut: 'nebenhut',
-  wechsel: 'wechsel'
+  wechsel: 'wechsel',
+  'posta-di-donna': 'donna',
+  'posta-di-donna-sinistra': 'donnaLeft',
+  'posta-di-finestra': 'finestra',
+  'posta-longa': 'longa',
+  'tutta-porta-di-ferro': 'tuttaPorta',
+  'mezza-porta-di-ferro': 'mezzaPorta',
+  'dente-di-zenghiaro': 'dente',
+  'posta-breve': 'breve',
+  'coda-longa': 'codaLonga',
+  'posta-di-bicorno': 'bicorno',
+  'posta-frontale': 'frontale'
 }
 
 const GUARD_NAME: Record<string, string> = {
@@ -30,7 +41,18 @@ const GUARD_NAME: Record<string, string> = {
   zornhut: 'Zornhut',
   schrankhut: 'Schrankhut',
   nebenhut: 'Nebenhut',
-  wechsel: 'Wechsel'
+  wechsel: 'Wechsel',
+  'posta-di-donna': 'Posta di Donna',
+  'posta-di-donna-sinistra': 'Posta di Donna la Sinestra',
+  'posta-di-finestra': 'Posta di Finestra',
+  'posta-longa': 'Posta Longa',
+  'tutta-porta-di-ferro': 'Tutta Porta di Ferro',
+  'mezza-porta-di-ferro': 'Mezza Porta di Ferro',
+  'dente-di-zenghiaro': 'Dente di Zenghiaro',
+  'posta-breve': 'Posta Breve',
+  'coda-longa': 'Coda Longa',
+  'posta-di-bicorno': 'Posta di Bicorno',
+  'posta-frontale': 'Posta Frontale'
 }
 
 interface VariantSpec {
@@ -93,7 +115,11 @@ const SPECS: Record<string, VariantSpec> = {
   versetzen: { startIndex: 0 },
   absetzen: { defaultGuard: 'pflug', startIndex: 0 },
   stich: { startIndex: 0, build: stichFrom },
-  ansetzen: { defaultGuard: 'pflug', startIndex: 0, build: ansetzenFrom }
+  ansetzen: { defaultGuard: 'pflug', startIndex: 0, build: ansetzenFrom },
+  // Фиоре
+  fendente: { defaultGuard: 'posta-di-donna', startIndex: 1 },
+  sottano: { defaultGuard: 'tutta-porta-di-ferro', startIndex: 1 },
+  punta: { defaultGuard: 'posta-breve', startIndex: 1 }
 }
 
 export interface GuardChoice {

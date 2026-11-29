@@ -5,9 +5,11 @@ import TermCard from '@/components/TermCard.vue'
 
 const store = useHemaStore()
 
+const isFiore = (g: { tradition: string[] }) => g.tradition.length === 1 && g.tradition[0] === 'fiore'
 const groups = computed(() => [
   { title: 'Четыре основные стойки', items: store.visibleGuards.filter((g) => g.primary) },
-  { title: 'Дополнительные стойки', items: store.visibleGuards.filter((g) => !g.primary) }
+  { title: 'Дополнительные стойки', items: store.visibleGuards.filter((g) => !g.primary && !isFiore(g)) },
+  { title: 'Стойки Фиоре (poste)', items: store.visibleGuards.filter(isFiore) }
 ])
 </script>
 
@@ -17,7 +19,8 @@ const groups = computed(() => [
       <h1 class="font-serif text-3xl font-semibold sm:text-4xl">Стойки</h1>
       <p class="text-muted max-w-2xl">
         Leger — положения, из которых фехтовальщик угрожает и атакует. Лихтенауэр называет четыре
-        основные стойки, остальные — их вариации и дополнения поздних мастеров.
+        основные стойки, остальные — их вариации и дополнения поздних мастеров. У Фиоре де'и Либери
+        двенадцать стоек (poste) меча в двух руках.
       </p>
     </header>
 

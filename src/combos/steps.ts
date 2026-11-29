@@ -2,6 +2,8 @@ import type { Frame, Pose, Scene } from '../fencing/types'
 import { inGuard, millPhases, oppIdle, pose } from '../fencing/poses'
 import { GUARD_POSE } from '../fencing/variants'
 import { P } from '../simulator/graph'
+import { F } from '../fencing/fiorePoses'
+import type { Tradition } from '../models/hema'
 
 /**
  * Шаги серий атак. Каждый шаг начинается в определённой ситуации (state) и переводит бой
@@ -13,6 +15,7 @@ export type ComboState =
   | 'bindStrong' // связка, противник жёстко давит
   | 'wound' // навили клинок высоко в связке
   | 'blocked' // противник закрылся клинком сверху
+  | 'opened' // клинок противника сбит в сторону или к земле
   | 'zwerchBlocked' // противник закрылся от Zwerchhau
   | 'close' // после попадания: близко, противник сбит
   | 'mill' // крутим мельницу
@@ -24,6 +27,7 @@ export const STATE_LABEL: Record<ComboState, string> = {
   bindStrong: 'Противник давит в связке',
   wound: 'Клинок навит в связке',
   blocked: 'Противник закрылся блоком',
+  opened: 'Клинок противника сбит — он открыт',
   zwerchBlocked: 'Противник закрылся от Zwerchhau',
   close: 'Близко после попадания',
   mill: 'Мельница крутится',
@@ -48,6 +52,8 @@ export interface ComboStep {
   actor: 'me' | 'opp'
   /** id термина учебника */
   technique?: string
+  /** Школа шага; без неё — общий для всех */
+  traditions?: Tradition[]
   from: ComboState[]
   to: ComboState
   /** Коротко: что делает шаг и зачем */
@@ -75,12 +81,15 @@ const Q = {
 }
 const MILL = millPhases(0, true)
 const DIST: ComboState[] = ['distance']
-const ANY_ACTIVE: ComboState[] = ['distance', 'bind', 'bindStrong', 'wound', 'blocked', 'zwerchBlocked', 'close', 'mill']
+const ANY_ACTIVE: ComboState[] = ['distance', 'bind', 'bindStrong', 'wound', 'blocked', 'opened', 'zwerchBlocked', 'close', 'mill']
+const GERMAN: Tradition[] = ['lichtenauer', 'meyer']
+const FIORE: Tradition[] = ['fiore']
 
 export const STEPS: ComboStep[] = [
   // ── Начало: с дистанции ──
   {
     id: 'oberhau',
+    traditions: GERMAN,
     label: 'Удар сверху',
     actor: 'me',
     technique: 'oberhau',
@@ -94,6 +103,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'zornhau',
+    traditions: GERMAN,
     label: 'Zornhau навстречу',
     actor: 'me',
     technique: 'zornhau',
@@ -107,6 +117,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'zwerchR',
+    traditions: GERMAN,
     label: 'Zwerchhau справа',
     actor: 'me',
     technique: 'zwerchhau',
@@ -120,6 +131,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'krumphau',
+    traditions: GERMAN,
     label: 'Krumphau по клинку',
     actor: 'me',
     technique: 'krumphau',
@@ -133,6 +145,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'schielhau',
+    traditions: GERMAN,
     label: 'Schielhau',
     actor: 'me',
     technique: 'schielhau',
@@ -146,6 +159,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'scheitelhau',
+    traditions: GERMAN,
     label: 'Scheitelhau',
     actor: 'me',
     technique: 'scheitelhau',
@@ -159,6 +173,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'nachreisen',
+    traditions: GERMAN,
     label: 'Удар вдогонку',
     actor: 'me',
     technique: 'nachreisen',
@@ -172,6 +187,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'absetzen',
+    traditions: GERMAN,
     label: 'Absetzen',
     actor: 'me',
     technique: 'absetzen',
@@ -223,6 +239,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'zornort',
+    traditions: GERMAN,
     label: 'Остриё в лицо (Zornort)',
     actor: 'me',
     technique: 'zornhau',
@@ -233,6 +250,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'winden',
+    traditions: GERMAN,
     label: 'Навить (Winden)',
     actor: 'me',
     technique: 'winden',
@@ -243,6 +261,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'windStich',
+    traditions: GERMAN,
     label: 'Укол сверху',
     actor: 'me',
     technique: 'winden',
@@ -253,6 +272,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'duplieren',
+    traditions: GERMAN,
     label: 'Duplieren',
     actor: 'me',
     technique: 'duplieren',
@@ -263,6 +283,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'mutieren',
+    traditions: GERMAN,
     label: 'Mutieren',
     actor: 'me',
     technique: 'mutieren',
@@ -276,6 +297,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'zucken',
+    traditions: GERMAN,
     label: 'Zucken',
     actor: 'me',
     technique: 'zucken',
@@ -289,6 +311,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'abnehmen',
+    traditions: GERMAN,
     label: 'Abnehmen',
     actor: 'me',
     technique: 'abnehmen',
@@ -302,6 +325,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'durchwechseln',
+    traditions: GERMAN,
     label: 'Durchwechseln',
     actor: 'me',
     technique: 'durchwechseln',
@@ -315,6 +339,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'durchlaufen',
+    traditions: GERMAN,
     label: 'Durchlaufen (бросок)',
     actor: 'me',
     technique: 'durchlaufen',
@@ -330,6 +355,7 @@ export const STEPS: ComboStep[] = [
   // ── После блока и попадания ──
   {
     id: 'zwerchL',
+    traditions: GERMAN,
     label: 'Zwerchhau слева',
     actor: 'me',
     technique: 'zwerchhau',
@@ -343,6 +369,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'unterhau',
+    traditions: GERMAN,
     label: 'Удар снизу',
     actor: 'me',
     technique: 'unterhau',
@@ -356,6 +383,7 @@ export const STEPS: ComboStep[] = [
   },
   {
     id: 'schnitt',
+    traditions: GERMAN,
     label: 'Срез по рукам',
     actor: 'me',
     technique: 'schnitt',
@@ -375,6 +403,157 @@ export const STEPS: ComboStep[] = [
     frames: [{ me: Q.millThrust, hit: true, caption: 'Мельница обрывается уколом', dur: 0.3 }]
   },
 
+  // ── Фиоре ──
+  {
+    id: 'fendente',
+    label: 'Фенденте',
+    actor: 'me',
+    technique: 'fendente',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'blocked',
+    hint: 'Удар сверху с шагом — противник закрывается.',
+    frames: [
+      { me: inGuard('donna'), caption: 'Меч на плече — Posta di Donna', dur: 0.4, hold: 0.05 },
+      { me: F.fendenteHit, opp: P.blockClose, bind: true, caption: 'Фенденте — противник подставляет клинок' }
+    ]
+  },
+  {
+    id: 'sottano',
+    label: 'Соттано под защиту',
+    actor: 'me',
+    technique: 'sottano',
+    traditions: FIORE,
+    from: ['blocked'],
+    to: 'close',
+    hint: 'Верх закрыт — удар снизу по рукам.',
+    frames: [
+      { me: inGuard('tuttaPorta', { leg: 'right', x: 0.35 }), caption: 'Клинок уходит вниз…', dur: 0.32, hold: 0.05 },
+      { me: F.sottanoHit, hit: true, caption: '…соттано по рукам снизу' }
+    ]
+  },
+  {
+    id: 'fendenteHit',
+    label: 'Фенденте в голову',
+    actor: 'me',
+    technique: 'fendente',
+    traditions: FIORE,
+    from: ['opened', 'close'],
+    to: 'close',
+    hint: 'Противник открыт — удар сверху в голову или по рукам.',
+    frames: [
+      { me: inGuard('donna', { leg: 'right', x: 0.35 }), caption: 'Меч поднимается…', dur: 0.3, hold: 0.05 },
+      { me: F.villanoHit, hit: true, caption: '…фенденте в голову' }
+    ]
+  },
+  {
+    id: 'puntaPetto',
+    label: 'Укол в грудь',
+    actor: 'me',
+    technique: 'punta',
+    traditions: FIORE,
+    from: ['opened'],
+    to: 'close',
+    hint: 'Остриё уже на линии — колем, пока он не вернул меч.',
+    frames: [{ me: F.puntaHit, hit: true, caption: 'Пунта в грудь', dur: 0.32 }]
+  },
+  {
+    id: 'dentePunta',
+    label: 'Укол снизу (Dente)',
+    actor: 'me',
+    technique: 'punta',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'close',
+    hint: 'Из Dente di Zenghiaro — укол снизу вверх в лицо.',
+    frames: [
+      { me: inGuard('dente'), caption: 'Dente di Zenghiaro', dur: 0.4, hold: 0.1 },
+      { me: F.dentePunta, hit: true, caption: 'Укол снизу вверх, как бьёт кабан' }
+    ]
+  },
+  {
+    id: 'scambio',
+    label: 'Scambiar de punta',
+    actor: 'me',
+    technique: 'scambiar-di-punta',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'close',
+    hint: 'Противник колет — шаг с линии и свой укол поверх его клинка.',
+    frames: [
+      { opp: F.oppThrust, caption: 'Противник колет…', dur: 0.4, hold: 0.05 },
+      { me: F.scambio, opp: F.oppThrustDeflected, hit: true, bind: true, caption: '…руки низко, остриё высоко — обмен уколами' }
+    ]
+  },
+  {
+    id: 'rompere',
+    label: 'Rompere de punta',
+    actor: 'me',
+    technique: 'rompere-di-punta',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'opened',
+    hint: 'Противник колет — удар сверху сбивает остриё к земле.',
+    frames: [
+      { opp: F.oppThrust, caption: 'Противник колет…', dur: 0.4, hold: 0.05 },
+      { me: F.rompere, opp: F.oppBeatenLow, bind: true, caption: '…укол сломан: клинок сбит к земле' }
+    ]
+  },
+  {
+    id: 'villano',
+    label: 'Против colpo di villano',
+    actor: 'me',
+    technique: 'colpo-di-villano',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'opened',
+    hint: 'Сильный удар без искусства — встретить серединой и дать скатиться.',
+    frames: [
+      { opp: F.villanoWind, caption: 'Противник замахивается со всей силы…', dur: 0.45, hold: 0.05 },
+      { me: F.villanoMeet, opp: F.villanoMid, bind: true, caption: '…шаг влево-вперёд, клинок встречен серединой…', dur: 0.32, hold: 0.1 },
+      { opp: F.villanoDown, caption: '…и скатывается к земле', dur: 0.3 }
+    ]
+  },
+  {
+    id: 'incrosa',
+    label: 'Скрестить серединой',
+    actor: 'me',
+    technique: 'incrosare',
+    traditions: FIORE,
+    from: ['distance'],
+    to: 'bind',
+    hint: 'Противник бьёт сверху — встречаем серединой клинка.',
+    frames: [
+      { opp: F.villanoWind, caption: 'Противник бьёт сверху…', dur: 0.4, hold: 0.05 },
+      { me: F.incrosa, opp: F.oppIncrosa, bind: true, caption: '…клинки скрещены серединой' }
+    ]
+  },
+  {
+    id: 'incrosaPassa',
+    label: 'По рукам и укол в грудь',
+    actor: 'me',
+    technique: 'incrosare',
+    traditions: FIORE,
+    from: ['bind'],
+    to: 'close',
+    hint: 'Широкая игра: клинок скользит по рукам, шаг с линии, укол.',
+    frames: [
+      { me: F.incrosaArms, caption: 'Клинок скользит по его рукам…', dur: 0.3, hold: 0.1 },
+      { me: F.incrosaPetto, hit: true, caption: '…шаг с линии и укол в грудь' }
+    ]
+  },
+  {
+    id: 'pomo',
+    label: 'Удар навершием',
+    actor: 'me',
+    technique: 'colpo-di-pomo',
+    traditions: FIORE,
+    from: ['bindStrong', 'bind'],
+    to: 'close',
+    hint: 'Тесная игра: шаг вплотную, навершие в лицо.',
+    frames: [{ me: F.pomo, opp: F.oppPomoHit, caption: 'Шаг вплотную — удар навершием в лицо' }]
+  },
+
   // ── Разрыв ──
   {
     id: 'reset',
@@ -390,7 +569,8 @@ export const STEPS: ComboStep[] = [
 export const stepById = (id: string) => STEPS.find((s) => s.id === id)
 
 /** Какие шаги можно сделать в ситуации */
-export const nextSteps = (state: ComboState) => STEPS.filter((s) => s.from.includes(state))
+export const nextSteps = (state: ComboState, tradition?: Tradition | null) =>
+  STEPS.filter((s) => s.from.includes(state) && (!tradition || !s.traditions || s.traditions.includes(tradition)))
 
 export interface ComboMark {
   frame: number

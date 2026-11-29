@@ -686,7 +686,7 @@ const THRUST: GuardName[] = ['ochs', 'pflug', 'langort']
 const LOW: GuardName[] = ['alber', 'schrankhut', 'nebenhut', 'wechsel']
 
 const guardName = (g: GuardName) => {
-  const names: Record<GuardName, string> = {
+  const names: Partial<Record<GuardName, string>> = {
     neutral: 'средняя',
     vomTag: 'Vom Tag',
     vomTagShoulder: 'Vom Tag',
@@ -699,7 +699,7 @@ const guardName = (g: GuardName) => {
     nebenhut: 'Nebenhut',
     wechsel: 'Wechsel'
   }
-  return names[g]
+  return names[g] ?? g
 }
 
 /** Мастерский удар, ломающий стойку защитника */

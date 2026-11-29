@@ -60,7 +60,31 @@ export const GUARD = {
   zornhut: { hilt: [-0.02, 1.52, 0.24] as Vec3, pitch: 205, yaw: 8, torsoYaw: 30, lean: 0 },
   schrankhut: { hilt: [0.28, 1.12, 0.26] as Vec3, pitch: -42, yaw: -52, torsoYaw: 10, roll: 0 },
   nebenhut: { hilt: [-0.02, 0.98, 0.28] as Vec3, pitch: -152, yaw: -4, torsoYaw: 28, lean: 2 },
-  wechsel: { hilt: [0.06, 0.92, 0.22] as Vec3, pitch: -138, yaw: -10, torsoYaw: 20, lean: 4 }
+  wechsel: { hilt: [0.06, 0.92, 0.22] as Vec3, pitch: -138, yaw: -10, torsoYaw: 20, lean: 4 },
+
+  // ── Стойки Фиоре (poste) ──
+  /** Posta di Donna: меч на правом плече, остриё назад-вверх */
+  donna: { hilt: [0.04, 1.58, 0.3] as Vec3, pitch: 135, yaw: 8, torsoYaw: 30, lean: 0 },
+  /** Posta di Donna la Sinestra: то же на левом плече */
+  donnaLeft: { hilt: [0.04, 1.58, -0.26] as Vec3, pitch: 135, yaw: -8, torsoYaw: -20, lean: 0 },
+  /** Posta di Finestra: рукоять у правого виска, остриё на противника */
+  finestra: { hilt: [0.1, 1.66, 0.24] as Vec3, pitch: -12, yaw: -16, torsoYaw: 26, roll: 0 },
+  /** Posta Longa: руки и остриё вытянуты вперёд */
+  longa: { hilt: [0.6, 1.36, 0.02] as Vec3, pitch: -2, yaw: 0, lean: 12, torsoYaw: 4 },
+  /** Tutta Porta di Ferro: рукоять у правого бедра, остриё вниз-вперёд влево */
+  tuttaPorta: { hilt: [0.22, 0.92, 0.2] as Vec3, pitch: -40, yaw: 22, torsoYaw: 24, lean: 4 },
+  /** Mezza Porta di Ferro: руки по центру внизу, остриё к земле перед собой */
+  mezzaPorta: { hilt: [0.36, 0.9, 0.04] as Vec3, pitch: -36, yaw: 0, lean: 6 },
+  /** Dente di Zenghiaro: руки у левого бедра, остриё вперёд-вниз */
+  dente: { hilt: [0.2, 0.92, -0.14] as Vec3, pitch: -18, yaw: 12, torsoYaw: -14, lean: 6 },
+  /** Posta Breve: руки у груди, остриё на противника */
+  breve: { hilt: [0.2, 1.08, 0.08] as Vec3, pitch: 8, yaw: 0, lean: 4, torsoYaw: 10 },
+  /** Coda Longa: меч сзади, остриё к земле */
+  codaLonga: { hilt: [-0.02, 0.96, 0.28] as Vec3, pitch: -156, yaw: -4, torsoYaw: 30, lean: 2 },
+  /** Posta di Bicorno: руки у груди, крестовина вертикально, остриё вперёд */
+  bicorno: { hilt: [0.3, 1.36, 0.0] as Vec3, pitch: 6, yaw: 0, roll: 90, lean: 8, torsoYaw: 2 },
+  /** Posta Frontale (Corona): клинок вертикально перед лицом */
+  frontale: { hilt: [0.36, 1.58, 0.02] as Vec3, pitch: 76, yaw: 0, roll: 90, lean: 6, torsoYaw: 4 }
 } satisfies Record<string, Omit<PoseInput, 'leg'>>
 
 export type GuardName = keyof typeof GUARD

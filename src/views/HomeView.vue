@@ -18,7 +18,7 @@ const sections = computed(() => [
     to: { name: RouteName.GuardsPage },
     icon: Shield,
     title: 'Стойки',
-    text: 'Четыре основные стойки Лихтенауэра и дополнительные стойки Мейера.',
+    text: 'Стойки Лихтенауэра и Мейера и двенадцать стоек Фиоре.',
     count: store.visibleGuards.length
   },
   {
@@ -51,7 +51,7 @@ const sections = computed(() => [
       <h1 class="font-serif text-3xl font-semibold sm:text-6xl">Искусство длинного меча</h1>
       <p class="text-muted max-w-2xl text-lg leading-relaxed">
         Интерактивный учебник по историческому фехтованию (HEMA) на основе немецкой традиции
-        Лихтенауэра. Стойки, удары и приёмы связаны между собой: от каждого термина можно перейти к
+        Лихтенауэра и итальянской школы Фиоре. Стойки, удары и приёмы связаны между собой: от каждого термина можно перейти к
         тому, что его ломает и чем на него отвечать.
       </p>
       <div class="flex max-w-md flex-col gap-1.5 pt-2">

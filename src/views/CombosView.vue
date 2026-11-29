@@ -5,6 +5,8 @@ import { BookOpen, Check, Eraser, ExternalLink, Link2, Pencil, Play, Save, Trash
 import { useCombosStore, type SavedCombo } from '@/stores/combos'
 import { useHemaStore } from '@/stores/hema'
 import { SIM_GUARDS } from '@/simulator/graph'
+import { fioreGuards } from '@/data/fiore'
+import { storeToRefs } from 'pinia'
 import { STATE_LABEL, buildCombo, nextSteps, stepById, type ComboStep } from '@/combos/steps'
 import { PRESETS, type ComboPreset } from '@/combos/presets'
 import FightReplay from '@/components/FightReplay.vue'
@@ -15,11 +17,21 @@ const combos = useCombosStore()
 const route = useRoute()
 const router = useRouter()
 
-const START_GUARDS = SIM_GUARDS.map((g) => g.term)
+const { tradition } = storeToRefs(hema)
+const GERMAN_GUARDS = SIM_GUARDS.map((g) => g.term)
+const FIORE_GUARDS = fioreGuards.map((g) => g.id)
+const ALL_GUARDS = [...GERMAN_GUARDS, ...FIORE_GUARDS]
+/** Стойки выбранной школы */
+const startGuards = computed(() =>
+  tradition.value === 'fiore' ? FIORE_GUARDS : tradition.value ? GERMAN_GUARDS : ALL_GUARDS
+)
+const presets = computed(() =>
+  PRESETS.filter((p) => !tradition.value || !p.traditions.length || p.traditions.includes(tradition.value))
+)
 
 const queryList = (v: unknown) => (typeof v === 'string' && v ? v.split(',') : [])
 const startGuard = ref(
-  typeof route.query.start === 'string' && START_GUARDS.includes(route.query.start) ? route.query.start : 'vom-tag'
+  typeof route.query.start === 'string' && ALL_GUARDS.includes(route.query.start) ? route.query.start : startGuards.value[0]
 )
 const chain = ref<string[]>(queryList(route.query.steps).filter((id) => stepById(id)))
 
@@ -27,7 +39,7 @@ const built = computed(() => buildCombo(startGuard.value, chain.value))
 const validChain = computed(() =>
   built.value.invalidAt === null ? chain.value : chain.value.slice(0, built.value.invalidAt)
 )
-const options = computed(() => nextSteps(built.value.state))
+const options = computed(() => nextSteps(built.value.state, tradition.value))
 const myOptions = computed(() => options.value.filter((s) => s.actor === 'me' && s.id !== 'reset'))
 const oppOptions = computed(() => options.value.filter((s) => s.actor === 'opp'))
 const resetOption = computed(() => options.value.find((s) => s.id === 'reset'))
@@ -38,6 +50,14 @@ const activePreset = computed(() =>
 )
 
 const replayKey = computed(() => `${startGuard.value}:${validChain.value.join(',')}`)
+
+// Сменили школу — стойка другой школы сбрасывается вместе с серией
+watch(tradition, () => {
+  if (!startGuards.value.includes(startGuard.value)) {
+    startGuard.value = startGuards.value[0]
+    chain.value = []
+  }
+})
 
 watch([startGuard, chain], () => {
   router.replace({
@@ -136,7 +156,7 @@ async function copyLink() {
       <h2 class="font-serif text-2xl font-semibold">Известные связки</h2>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <article
-          v-for="p in PRESETS"
+          v-for="p in presets"
           :key="p.id"
           class="card flex flex-col gap-3 p-4 transition-colors"
           :class="activePreset?.id === p.id ? 'border-primary' : ''"
@@ -273,7 +293,7 @@ async function copyLink() {
             <h3 class="text-sm font-semibold">Исходная стойка</h3>
             <div class="flex flex-wrap gap-1.5">
               <button
-                v-for="g in START_GUARDS"
+                v-for="g in startGuards"
                 :key="g"
                 class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
                 :class="
