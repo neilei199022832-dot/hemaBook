@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { BookOpen, CircleCheck, Circle, ExternalLink, TriangleAlert } from 'lucide-vue-next'
 import type { HemaTerm } from '@/models/hema'
 import { useHemaStore } from '@/stores/hema'
@@ -6,9 +7,14 @@ import { traditionLabels } from '@/utils/labels'
 import TermChip from '@/components/TermChip.vue'
 import GripChip from '@/components/GripChip.vue'
 import FencingScene from '@/components/FencingScene.vue'
-import { scenes } from '@/fencing/scenes'
+import { guardChoice, sceneFor } from '@/fencing/variants'
+import { isGuard } from '@/models/hema'
 
-defineProps<{
+
+const store = useHemaStore()
+
+// ── Исходная стойка для иллюстрации ──
+const props = defineProps<{
   term: HemaTerm
   /** Подпись над названием: «Стойка», «Мастерский удар» и т.п. */
   label: string
@@ -16,7 +22,26 @@ defineProps<{
   relations: { title: string; ids: string[] }[]
 }>()
 
-const store = useHemaStore()
+const choice = computed(() =>
+  isGuard(props.term) ? null : guardChoice(props.term.id, props.term.fromGuards)
+)
+/** Выбранная стойка; null — базовая сцена */
+const startGuard = ref<string | null>(null)
+const userPicked = ref(false)
+watch(
+  () => props.term.id,
+  () => {
+    startGuard.value = choice.value?.defaultGuard ?? null
+    userPicked.value = false
+  },
+  { immediate: true }
+)
+function pickGuard(g: string | null) {
+  startGuard.value = g
+  userPicked.value = true
+}
+const scene = computed(() => sceneFor(props.term.id, startGuard.value))
+
 </script>
 
 <template>
@@ -77,8 +102,29 @@ const store = useHemaStore()
     <div class="grid gap-6 lg:grid-cols-[1fr_320px] lg:gap-8">
       <div class="flex flex-col gap-6">
         <!-- Анимированная иллюстрация -->
-        <div v-if="scenes[term.id]" class="card p-2 sm:p-4">
-          <FencingScene :key="term.id" :scene="scenes[term.id]" />
+        <div v-if="scene" class="card flex flex-col gap-3 p-2 sm:p-4">
+          <div v-if="choice" class="flex flex-wrap items-center gap-1.5 px-1 pt-1 sm:px-0 sm:pt-0">
+            <span class="text-hint mr-1 text-sm">Исходная стойка:</span>
+            <button
+              v-if="!choice.defaultGuard"
+              class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+              :class="startGuard === null ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus hover:text-primary'"
+              @click="pickGuard(null)"
+            >
+              Как в описании
+            </button>
+            <button
+              v-for="g in choice.guards"
+              :key="g"
+              class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+              :class="startGuard === g ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus hover:text-primary'"
+              :title="store.getGuard(g)?.summary"
+              @click="pickGuard(g)"
+            >
+              {{ store.getGuard(g)?.name.original ?? g }}
+            </button>
+          </div>
+          <FencingScene :key="`${term.id}:${startGuard}`" :scene="scene" :autoplay="userPicked" />
         </div>
         <div v-else class="card flex aspect-video items-center justify-center text-hint" :class="{ 'p-0': term.image }">
           <img v-if="term.image" :src="term.image" :alt="term.name.original" class="h-full w-full rounded-lg object-cover" />

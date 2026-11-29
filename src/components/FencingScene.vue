@@ -16,8 +16,10 @@ const props = withDefaults(
     compact?: boolean
     /** Проиграть один раз и остановиться на последнем кадре (эмулятор боя) */
     once?: boolean
+    /** Сразу запустить проигрывание (например, после выбора исходной стойки) */
+    autoplay?: boolean
   }>(),
-  { active: undefined, compact: false, once: false }
+  { active: undefined, compact: false, once: false, autoplay: false }
 )
 
 const emit = defineEmits<{ finished: [] }>()
@@ -26,7 +28,7 @@ const emit = defineEmits<{ finished: [] }>()
 /** Сенсорный экран без наведения */
 const touch = useMediaQuery('(hover: none)')
 const hovered = ref(false)
-const tapped = ref(false)
+const tapped = ref(props.autoplay)
 const slow = ref(false)
 const playing = computed(() => props.active ?? (hovered.value || tapped.value))
 
