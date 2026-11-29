@@ -1,6 +1,9 @@
 import type { Pose, Vec3 } from './types'
 import { DEG, add, cross, dot, len, mul, norm, rotateAround, solveTwoBone, sub } from './math'
 
+/** Расстояние от оси рукояти до запястья (полкисти), метры */
+const PALM = 0.05
+
 /** Пропорции фигуры, метры */
 export const BODY = {
   thigh: 0.46,
@@ -8,8 +11,8 @@ export const BODY = {
   hipHalf: 0.1,
   torso: 0.52,
   shoulderHalf: 0.19,
-  upperArm: 0.3,
-  forearm: 0.3,
+  upperArm: 0.31,
+  forearm: 0.27,
   neck: 0.07,
   headR: 0.115,
   footY: 0.04,
@@ -36,6 +39,9 @@ export interface Skeleton {
   face: Vec3
   elbowL: Vec3
   elbowR: Vec3
+  /** Запястья: кисть обхватывает рукоять, запястье — на ширину ладони от её оси */
+  wristL: Vec3
+  wristR: Vec3
   handL: Vec3
   handR: Vec3
   hilt: Vec3
@@ -58,14 +64,19 @@ export function bladeDir(pitch: number, yaw: number): Vec3 {
 }
 
 /**
- * Куда смотрит локоть. Руки ниже плеч — локоть вниз и чуть вперёд-наружу.
- * Руки на уровне головы и выше — локти разворачиваются наружу и вперёд, обрамляя голову.
+ * Куда смотрит локоть.
+ * Руки ниже плеч — локоть вниз и чуть вперёд-наружу. Руки на уровне головы — локти наружу
+ * и вперёд, обрамляя голову. Если кисть заходит за середину тела (левая рука держит навершие
+ * справа), локоть не может торчать в сторону: он уходит вперёд и вниз, перед корпусом.
  */
-function elbowPole(shoulder: Vec3, hand: Vec3, outward: Vec3, forward: Vec3): Vec3 {
+function elbowPole(shoulder: Vec3, hand: Vec3, outward: Vec3, forward: Vec3, chest: Vec3): Vec3 {
   const h = hand[1] - shoulder[1]
   const k = Math.min(1, Math.max(0, (h + 0.1) / 0.35))
-  const low = add(add([0, -1, 0], mul(outward, 0.35)), mul(forward, 0.2))
-  const high = add(add([0, -0.15, 0], mul(outward, 1)), mul(forward, 0.55))
+  // Насколько кисть ушла на чужую сторону от середины корпуса
+  const lateral = dot(sub(hand, chest), outward)
+  const c = Math.min(1, Math.max(0, (0.06 - lateral) / 0.22))
+  const low = add(add([0, -1, 0], mul(outward, 0.32 * (1 - c) + 0.08)), mul(forward, 0.2 + 0.25 * c))
+  const high = add(add([0, -0.15 - 0.55 * c, 0], mul(outward, 1 - 0.75 * c)), mul(forward, 0.55 + 0.6 * c))
   return norm(add(mul(low, 1 - k), mul(high, k)))
 }
 
@@ -78,14 +89,28 @@ interface BodyVolume {
   head: Vec3
 }
 
+/**
+ * Полуоси корпуса на высоте y от таза: талия уже груди. Видимый корпус — эти же размеры
+ * (см. TORSO в render и stage), к ним добавляется толщина руки или рукояти.
+ */
+export const TORSO = { waistHalf: 0.13, chestHalf: 0.155, waistDepth: 0.1, chestDepth: 0.115 }
+function torsoRadii(y: number, margin: number): [number, number] {
+  const k = Math.min(1, Math.max(0, y / BODY.torso))
+  return [
+    TORSO.waistHalf + (TORSO.chestHalf - TORSO.waistHalf) * k + margin,
+    TORSO.waistDepth + (TORSO.chestDepth - TORSO.waistDepth) * k + margin
+  ]
+}
+
 /** Насколько точка заходит внутрь тела (0 — снаружи) с учётом толщины руки */
 function penetration(p: Vec3, b: BodyVolume) {
   const local = sub(p, b.pelvis)
   const y = dot(local, b.spine)
   let pen = 0
-  if (y > -0.12 && y < BODY.torso + 0.06) {
-    const x = dot(local, b.right) / 0.21
-    const z = dot(local, b.fwd) / 0.165
+  if (y > -0.12 && y < BODY.torso + 0.04) {
+    const [ra, rb] = torsoRadii(y, 0.035)
+    const x = dot(local, b.right) / ra
+    const z = dot(local, b.fwd) / rb
     const q = x * x + z * z
     if (q < 1) pen = 1 - q
   }
@@ -103,28 +128,40 @@ function armCost(shoulder: Vec3, elbow: Vec3, hand: Vec3, b: BodyVolume) {
   return c
 }
 
-const SWIVEL = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90, 110, -110, 130, -130, 150, -150, 180]
+/** Повороты локтя вокруг оси плечо–кисть, градусы: шаг мелкий, чтобы решение менялось плавно */
+const SWIVEL: number[] = []
+for (let a = -150; a <= 150; a += 5) SWIVEL.push(a)
 
 /**
  * Рука двухзвенной IK, которая не проходит сквозь тело: локоть поворачивается вокруг оси
  * плечо–кисть (как в реальном суставе), пока рука не выйдет из корпуса и головы.
+ * Из допустимых положений выбирается ближайшее к естественному (pole): так локоть не
+ * «перескакивает» между кадрами анимации.
  */
 function solveArm(shoulder: Vec3, target: Vec3, pole: Vec3, b: BodyVolume) {
   const axis = norm(sub(target, shoulder))
-  let best = solveTwoBone(shoulder, target, BODY.upperArm, BODY.forearm, pole)
-  let bestCost = armCost(shoulder, best.joint, best.end, b)
-  if (bestCost === 0) return best
-  for (const a of SWIVEL.slice(1)) {
-    const p = rotateAround(pole, axis, a * DEG)
+  const at = (a: number) => {
+    const p = a === 0 ? pole : rotateAround(pole, axis, a * DEG)
     const r = solveTwoBone(shoulder, target, BODY.upperArm, BODY.forearm, p)
-    const c = armCost(shoulder, r.joint, r.end, b)
-    if (c < bestCost - 1e-6) {
-      best = r
-      bestCost = c
-      if (c === 0) break
+    const pen = armCost(shoulder, r.joint, r.end, b)
+    return { r, pen, cost: pen * 4 + (a / 180) ** 2 }
+  }
+  const base = at(0)
+  if (base.pen === 0) return base.r
+  // Спуск от естественного положения к ближайшему свободному: решение меняется плавно
+  // от кадра к кадру и не перескакивает на другую сторону
+  let best = { a: 0, ...base }
+  for (const dir of [1, -1]) {
+    let prev = base
+    for (let a = 5 * dir; Math.abs(a) <= 150; a += 5 * dir) {
+      const cur = at(a)
+      if (cur.cost > prev.cost + 1e-9 && prev.pen === 0) break
+      if (cur.cost < best.cost) best = { a, ...cur }
+      if (cur.pen === 0) break
+      prev = cur
     }
   }
-  return best
+  return best.r
 }
 
 /**
@@ -138,6 +175,53 @@ function shoulderOffset(shoulder: Vec3, target: Vec3, outward: Vec3, facing: Vec
   const protract = Math.min(0.07, Math.max(0, reach - BODY.upperArm - BODY.forearm + 0.12) * 0.6)
   const across = Math.min(1, Math.max(0, -dot(r, outward) / 0.3)) * 0.05
   return add(add([0, elevate, 0], mul(norm(r), protract)), mul(facing, across))
+}
+
+/**
+ * Рукоять и кисти не должны оказываться внутри корпуса или головы. Если поза или промежуточный
+ * кадр анимации туда заводит, меч сдвигается на минимальное расстояние — вперёд, вверх или в сторону.
+ */
+function clearGrip(hilt: Vec3, dir: Vec3, b: BodyVolume): Vec3 {
+  const ks = [0, 0.045, 0.12, 0.19, 0.25]
+  // Из головы — вперёд и чуть вверх (перед лицом), из корпуса — вперёд, от живота
+  const headDir = norm(add(b.fwd, [0, 0.35, 0]))
+  let h = hilt
+  for (let iter = 0; iter < 3; iter++) {
+    let dz = 0
+    let dh = 0
+    for (const k of ks) {
+      const p = add(h, mul(dir, -k))
+      dz = Math.max(dz, torsoExit(p, b))
+      dh = Math.max(dh, sphereExit(sub(p, b.head), headDir, BODY.headR + 0.06))
+    }
+    if (dz < 1e-4 && dh < 1e-4) break
+    h = add(add(h, mul(b.fwd, dz)), mul(headDir, dh))
+  }
+  return h
+}
+
+/**
+ * На сколько сдвинуть точку вперёд, чтобы она вышла из корпуса (0 — уже снаружи).
+ * Сдвиг непрерывно зависит от положения точки — меч не дёргается в анимации.
+ */
+function torsoExit(p: Vec3, b: BodyVolume) {
+  const local = sub(p, b.pelvis)
+  const y = dot(local, b.spine)
+  if (y < -0.15 || y > BODY.torso + 0.04) return 0
+  const [ra, rb] = torsoRadii(y, 0.045)
+  const x = dot(local, b.right) / ra
+  if (Math.abs(x) >= 1) return 0
+  const surface = rb * Math.sqrt(1 - x * x)
+  const z = dot(local, b.fwd)
+  return z < surface ? surface - z : 0
+}
+
+/** Сдвиг вдоль u, выводящий точку p (относительно центра сферы) за радиус R */
+function sphereExit(p: Vec3, u: Vec3, R: number) {
+  const pp = dot(p, p)
+  if (pp >= R * R) return 0
+  const pu = dot(p, u)
+  return -pu + Math.sqrt(pu * pu - pp + R * R)
 }
 
 /** Направление носка: передняя стопа почти вперёд, задняя развёрнута наружу */
@@ -192,7 +276,9 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
   const planeNormal: Vec3 = [-Math.sin(yawRad), 0, Math.cos(yawRad)]
   let guardAxis: Vec3 = norm(cross(dir, planeNormal))
   if (pose.roll) guardAxis = rotateAround(guardAxis, dir, pose.roll * DEG)
-  const hilt = pose.hilt
+  const fwd = norm(cross(right, spine))
+  const volume: BodyVolume = { pelvis, spine, right, fwd: dot(fwd, facing) < 0 ? mul(fwd, -1) : fwd, head }
+  const hilt = clearGrip(pose.hilt, dir, volume)
   const tip = add(hilt, mul(dir, B.blade))
   const pommel = add(hilt, mul(dir, -(B.grip + B.pommel)))
   const crossA = add(hilt, mul(guardAxis, B.crossHalf))
@@ -201,12 +287,25 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
   // Хват: правая у гарды, левая у навершия
   const handTargetR = add(hilt, mul(dir, -0.045))
   const handTargetL = add(hilt, mul(dir, -0.19))
-  const fwd = norm(cross(right, spine))
-  const volume: BodyVolume = { pelvis, spine, right, fwd: dot(fwd, facing) < 0 ? mul(fwd, -1) : fwd, head }
   const shR = add(shoulderR, shoulderOffset(shoulderR, handTargetR, right, facing))
   const shL = add(shoulderL, shoulderOffset(shoulderL, handTargetL, mul(right, -1), facing))
-  const armR = solveArm(shR, handTargetR, elbowPole(shR, handTargetR, right, facing), volume)
-  const armL = solveArm(shL, handTargetL, elbowPole(shL, handTargetL, mul(right, -1), facing), volume)
+  // Сначала рука тянется к точке хвата, затем цель смещается на запястье: оно лежит
+  // на ширину ладони от оси рукояти, со стороны локтя
+  const wristOf = (hand: Vec3, elbow: Vec3): Vec3 => {
+    const f = sub(elbow, hand)
+    const perp = sub(f, mul(dir, dot(f, dir)))
+    const l = len(perp)
+    return l < 1e-4 ? hand : add(hand, mul(perp, PALM / l))
+  }
+  const solveHand = (sh: Vec3, hand: Vec3, outward: Vec3) => {
+    const pole = elbowPole(sh, hand, outward, facing, chest)
+    const first = solveArm(sh, hand, pole, volume)
+    const wrist = wristOf(hand, first.joint)
+    const arm = solveArm(sh, wrist, pole, volume)
+    return { joint: arm.joint, wrist: arm.end, hand: add(arm.end, sub(hand, wrist)) }
+  }
+  const armR = solveHand(shR, handTargetR, right)
+  const armL = solveHand(shL, handTargetL, mul(right, -1))
 
   return {
     pelvis,
@@ -225,9 +324,11 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
     face,
     elbowL: armL.joint,
     elbowR: armR.joint,
+    wristL: armL.wrist,
+    wristR: armR.wrist,
     // Кисти рисуем там, где они реально достают; при недотягивании — рука вытянута к мечу
-    handL: armL.end,
-    handR: armR.end,
+    handL: armL.hand,
+    handR: armR.hand,
     hilt,
     tip,
     pommel,

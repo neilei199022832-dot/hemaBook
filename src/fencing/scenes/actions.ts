@@ -407,14 +407,14 @@ export const actionScenes: Record<string, Scene> = {
     frames: [
       { me: oppIdle(), opp: inGuard('vomTag'), hold: 0.5, caption: 'Противник бьёт высоко и сильно' },
       {
-        me: pose({ leg: 'right', x: 0.8, height: 0.74, hilt: [0.2, 1.5, 0.1], pitch: 70, yaw: 6, lean: 24, torsoYaw: -6 }),
+        me: pose({ leg: 'right', x: 0.8, height: 0.74, hilt: [0.48, 1.74, 0.1], pitch: 70, yaw: 6, lean: 24, torsoYaw: -6 }),
         opp: pose({ leg: 'right', x: 0.25, hilt: [0.4, 1.85, 0.04], pitch: 55, lean: 4, torsoYaw: -6 }),
         dur: 0.45,
         hold: 0.3,
         caption: 'Нырок с шагом под его поднятые руки…'
       },
       {
-        me: pose({ leg: 'right', x: 1.0, height: 0.76, hilt: [0.05, 1.45, -0.1], pitch: 120, yaw: 10, lean: 20, torsoYaw: -20 }),
+        me: pose({ leg: 'right', x: 1.0, height: 0.76, hilt: [0.36, 1.72, -0.06], pitch: 120, yaw: 10, lean: 20, torsoYaw: -20 }),
         opp: pose({ leg: 'right', x: 0.15, height: 0.8, hilt: [0.2, 1.75, 0.0], pitch: 80, lean: -22, torsoYaw: -6, wide: 0.8 }),
         dur: 0.5,
         hold: 1,

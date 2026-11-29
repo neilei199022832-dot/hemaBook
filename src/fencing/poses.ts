@@ -51,9 +51,9 @@ export function pose(p: PoseInput): Pose {
 /** Опорные положения меча (относительно центра стойки) */
 export const GUARD = {
   neutral: { hilt: [0.33, 1.02, 0.08] as Vec3, pitch: 30, yaw: -5 },
-  vomTag: { hilt: [0.02, 1.78, 0.06] as Vec3, pitch: 98, yaw: 0, lean: 2 },
+  vomTag: { hilt: [0.16, 1.74, 0.06] as Vec3, pitch: 104, yaw: 0, lean: 2 },
   vomTagShoulder: { hilt: [0.2, 1.52, 0.3] as Vec3, pitch: 108, yaw: 6, torsoYaw: 22, lean: 2 },
-  ochs: { hilt: [0.16, 1.6, 0.2] as Vec3, pitch: -10, yaw: -12, torsoYaw: 22 },
+  ochs: { hilt: [0.34, 1.58, 0.2] as Vec3, pitch: -10, yaw: -12, torsoYaw: 22 },
   pflug: { hilt: [0.2, 1.0, 0.2] as Vec3, pitch: 24, yaw: -12, torsoYaw: 18 },
   alber: { hilt: [0.36, 0.86, 0.04] as Vec3, pitch: -42, yaw: -2, lean: 8 },
   langort: { hilt: [0.62, 1.34, 0.02] as Vec3, pitch: -4, yaw: 0, lean: 12, torsoYaw: 4 },
@@ -68,7 +68,7 @@ export const GUARD = {
   /** Posta di Donna la Sinestra: то же на левом плече */
   donnaLeft: { hilt: [0.04, 1.58, -0.26] as Vec3, pitch: 135, yaw: -8, torsoYaw: -20, lean: 0 },
   /** Posta di Finestra: рукоять у правого виска, остриё на противника */
-  finestra: { hilt: [0.1, 1.66, 0.24] as Vec3, pitch: -12, yaw: -16, torsoYaw: 26, roll: 0 },
+  finestra: { hilt: [0.34, 1.6, 0.24] as Vec3, pitch: -12, yaw: -16, torsoYaw: 26, roll: 0 },
   /** Posta Longa: руки и остриё вытянуты вперёд */
   longa: { hilt: [0.6, 1.36, 0.02] as Vec3, pitch: -2, yaw: 0, lean: 12, torsoYaw: 4 },
   /** Tutta Porta di Ferro: рукоять у правого бедра, остриё вниз-вперёд влево */
@@ -78,7 +78,7 @@ export const GUARD = {
   /** Dente di Zenghiaro: руки у левого бедра, остриё вперёд-вниз */
   dente: { hilt: [0.2, 0.92, -0.14] as Vec3, pitch: -18, yaw: 12, torsoYaw: -14, lean: 6 },
   /** Posta Breve: руки у груди, остриё на противника */
-  breve: { hilt: [0.2, 1.08, 0.08] as Vec3, pitch: 8, yaw: 0, lean: 4, torsoYaw: 10 },
+  breve: { hilt: [0.3, 1.1, 0.06] as Vec3, pitch: 8, yaw: 0, lean: 4, torsoYaw: 10 },
   /** Coda Longa: меч сзади, остриё к земле */
   codaLonga: { hilt: [-0.02, 0.96, 0.28] as Vec3, pitch: -156, yaw: -4, torsoYaw: 30, lean: 2 },
   /** Posta di Bicorno: руки у груди, крестовина вертикально, остриё вперёд */

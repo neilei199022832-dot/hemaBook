@@ -1,5 +1,5 @@
 import type { Drawable, Joint, Paint, RenderOpts, Scene, Vec2, Vec3 } from './types'
-import { BODY, solveSkeleton, type Skeleton } from './rig'
+import { BODY, TORSO, solveSkeleton, type Skeleton } from './rig'
 import { DEG, add, mul, norm, sub } from './math'
 import { samplePose } from './timeline'
 import { chainAt } from './chain'
@@ -109,14 +109,14 @@ function figure(sk: Skeleton, isOpp: boolean, distance: number, paints: FigurePa
   // затем заливка: так нет лишних линий внутри силуэта
   const rightV = norm(sub(sk.shoulderR, sk.shoulderL))
   const torsoPts = [
-    add(sk.chest, mul(rightV, -0.17)),
-    add(sk.chest, mul(rightV, 0.17)),
-    add(add(sk.pelvis, mul(sk.spine, 0.04)), mul(rightV, 0.135)),
-    add(add(sk.pelvis, mul(sk.spine, 0.04)), mul(rightV, -0.135))
+    add(sk.chest, mul(rightV, -(TORSO.chestHalf + 0.01))),
+    add(sk.chest, mul(rightV, TORSO.chestHalf + 0.01)),
+    add(add(sk.pelvis, mul(sk.spine, 0.04)), mul(rightV, TORSO.waistHalf)),
+    add(add(sk.pelvis, mul(sk.spine, 0.04)), mul(rightV, -TORSO.waistHalf))
   ].map((p) => W(p).s)
   const spineA = W(add(sk.pelvis, mul(sk.spine, 0.04))).s
   const spineB = W(sk.chest).s
-  const tw = 0.27 * SCALE
+  const tw = 2 * TORSO.waistHalf * SCALE
   out.push({ kind: 'line', pts: [spineA, spineB], width: tw + 2 * OUTLINE, paint: 'outline', depth: center })
   out.push({ kind: 'poly', pts: torsoPts, paint: 'outline', depth: center + 0.0001, stroke: OUTLINE * 2 })
   out.push({ kind: 'line', pts: [spineA, spineB], width: tw, paint: paints.cloth, depth: center + 0.0002 })
@@ -151,9 +151,12 @@ function figure(sk: Skeleton, isOpp: boolean, distance: number, paints: FigurePa
   for (const side of ['L', 'R'] as const) {
     const sh = side === 'L' ? sk.shoulderL : sk.shoulderR
     const el = side === 'L' ? sk.elbowL : sk.elbowR
+    const wrist = side === 'L' ? sk.wristL : sk.wristR
     const hand = side === 'L' ? sk.handL : sk.handR
     seg(sh, el, 0.095, 'cloth', 0.01)
-    seg(el, hand, 0.085, 'steel', 0.01)
+    seg(el, wrist, 0.085, 'steel', 0.01)
+    // Раструб перчатки: от запястья к кулаку на рукояти
+    seg(wrist, hand, 0.08, 'dark', 0.011)
     disc(el, 0.05, 0.012)
     disc(sh, 0.078, 0.011)
   }
@@ -232,9 +235,9 @@ function chainOverlay(scene: Scene, time: number, sk: Skeleton, distance: number
   line(add(sk.pelvis, mul(sk.spine, 0.12)), sk.chest, 0.2, st.torso)
   line(sk.shoulderL, sk.shoulderR, 0.1, st.torso)
   line(sk.shoulderL, sk.elbowL, 0.08, st.arms)
-  line(sk.elbowL, sk.handL, 0.07, st.arms)
+  line(sk.elbowL, sk.wristL, 0.07, st.arms)
   line(sk.shoulderR, sk.elbowR, 0.08, st.arms)
-  line(sk.elbowR, sk.handR, 0.07, st.arms)
+  line(sk.elbowR, sk.wristR, 0.07, st.arms)
   line(sk.hilt, add(sk.hilt, mul(sk.dir, 0.35)), 0.035, st.arms)
   return out
 }

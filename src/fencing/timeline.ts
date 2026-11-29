@@ -1,3 +1,4 @@
+import { withExtendedStrikes } from './reach'
 import type { Pose, Scene, Vec2 } from './types'
 import { easeInOut, lerp, lerp3 } from './math'
 
@@ -42,7 +43,8 @@ function buildSegments(scene: Scene) {
     segs.push({ from: f.length - 1, to: 0, start: time, move, hold })
     time += move + hold
   }
-  return { segs, total: time }
+  // Удары доводятся на вытянутых руках (см. reach.ts)
+  return { segs, total: time, frames: withExtendedStrikes(f) }
 }
 
 const cache = new WeakMap<Scene, ReturnType<typeof buildSegments>>()
@@ -91,8 +93,7 @@ function lift(a: Vec2, b: Vec2, t: number) {
 }
 
 export function samplePose(scene: Scene, time: number): Sample {
-  const { segs, total } = segmentsOf(scene)
-  const f = scene.frames
+  const { segs, total, frames: f } = segmentsOf(scene)
   const t = ((time % total) + total) % total
 
   let seg = segs[0]

@@ -86,8 +86,8 @@ export const P = {
   langortThrust: pose({ x: 0.0, hilt: [0.66, 1.4, 0.02], pitch: -4, lean: 16, torsoYaw: 4 }),
   stepInto: pose({ leg: 'right', x: 0.6, hilt: [0.35, 1.1, 0.08], pitch: 30, yaw: -6, lean: 10, torsoYaw: -6 }),
 
-  throwIn: pose({ leg: 'right', x: 0.8, height: 0.74, hilt: [0.2, 1.5, 0.1], pitch: 70, yaw: 6, lean: 24, torsoYaw: -6 }),
-  throwDone: pose({ leg: 'right', x: 1.0, height: 0.76, hilt: [0.05, 1.45, -0.1], pitch: 120, yaw: 10, lean: 20, torsoYaw: -20 }),
+  throwIn: pose({ leg: 'right', x: 0.8, height: 0.74, hilt: [0.48, 1.74, 0.1], pitch: 70, yaw: 6, lean: 24, torsoYaw: -6 }),
+  throwDone: pose({ leg: 'right', x: 1.0, height: 0.76, hilt: [0.36, 1.72, -0.06], pitch: 120, yaw: 10, lean: 20, torsoYaw: -20 }),
   thrown: pose({ leg: 'right', x: 0.15, height: 0.8, hilt: [0.2, 1.75, 0], pitch: 80, lean: -22, torsoYaw: -6, wide: 0.8 })
 }
 
