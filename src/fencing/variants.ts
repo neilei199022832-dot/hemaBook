@@ -104,7 +104,7 @@ function ansetzenFrom(guard: string): Scene {
     frames: [
       { me: g, opp: oppIdle(), hold: 0.6, caption: `Ждём в ${GUARD_NAME[guard]}, остриё на противнике` },
       { me: g, opp: inGuard('zornhut'), dur: 0.55, hold: 0.05, caption: 'Противник начинает большой замах…' },
-      { me: thrust, opp: inGuard('zornhut'), dur: 0.3, hold: 1, hit: 'me', caption: '…и получает укол в открытое отверстие' }
+      { me: thrust, opp: inGuard('zornhut'), dur: 0.3, hold: 1, hit: 'me', caption: '…и получает укол в открытую зону' }
     ]
   }
 }

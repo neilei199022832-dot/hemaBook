@@ -71,6 +71,24 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default, title: 'Сравнение школ' }
     },
     {
+      path: '/distance',
+      name: RouteName.DistancePage,
+      component: () => import('@/views/DistanceView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Фазы и дистанция' }
+    },
+    {
+      path: '/openings',
+      name: RouteName.OpeningsPage,
+      component: () => import('@/views/OpeningsView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Четыре зоны' }
+    },
+    {
+      path: '/trainer',
+      name: RouteName.TrainerPage,
+      component: () => import('@/views/TrainerView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Тренажёр реакции' }
+    },
+    {
       path: '/grips',
       name: RouteName.GripsPage,
       component: () => import('@/views/GripsView.vue'),

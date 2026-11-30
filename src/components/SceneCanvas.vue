@@ -1,14 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Paint, Scene } from '@/fencing/types'
-import { renderScene, sceneBounds } from '@/fencing/render'
+import { SCALE, renderScene, sceneBounds, setCamera } from '@/fencing/render'
 
 /** Отрисовка сцены в момент времени time — без логики проигрывания */
-const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean; paths?: boolean }>(), {
-  trail: true,
-  chain: false,
-  paths: false
-})
+const props = withDefaults(
+  defineProps<{
+    scene: Scene
+    time: number
+    trail?: boolean
+    chain?: boolean
+    paths?: boolean
+    /** Неподвижный кадр под эту дистанцию */
+    span?: number
+    /** Вид спереди на одного бойца (разбор зон) */
+    front?: boolean
+    /** Одиночного бойца нарисовать в цветах противника */
+    blue?: boolean
+  }>(),
+  { trail: true, chain: false, paths: false, span: undefined, front: false, blue: false }
+)
 
 /** Цвета фигур фиксированные (геральдика), служебные — из темы */
 const PAINT: Record<Paint, string> = {
@@ -35,8 +46,24 @@ const PAINT: Record<Paint, string> = {
   trailHilt: '#7c3aed'
 }
 
-const bounds = computed(() => sceneBounds(props.scene))
-const result = computed(() => renderScene(props.scene, props.time, props.trail, { chain: props.chain, paths: props.paths }))
+/** Вид спереди: кадр только вокруг фигуры */
+const FRONT_BOUNDS = { x: -1.0 * SCALE, y: -2.2 * SCALE, width: 2.0 * SCALE, height: 2.38 * SCALE }
+
+const bounds = computed(() => (props.front ? FRONT_BOUNDS : sceneBounds(props.scene, props.span)))
+const result = computed(() => {
+  const opts = { chain: props.chain, paths: props.paths }
+  if (!props.front) return renderScene(props.scene, props.time, props.trail, opts)
+  // Камера общая для всех сцен: на время отрисовки ставим её перед бойцом и сразу возвращаем
+  setCamera(90, 5)
+  try {
+    return renderScene(props.scene, props.time, props.trail, opts)
+  } finally {
+    setCamera(20, 9)
+  }
+})
+const paint = computed<Record<Paint, string>>(() =>
+  props.blue ? { ...PAINT, meCloth: PAINT.oppCloth, meClothFar: PAINT.oppClothFar } : PAINT
+)
 
 defineExpose({ result })
 </script>
@@ -56,7 +83,7 @@ defineExpose({ result })
         :y1="d.pts[0][1]"
         :x2="d.pts[1][0]"
         :y2="d.pts[1][1]"
-        :style="{ stroke: PAINT.outline }"
+        :style="{ stroke: paint.outline }"
         :stroke-width="d.width + 2 * d.outline"
         stroke-linecap="round"
       />
@@ -65,7 +92,7 @@ defineExpose({ result })
         :y1="d.pts[0][1]"
         :x2="d.pts[1][0]"
         :y2="d.pts[1][1]"
-        :style="{ stroke: PAINT[d.paint] }"
+        :style="{ stroke: paint[d.paint] }"
         :stroke-width="d.width"
         stroke-linecap="round"
       />
@@ -74,8 +101,8 @@ defineExpose({ result })
       v-else-if="d.kind === 'poly'"
       :points="d.pts.map((p) => p.join(',')).join(' ')"
       :style="{
-        fill: PAINT[d.paint],
-        stroke: d.stroke ? PAINT.outline : PAINT[d.paint],
+        fill: paint[d.paint],
+        stroke: d.stroke ? paint.outline : paint[d.paint],
         opacity: d.opacity
       }"
       :stroke-width="d.stroke ?? 6"
@@ -88,10 +115,10 @@ defineExpose({ result })
       :r="d.r"
       :style="
         d.ring
-          ? { fill: 'none', stroke: PAINT[d.paint], opacity: d.opacity }
+          ? { fill: 'none', stroke: paint[d.paint], opacity: d.opacity }
           : {
-              fill: PAINT[d.paint],
-              stroke: d.stroke ? PAINT.outline : 'none',
+              fill: paint[d.paint],
+              stroke: d.stroke ? paint.outline : 'none',
               opacity: d.opacity
             }
       "
@@ -100,7 +127,7 @@ defineExpose({ result })
     <polyline
       v-else-if="d.kind === 'polyline'"
       :points="d.pts.map((p) => p.join(',')).join(' ')"
-      :style="{ fill: 'none', stroke: PAINT[d.paint], opacity: d.opacity }"
+      :style="{ fill: 'none', stroke: paint[d.paint], opacity: d.opacity }"
       :stroke-width="d.width"
       stroke-linejoin="round"
       stroke-linecap="round"
@@ -111,8 +138,9 @@ defineExpose({ result })
       :cy="d.c[1]"
       :rx="d.rx"
       :ry="d.ry"
-      :style="{ fill: PAINT[d.paint], opacity: d.opacity }"
+      :style="{ fill: paint[d.paint], opacity: d.opacity }"
     />
   </template>
+  <slot />
 </svg>
 </template>

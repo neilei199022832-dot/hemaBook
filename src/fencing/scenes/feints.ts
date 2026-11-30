@@ -13,7 +13,7 @@ export const feintScenes: Record<string, Scene> = {
       { me: inGuard('vomTag'), opp: oppIdle(), hold: 0.6, caption: 'Vom Tag на дистанции' },
       { me: FE.showHigh, opp: FE.oppCoverHigh, dur: 0.35, hold: 0.1, caption: 'Показ: удар сверху в голову — без шага, вес сзади' },
       { me: FE.dropLow, opp: FE.oppCoverHigh, dur: 0.28, hold: 0.05, caption: 'Противник закрыл голову — клинок уходит вниз…' },
-      { me: FE.hitLow, opp: FE.oppCoverHigh, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и настоящий удар с шагом в нижнее отверстие' }
+      { me: FE.hitLow, opp: FE.oppCoverHigh, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и настоящий удар с шагом в нижнюю зону' }
     ]
   },
 

@@ -25,6 +25,7 @@ type Archetype =
   | 'wrestling'
   | 'mill'
   | 'feint'
+  | 'footwork'
 
 type Base = Omit<Biomech, 'note'>
 
@@ -103,6 +104,11 @@ const M = {
 
 // ── Упражнения ───────────────────────────────────────────────────────
 const E = {
+  lines: {
+    kind: 'drill',
+    title: 'Шаги по линиям',
+    how: 'Две линии на полу под углом 45° — как буква V. Шаги с переменой ноги и приставные шаги по линиям, медленно, без подскоков; голова на одной высоте. 3 подхода по минуте.'
+  },
   feintPartner: {
     kind: 'drill',
     title: 'Финт на реакцию',
@@ -366,6 +372,19 @@ const ARCH: Record<Archetype, Base> = {
     mistakes: [{ ...M.waistBendPower, label: 'Вход наклоном' }],
     exercises: [E.hipThrow, E.squatHold]
   },
+  footwork: {
+    power:
+      'Шаг начинается с толчка задней ноги, а не с наклона корпуса. Таз идёт ровно, на одной высоте — голова не подскакивает. Вес переносится на переднюю ногу к концу шага, а не до него.',
+    wrist: 'Руки во время шага держат стойку: меч не отстаёт и не убегает вперёд — он движется вместе с корпусом.',
+    errors: [
+      'Подскок на каждом шаге: противник видит начало движения',
+      'Шаг корпусом вперёд с отставшими ногами: теряется равновесие',
+      'Слишком широкий шаг: следующий шаг или отход запаздывают',
+      'Перекрещенные ноги при шаге в сторону'
+    ],
+    mistakes: [],
+    exercises: [E.lines, E.lunge, E.squatHold]
+  },
   feint: {
     power:
       'Показ должен выглядеть настоящим, но стоить мало: руки и корпус начинают удар, а вес остаётся на задней ноге. Шаг и полный разворот таза — только у настоящего удара, после показа.',
@@ -458,6 +477,13 @@ const BY_ID: Record<string, Archetype> = {
   'hende-druecken': 'slice',
   // Борьба
   durchlaufen: 'wrestling',
+  // Работа ног
+  passo: 'footwork',
+  accrescere: 'footwork',
+  'step-offline': 'footwork',
+  'volta-stabile': 'footwork',
+  'mezza-volta': 'footwork',
+  'tutta-volta': 'footwork',
   // Финты
   fehler: 'feint',
   doppelfehler: 'feint',

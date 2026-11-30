@@ -16,9 +16,9 @@ const surfacePalette = useSurfacePalette()
 </script>
 
 <template>
-  <div class="flex items-center gap-1">
+  <div class="flex shrink-0 items-center sm:gap-1">
     <button
-      class="btn-ghost rounded-full p-2"
+      class="btn-ghost rounded-full p-1.5 sm:p-2"
       :title="isDark ? 'Светлая тема' : 'Тёмная тема'"
       aria-label="Переключить тему"
       @click="toggleDarkMode"
@@ -29,7 +29,7 @@ const surfacePalette = useSurfacePalette()
 
     <Popover>
       <template #trigger>
-        <button class="btn-ghost rounded-full p-2" title="Палитра" aria-label="Палитра">
+        <button class="btn-ghost rounded-full p-1.5 sm:p-2" title="Палитра" aria-label="Палитра">
           <PaletteIcon class="size-5" />
         </button>
       </template>

@@ -59,7 +59,7 @@ export const actionScenes: Record<string, Scene> = {
         dur: 0.3,
         hold: 1,
         hit: 'me',
-        caption: '…и получает укол в открытое отверстие, не успев ударить'
+        caption: '…и получает укол в открытую зону, не успев ударить'
       }
     ]
   },
@@ -206,7 +206,7 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('vomTag'), opp: inGuard('wechsel'), hold: 0.6, caption: 'Противник целит в нижние отверстия' },
+      { me: inGuard('vomTag'), opp: inGuard('wechsel'), hold: 0.6, caption: 'Противник целит в нижние зоны' },
       {
         me: pose({ x: 0.12, hilt: [0.75, 1.5, 0.0], pitch: 2, lean: 18, wide: 0.6, torsoYaw: 4 }),
         opp: pose({ leg: 'right', x: 0.42, hilt: [0.45, 0.92, 0.05], pitch: -26, yaw: -6, lean: 14, torsoYaw: -6 }),
@@ -371,7 +371,7 @@ export const actionScenes: Record<string, Scene> = {
         dur: 0.35,
         hold: 1,
         hit: 'me',
-        caption: '…и остриё уходит в нижнее отверстие'
+        caption: '…и остриё уходит в нижнюю зону'
       }
     ]
   },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { BookOpen, CircleCheck, CircleX, ExternalLink, Eye, ListOrdered, Target, Lightbulb } from 'lucide-vue-next'
+import { BookOpen, CircleCheck, CircleX, ExternalLink, Eye, Gamepad2, ListOrdered, Target, Lightbulb } from 'lucide-vue-next'
 import { PRINCIPLES, STRATEGIES } from '@/data/strategy'
 import { PRESETS, type ComboPreset } from '@/combos/presets'
 import { scenes } from '@/fencing/scenes'
@@ -124,6 +124,17 @@ const combos = computed(() =>
           </div>
           <FencingScene :key="example.id" :scene="scenes[example.id]" />
         </div>
+
+        <RouterLink
+          :to="{ name: RouteName.SimulatorPage, query: { vs: current.id } }"
+          class="card card-hover flex items-center gap-3 p-4"
+        >
+          <Gamepad2 class="size-5 shrink-0 text-primary" />
+          <span class="flex flex-col">
+            <span class="text-sm font-semibold">Попробовать в эмуляторе</span>
+            <span class="text-hint text-xs">Синий будет вести себя как этот противник</span>
+          </span>
+        </RouterLink>
 
         <section class="card flex flex-col gap-3 p-4">
           <h3 class="text-hint text-xs font-medium tracking-wider uppercase">Приёмы</h3>

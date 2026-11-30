@@ -312,7 +312,7 @@ export const FIGHT: Record<StateId, FightState> = {
     id: 'unterhauIncoming',
     actor: 'B',
     title: 'Удар снизу по рукам и ногам',
-    text: '{A} атакует нижние отверстия. Верхний удар длиннее нижнего.',
+    text: '{A} атакует нижние зоны. Верхний удар длиннее нижнего.',
     options: [
       {
         id: 'ueberlaufen',
@@ -368,7 +368,7 @@ export const FIGHT: Record<StateId, FightState> = {
       },
       {
         id: 'ansetzen',
-        label: 'Ansetzen — укол в отверстие',
+        label: 'Ansetzen — укол в зону',
         technique: 'ansetzen',
         rating: 'best',
         why: 'Укол — самое быстрое действие, и он попадает раньше, чем закончится замах.',
@@ -475,11 +475,11 @@ export const FIGHT: Record<StateId, FightState> = {
         label: 'Mutieren — навить и уколоть вниз',
         technique: 'mutieren',
         rating: 'good',
-        why: 'Клинок навивается поверх чужого, остриё уходит в нижнее отверстие.',
+        why: 'Клинок навивается поверх чужого, остриё уходит в нижнюю зону.',
         next: 'hitB',
         frames: [
           { A: P.strongPress, B: P.mutWind, caption: '{B} навивает клинок поверх…', dur: 0.35, hold: 0.05, bind: true },
-          { A: P.strongPress, B: P.mutHit, caption: '…и колет в нижнее отверстие', dur: 0.3, hold: 0.6, hit: 'B' }
+          { A: P.strongPress, B: P.mutHit, caption: '…и колет в нижнюю зону', dur: 0.3, hold: 0.6, hit: 'B' }
         ]
       },
       {
@@ -579,14 +579,14 @@ export const FIGHT: Record<StateId, FightState> = {
     options: [
       {
         id: 'mutieren',
-        label: 'Mutieren — в нижнее отверстие',
+        label: 'Mutieren — в нижнюю зону',
         technique: 'mutieren',
         rating: 'best',
         why: 'Наверху всё закрыто — остриё уходит вниз поверх чужого клинка.',
         next: 'hitA',
         frames: [
           { A: P.mutWind, B: P.windCounter, caption: '{A} переводит клинок…', dur: 0.3, hold: 0.05, bind: true },
-          { A: P.mutHit, B: P.windCounter, caption: '…и колет в нижнее отверстие', dur: 0.3, hold: 0.6, hit: 'A' }
+          { A: P.mutHit, B: P.windCounter, caption: '…и колет в нижнюю зону', dur: 0.3, hold: 0.6, hit: 'A' }
         ]
       },
       {

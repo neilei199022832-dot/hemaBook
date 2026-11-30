@@ -2,6 +2,7 @@ import { withSources } from './sources'
 import { withGrips } from './grips'
 import { fioreTechniques } from './fiore'
 import { feintTechniques } from './feints'
+import { footworkTechniques } from './footwork'
 import { withBiomech } from './biomech'
 import type { Technique } from '@/models/hema'
 
@@ -200,9 +201,9 @@ const raw: Technique[] = [
     kind: 'thrust',
     name: { original: 'Ansetzen', ru: 'Приставление' },
     tradition: ['lichtenauer'],
-    summary: 'Укол в открытое отверстие в момент, когда противник готовит атаку.',
+    summary: 'Укол в открытую зону в момент, когда противник готовит атаку.',
     description: [
-      'Одно из четырёх «приставлений» (Vier Ansetzen): укол в одно из отверстий, пока противник открыт во время подготовки или замаха.'
+      'Одно из четырёх «приставлений» (Vier Ansetzen): укол в одну из зон, пока противник открыт во время подготовки или замаха.'
     ],
     fromGuards: ['ochs', 'pflug'],
     counters: [],
@@ -364,7 +365,7 @@ const raw: Technique[] = [
     name: { original: 'Abnehmen', ru: 'Снятие' },
     tradition: ['lichtenauer'],
     summary: 'Снять клинок со связки и ударить с другой стороны, когда противник сильно давит.',
-    description: ['Близко к Zucken: клинок снимается с клинка противника и наносит удар в противоположное отверстие.'],
+    description: ['Близко к Zucken: клинок снимается с клинка противника и наносит удар в противоположную зону.'],
     fromGuards: [],
     counters: [],
     sources: [ringeck]
@@ -388,8 +389,8 @@ const raw: Technique[] = [
     kind: 'bind',
     name: { original: 'Mutieren', ru: 'Изменение' },
     tradition: ['lichtenauer'],
-    summary: 'Против сильной связки: навить клинок и уколоть в нижнее отверстие поверх меча противника.',
-    description: ['Из верхней связки меч поворачивается и остриё уходит вниз — в нижнее отверстие.'],
+    summary: 'Против сильной связки: навить клинок и уколоть в нижнюю зону поверх меча противника.',
+    description: ['Из верхней связки меч поворачивается и остриё уходит вниз — в нижнюю зону.'],
     fromGuards: [],
     counters: [],
     related: ['duplieren'],
@@ -426,4 +427,4 @@ const raw: Technique[] = [
 ]
 
 /** Точные ссылки на разделы трактатов — из sources.ts */
-export const techniques: Technique[] = [...raw, ...feintTechniques, ...fioreTechniques].map(withSources).map(withGrips).map(withBiomech)
+export const techniques: Technique[] = [...raw, ...feintTechniques, ...footworkTechniques, ...fioreTechniques].map(withSources).map(withGrips).map(withBiomech)

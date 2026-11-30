@@ -3,9 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import {
+  ArrowLeftRight,
   ChevronDown,
   Columns2,
   Compass,
+  Crosshair,
   Ellipsis,
   Gamepad2,
   GraduationCap,
@@ -14,7 +16,8 @@ import {
   ListOrdered,
   Search,
   Shield,
-  Swords
+  Swords,
+  Timer
 } from 'lucide-vue-next'
 import SearchPalette from '@/components/SearchPalette.vue'
 import { RouteName } from '@/models/RouteName'
@@ -34,6 +37,9 @@ const simulator = { to: { name: RouteName.SimulatorPage }, label: 'Эмулят�
 /** Остальные разделы — в меню «Ещё» */
 const more = [
   simulator,
+  { to: { name: RouteName.TrainerPage }, label: 'Тренажёр реакции', icon: Timer },
+  { to: { name: RouteName.DistancePage }, label: 'Фазы и дистанция', icon: ArrowLeftRight },
+  { to: { name: RouteName.OpeningsPage }, label: 'Четыре зоны', icon: Crosshair },
   { to: { name: RouteName.GripsPage }, label: 'Хваты', icon: Hand },
   { to: { name: RouteName.QuizPage }, label: 'Самопроверка', icon: GraduationCap },
   { to: { name: RouteName.ComparePage }, label: 'Сравнение школ', icon: Columns2 }
@@ -56,13 +62,13 @@ const searchOpen = ref(false)
 
 <template>
   <header class="shrink-0 border-b border-border-default bg-surface-elevated/80 backdrop-blur">
-    <div class="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+    <div class="mx-auto flex h-14 w-full max-w-6xl min-w-0 items-center gap-2 px-3 sm:gap-6 sm:px-6">
       <RouterLink
         :to="{ name: RouteName.HomePage }"
         class="flex shrink-0 items-center gap-2 font-semibold whitespace-nowrap"
       >
         <Swords class="size-5 text-primary" />
-        <span>HEMA<span class="hidden sm:inline md:hidden lg:inline"> · длинный меч</span></span>
+        <span class="hidden min-[400px]:inline">HEMA<span class="hidden sm:inline md:hidden lg:inline"> · длинный меч</span></span>
       </RouterLink>
 
       <!-- На широких экранах навигация в шапке, на телефоне — внизу -->
@@ -119,9 +125,9 @@ const searchOpen = ref(false)
         </div>
       </nav>
 
-      <div class="ml-auto flex items-center gap-1 sm:gap-2">
+      <div class="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
         <button
-          class="btn-ghost flex items-center gap-2 rounded-md border border-border-default px-2 py-1.5 text-sm text-content-tertiary hover:text-content"
+          class="btn-ghost flex shrink-0 items-center gap-2 rounded-md border border-border-default px-1.5 py-1.5 text-sm text-content-tertiary hover:text-content sm:px-2"
           title="Поиск (Ctrl+K или /)"
           aria-label="Поиск"
           @click="searchOpen = true"

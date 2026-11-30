@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useStorage } from '@vueuse/core'
 import type { Frame, Pose, ReplayMark, Scene } from '@/fencing/types'
 import { inGuard, type GuardName } from '@/fencing/poses'
 import { FIGHT, RATING_LABEL, RATING_SCORE, SIM_GUARDS, guardChangeOption, startOptions } from '@/simulator/graph'
 import type { FightOption, Rating, Role, StateId } from '@/simulator/types'
+import { characterOf, likesWaiting, pickWeighted, weightFor, type CharacterId } from '@/simulator/characters'
 
 export type Side = 'red' | 'blue'
 
@@ -23,14 +24,13 @@ const DISTANCE = 2.3
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** Вес выбора для автоматического противника: чаще правильно, иногда ошибается */
-const AUTO_WEIGHT: Record<Rating, number> = { best: 5, good: 3, risky: 1.5, bad: 1 }
-
 export const useSimulatorStore = defineStore('simulator', () => {
   // Settings
   const redStarts = useStorage('sim-red-starts', true)
   const showHints = useStorage('sim-hints', true)
   const autoBlue = useStorage('sim-auto-blue', false)
+  /** Характер синего, когда он ходит сам */
+  const blueCharacter = useStorage<CharacterId>('sim-blue-character', 'random')
   /** Стартовые стойки бойцов */
   const startGuards = useStorage<Record<Side, GuardName>>('sim-guards', { red: 'vomTag', blue: 'ochs' })
 
@@ -191,23 +191,25 @@ export const useSimulatorStore = defineStore('simulator', () => {
 
   /** Вызывается, когда анимация хода доиграла */
   function onAnimationEnd() {
+    // Если дальше ход синего, его выберет наблюдатель ниже
     animating.value = false
-    if (autoBlue.value && actorSide.value === 'blue' && !isOver.value) {
-      setTimeout(autoPick, 600)
-    }
   }
 
   function autoPick() {
     if (animating.value || actorSide.value !== 'blue') return
-    const opts = options.value
+    const c = characterOf(blueCharacter.value)
+    const opts = [...options.value]
     if (!opts.length) return
-    const total = opts.reduce((s, o) => s + AUTO_WEIGHT[o.rating], 0)
-    let r = Math.random() * total
-    for (const o of opts) {
-      r -= AUTO_WEIGHT[o.rating]
-      if (r <= 0) return choose(o.id)
+    // Ждущим характерам на дистанции добавляем один вариант смены стойки — «выжидание»
+    if (likesWaiting(c)) {
+      const waits = guardChanges.value.filter((o) => o.rating !== 'bad')
+      const w = waits[Math.floor(Math.random() * waits.length)]
+      if (w) opts.push(w)
     }
-    choose(opts[0].id)
+    const score = (r: Rating) => RATING_SCORE[r]
+    const top = Math.max(...options.value.map((o) => score(o.rating)))
+    const o = pickWeighted(opts, (x) => weightFor(c, x, top, score))
+    if (o) choose(o.id)
   }
 
   function reset() {
@@ -217,6 +219,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
     history.value = []
     animating.value = false
     showGuards()
+    kick()
   }
 
   function swapSides() {
@@ -236,12 +239,19 @@ export const useSimulatorStore = defineStore('simulator', () => {
     sceneKey.value++
   }
 
+  // Синий начинает сам, если ход его, а анимации нет (например, синий открывает бой)
+  const kick = () => {
+    if (autoBlue.value && actorSide.value === 'blue' && !animating.value && !isOver.value) setTimeout(autoPick, 700)
+  }
+  watch([autoBlue, actorSide, animating], kick)
+
   showGuards()
 
   return {
     redStarts,
     showHints,
     autoBlue,
+    blueCharacter,
     startGuards,
     guards,
     stateId,

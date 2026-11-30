@@ -10,5 +10,8 @@ export enum RouteName {
   QuizPage = 'QuizPage',
   StrategyPage = 'StrategyPage',
   ComparePage = 'ComparePage',
+  DistancePage = 'DistancePage',
+  OpeningsPage = 'OpeningsPage',
+  TrainerPage = 'TrainerPage',
   NotFound = 'NotFound'
 }

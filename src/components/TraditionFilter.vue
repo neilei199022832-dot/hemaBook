@@ -18,7 +18,7 @@ const options: { value: Tradition | null; label: string }[] = [
 <template>
   <select
     v-model="tradition"
-    class="input-base max-w-[8.5rem] py-1 text-sm"
+    class="input-base max-w-[6.5rem] min-w-0 px-2 py-1 text-sm sm:max-w-[8.5rem]"
     aria-label="Традиция"
     title="Традиция"
   >

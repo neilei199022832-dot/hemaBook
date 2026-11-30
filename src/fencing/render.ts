@@ -33,8 +33,9 @@ function project(p: Vec3): { s: Vec2; d: number } {
 const toWorld = (p: Vec3, isOpp: boolean, distance: number): Vec3 =>
   isOpp ? [distance - p[0], p[1], -p[2]] : p
 
-export function sceneBounds(scene: Scene) {
-  const distance = scene.frames[0].opp ? (scene.distance ?? DEFAULT_DISTANCE) : 0
+/** span — дистанция, под которую строится кадр (чтобы камера не прыгала при её изменении) */
+export function sceneBounds(scene: Scene, span?: number) {
+  const distance = span ?? (scene.frames[0].opp ? (scene.distance ?? DEFAULT_DISTANCE) : 0)
   const pad = 1.05
   const a = project([-pad, 0, 0]).s
   const b = project([distance + pad, 0, 0]).s

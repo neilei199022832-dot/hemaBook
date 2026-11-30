@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { useMediaQuery } from '@vueuse/core'
 import {
   BookOpen,
@@ -21,6 +21,7 @@ import SimOptionPreview from '@/components/SimOptionPreview.vue'
 import FightReplay from '@/components/FightReplay.vue'
 import { useSimulatorStore, type Side } from '@/stores/simulator'
 import { RATING_LABEL, SIM_GUARDS } from '@/simulator/graph'
+import { CHARACTERS, characterOf, type CharacterId } from '@/simulator/characters'
 import type { FightOption, Rating } from '@/simulator/types'
 import { RouteName } from '@/models/RouteName'
 import { useHemaStore } from '@/stores/hema'
@@ -31,6 +32,7 @@ const {
   redStarts,
   showHints,
   autoBlue,
+  blueCharacter,
   startGuards,
   guards,
   started,
@@ -78,6 +80,17 @@ const termName = (id?: string) => (id ? hema.getTerm(id)?.name.original : undefi
 const sourceOf = (id?: string) => (id ? hema.getTerm(id)?.sources.find((s) => s.url) : undefined)
 const guardTerm = (term: string) => hema.getGuard(term)
 const SIDES: Side[] = ['red', 'blue']
+
+/** Характер синего и совет из раздела «Стратегия» */
+const character = computed(() => characterOf(blueCharacter.value))
+
+/** Переход из «Стратегии»: ?vs=defender — синий сразу играет этот характер */
+const route = useRoute()
+const vs = CHARACTERS.find((c) => c.id === route.query.vs)
+if (vs) {
+  blueCharacter.value = vs.id as CharacterId
+  autoBlue.value = true
+}
 const showGuardChange = ref(false)
 
 /** Повтор всего боя после окончания */
@@ -222,9 +235,33 @@ onBeforeUnmount(() => {
         <input v-model="autoBlue" type="checkbox" class="size-4 accent-[var(--primary)]" />
         <Bot class="size-4 text-content-tertiary" /> Синий ходит сам
       </label>
+      <label v-if="autoBlue" class="flex items-center gap-2">
+        <span class="text-hint">Характер:</span>
+        <select v-model="blueCharacter" class="input-base py-1 pr-7 pl-2 text-sm">
+          <option v-for="c in CHARACTERS" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+      </label>
       <button class="btn-ghost ml-auto border border-border-default px-3 py-1.5" @click="sim.reset()">
         <RotateCcw class="size-4" /> Заново
       </button>
+    </section>
+
+    <!-- Характер синего -->
+    <section
+      v-if="autoBlue"
+      class="card flex flex-col gap-1.5 border-l-4 border-l-[#3b5b8a] p-3 text-sm sm:flex-row sm:items-center sm:gap-3"
+    >
+      <p class="min-w-0 flex-1">
+        <span class="font-semibold">Синий — {{ character.name.toLowerCase() }}.</span>
+        <span class="text-muted"> {{ character.text }}</span>
+      </p>
+      <RouterLink
+        v-if="character.strategy"
+        :to="{ name: RouteName.StrategyPage, query: { type: character.strategy } }"
+        class="shrink-0 font-medium text-primary hover:underline"
+      >
+        Как с ним бороться →
+      </RouterLink>
     </section>
 
     <!-- Выбор стоек -->

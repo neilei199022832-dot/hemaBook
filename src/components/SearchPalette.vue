@@ -49,7 +49,10 @@ const PAGES: Item[] = [
   ['Стратегия', 'Против защитника, агрессора, финтёра…', RouteName.StrategyPage],
   ['Эмулятор боя', 'Пошаговый поединок', RouteName.SimulatorPage],
   ['Самопроверка', 'Квиз по анимациям и связям', RouteName.QuizPage],
-  ['Сравнение школ', 'Лихтенауэр и Мейер против Фиоре', RouteName.ComparePage]
+  ['Сравнение школ', 'Лихтенауэр и Мейер против Фиоре', RouteName.ComparePage],
+  ['Фазы и дистанция', 'Zufechten, Krieg, zogho largo и stretto; зоны дистанции', RouteName.DistancePage],
+  ['Четыре зоны', 'Vier Blößen, «четыре отверстия»: куда бить, что закрывает', RouteName.OpeningsPage],
+  ['Тренажёр реакции', 'Команды и реакция на действия противника с озвучкой', RouteName.TrainerPage]
 ].map(([title, subtitle, name]) => ({
   key: `page:${name}`,
   kind: 'page' as const,

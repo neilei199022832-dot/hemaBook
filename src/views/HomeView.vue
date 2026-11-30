@@ -1,7 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, Shield, Swords, Gamepad2, ListOrdered, GraduationCap, Columns2, Compass, Hand } from 'lucide-vue-next'
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  Columns2,
+  Compass,
+  Crosshair,
+  Gamepad2,
+  GraduationCap,
+  Hand,
+  ListOrdered,
+  Shield,
+  Swords,
+  Timer
+} from 'lucide-vue-next'
 import { GRIPS } from '@/data/grips'
 import { PRESETS } from '@/combos/presets'
 import { RouteName } from '@/models/RouteName'
@@ -51,10 +64,31 @@ const sections = computed(() => [
     count: null
   },
   {
+    to: { name: RouteName.DistancePage },
+    icon: ArrowLeftRight,
+    title: 'Фазы и дистанция',
+    text: 'Двигайте бойцов ползунком: что работает вне дистанции, на длинной, в связке и в борьбе.',
+    count: null
+  },
+  {
+    to: { name: RouteName.OpeningsPage },
+    icon: Crosshair,
+    title: 'Четыре зоны',
+    text: 'Куда бить, что делать из связки и какая стойка закрывает каждую зону.',
+    count: null
+  },
+  {
     to: { name: RouteName.SimulatorPage },
     icon: Gamepad2,
     title: 'Эмулятор боя',
     text: 'Пошаговый поединок: выбирайте действия и ответы, а эмулятор подскажет, что лучше.',
+    count: null
+  },
+  {
+    to: { name: RouteName.TrainerPage },
+    icon: Timer,
+    title: 'Тренажёр реакции',
+    text: 'Случайные команды голосом: выполняйте приёмы и отвечайте на действия противника.',
     count: null
   },
   {

@@ -290,10 +290,10 @@ export const STEPS: ComboStep[] = [
     technique: 'mutieren',
     from: ['bindStrong', 'wound'],
     to: 'close',
-    hint: 'Наверху закрыто — остриё уходит в нижнее отверстие.',
+    hint: 'Наверху закрыто — остриё уходит в нижнюю зону.',
     frames: [
       { me: P.mutWind, bind: true, caption: 'Клинок навивается поверх…', dur: 0.35, hold: 0.05 },
-      { me: P.mutHit, hit: true, caption: '…укол в нижнее отверстие' }
+      { me: P.mutHit, hit: true, caption: '…укол в нижнюю зону' }
     ]
   },
   {
@@ -376,7 +376,7 @@ export const STEPS: ComboStep[] = [
     technique: 'unterhau',
     from: ['blocked', 'zwerchBlocked', 'close'],
     to: 'close',
-    hint: 'Противник закрыл верх — удар в нижнее отверстие (Nachschlag).',
+    hint: 'Противник закрыл верх — удар в нижнюю зону (Nachschlag).',
     frames: [
       { me: P.wechsel, caption: 'Клинок уходит вниз…', dur: 0.35, hold: 0.05 },
       { me: P.unterHit, hit: true, caption: '…удар снизу по рукам и корпусу' }
@@ -413,12 +413,12 @@ export const STEPS: ComboStep[] = [
     traditions: GERMAN,
     from: ['distance'],
     to: 'close',
-    hint: 'Показать удар в голову и ударить в открывшееся нижнее отверстие.',
+    hint: 'Показать удар в голову и ударить в открывшуюся нижнюю зону.',
     frames: [
       { me: inGuard('vomTag'), caption: 'Vom Tag', dur: 0.35, hold: 0.05 },
       { me: FE.showHigh, opp: FE.oppCoverHigh, caption: 'Показ удара в голову — противник закрывается…', dur: 0.32, hold: 0.05 },
       { me: FE.dropLow, caption: '…клинок уходит вниз…', dur: 0.26, hold: 0.05 },
-      { me: FE.hitLow, hit: true, caption: '…удар в нижнее отверстие' }
+      { me: FE.hitLow, hit: true, caption: '…удар в нижнюю зону' }
     ]
   },
   {
