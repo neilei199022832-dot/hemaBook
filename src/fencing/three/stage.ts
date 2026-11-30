@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RenderOpts, Scene, Vec3 } from '../types'
 import { jointPoint } from '../render'
 import { Knight, clothMaterial, createKnightGeometries, createKnightMaterials } from './knight'
+import { ModelKnight, createModelMaterials, loadKnightModel } from './knightModel'
 import { pathProgress, scenePaths } from '../paths'
 import { solveSkeleton, type Skeleton } from '../rig'
 import { samplePose } from '../timeline'
@@ -64,7 +65,8 @@ export interface Stage {
   dispose(): void
 }
 
-export function createStage(container: HTMLElement): Stage {
+/** model — экспериментальная модель рыцаря из Blender; без неё — рыцари из примитивов */
+export function createStage(container: HTMLElement, opts: { model?: boolean } = {}): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
@@ -116,9 +118,31 @@ export function createStage(container: HTMLElement): Stage {
   const KM = createKnightMaterials()
   const clothRed = clothMaterial(0xb91c1c)
   const clothBlue = clothMaterial(0x3b5b8a)
-  const me = new Knight(KG, KM, clothRed)
-  const opp = new Knight(KG, KM, clothBlue)
+  // Рыцари из примитивов; с экспериментальной моделью — пока она грузится или если не загрузилась
+  let me: Knight | ModelKnight = new Knight(KG, KM, clothRed)
+  let opp: Knight | ModelKnight = new Knight(KG, KM, clothBlue)
   scene3.add(me.root)
+  const modelMats: Record<string, THREE.Material>[] = []
+  let disposed = false
+  if (opts.model)
+    loadKnightModel()
+      .then((data) => {
+        if (disposed) return
+        const red = createModelMaterials('red')
+        const blue = createModelMaterials('blue')
+        modelMats.push(red, blue)
+        const swap = (old: Knight | ModelKnight, next: ModelKnight) => {
+          next.root.visible = old.root.visible
+          scene3.add(next.root)
+          old.dispose()
+          return next
+        }
+        me = swap(me, new ModelKnight(data, red))
+        opp = swap(opp, new ModelKnight(data, blue))
+      })
+      .catch(() => {
+        /* остаются рыцари из примитивов */
+      })
   // Подсветка кинетической цепи: полупрозрачные «лучи» поверх звеньев бойца
   const CHAIN_SEGS: [ChainPart, number][] = [
     ['legs', 0.06], ['legs', 0.05], ['legs', 0.06], ['legs', 0.05],
@@ -450,6 +474,17 @@ export function createStage(container: HTMLElement): Stage {
     ;(grid.material as THREE.Material).dispose()
     envTex.dispose()
     pmrem.dispose()
+    disposed = true
+    // Геометрия модели общая для всех сцен — освобождаем только материалы и текстуры
+    const modelTex = new Set<THREE.Texture>()
+    modelMats.forEach((set) =>
+      Object.values(set).forEach((m) => {
+        const sm = m as THREE.MeshStandardMaterial
+        ;[sm.map, sm.roughnessMap, sm.normalMap].forEach((t) => t && modelTex.add(t))
+        m.dispose()
+      })
+    )
+    modelTex.forEach((t) => t.dispose())
     me.dispose()
     opp.dispose()
     renderer.dispose()

@@ -15,7 +15,7 @@ const props = withDefaults(
   { trail: true, allow3d: true, chain: false, paths: false }
 )
 
-const { detailed } = storeToRefs(useSettingsStore())
+const { detailed, experimentalModel } = storeToRefs(useSettingsStore())
 
 function hasWebGL() {
   try {
@@ -54,7 +54,18 @@ function onClickCapture(e: MouseEvent) {
 
 <template>
   <div class="h-full w-full" @pointerdown="onDown" @click.capture="onClickCapture">
-    <component :is="Canvas3D" v-if="want3d && Canvas3D" :scene="scene" :time="time" :trail="trail" :chain="chain" :paths="paths" />
+    <!-- key: при смене модели сцена пересоздаётся с другими рыцарями -->
+    <component
+      :is="Canvas3D"
+      v-if="want3d && Canvas3D"
+      :key="experimentalModel ? 'model' : 'basic'"
+      :scene="scene"
+      :time="time"
+      :trail="trail"
+      :chain="chain"
+      :paths="paths"
+      :model="experimentalModel"
+    />
     <SceneCanvas v-else :scene="scene" :time="time" :trail="trail" :chain="chain" :paths="paths" />
   </div>
 </template>

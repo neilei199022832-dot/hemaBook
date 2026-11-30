@@ -4,14 +4,19 @@ import { useIntersectionObserver, useResizeObserver } from '@vueuse/core'
 import { Move3d, RotateCcw } from 'lucide-vue-next'
 import type { Scene } from '@/fencing/types'
 import { createStage, type Stage } from '@/fencing/three/stage'
+import { storeToRefs } from 'pinia'
+import { useSettingsStore } from '@/stores/settings'
 
 /** 3D-отрисовка сцены в момент time (Three.js). Камеру можно вращать и приближать. */
-const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean; paths?: boolean }>(), {
+const props = withDefaults(defineProps<{ scene: Scene; time: number; trail?: boolean; chain?: boolean; paths?: boolean; model?: boolean }>(), {
   trail: true,
   chain: false,
-  paths: false
+  paths: false,
+  model: false
 })
 
+// Смена флажка пересоздаёт этот компонент (key в SceneView), а prop model задаёт модель новой сцены
+const { experimentalModel } = storeToRefs(useSettingsStore())
 const host = ref<HTMLElement | null>(null)
 const visible = ref(true)
 const hintShown = ref(true)
@@ -25,7 +30,7 @@ function loop() {
 
 onMounted(() => {
   if (!host.value) return
-  stage = createStage(host.value)
+  stage = createStage(host.value, { model: props.model })
   stage.setScene(props.scene)
   raf = requestAnimationFrame(loop)
 })
@@ -62,5 +67,15 @@ onBeforeUnmount(() => {
     >
       <RotateCcw class="size-3.5" />
     </button>
+    <!-- Экспериментальная модель рыцаря: в шапке места нет, поэтому флажок на самой 3D-сцене -->
+    <label
+      class="absolute bottom-2 left-2 flex h-7 cursor-pointer items-center gap-1.5 rounded-full bg-surface-elevated/85 px-2.5 text-[11px] whitespace-nowrap text-content-tertiary shadow-sm hover:text-primary"
+      title="Экспериментальная модель рыцаря из Blender (≈2 МБ). Выключено — простая модель"
+      @click.stop
+      @pointerdown.stop
+    >
+      <input v-model="experimentalModel" type="checkbox" class="size-3.5 cursor-pointer accent-[var(--color-primary)]" />
+      Новая модель
+    </label>
   </div>
 </template>
