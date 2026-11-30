@@ -5,12 +5,18 @@ export const angleColor = (deg: number) => (deg >= 155 ? '#22c55e' : deg >= 140 
 
 /**
  * Скелет поверх кадра. img — точки в долях кадра, world — в метрах (для углов).
- * Холст уже нужного размера; зеркалим через CSS, а не здесь.
+ * Холст уже нужного размера. angles — готовые углы локтей (иначе считаются по точкам).
  */
-export function drawSkeleton(ctx: CanvasRenderingContext2D, img: Lm[], world: Lm[] | null, opts: { dim?: boolean } = {}) {
+export function drawSkeleton(
+  ctx: CanvasRenderingContext2D,
+  img: Lm[],
+  world: Lm[] | null,
+  opts: { dim?: boolean; mirror?: boolean; angles?: { l: number; r: number } } = {}
+) {
   const { width: w, height: h } = ctx.canvas
   const s = Math.max(2, Math.min(w, h) / 160)
-  const pt = (l: Lm) => [l.x * w, l.y * h] as const
+  // Зеркалим точки, а не холст: иначе подписи углов читались бы задом наперёд
+  const pt = (l: Lm) => [(opts.mirror ? 1 - l.x : l.x) * w, l.y * h] as const
   const seen = (l: Lm) => (l.visibility ?? 1) > 0.4
 
   ctx.lineCap = 'round'
@@ -19,36 +25,44 @@ export function drawSkeleton(ctx: CanvasRenderingContext2D, img: Lm[], world: Lm
     if (!img[a] || !img[b] || !seen(img[a]) || !seen(img[b])) continue
     const [x1, y1] = pt(img[a])
     const [x2, y2] = pt(img[b])
-    ctx.strokeStyle = 'rgba(15,23,42,0.75)'
-    ctx.lineWidth = s * 2.6
     ctx.beginPath()
     ctx.moveTo(x1, y1)
     ctx.lineTo(x2, y2)
+    // Тонкая тёмная подложка и светлая линия с мягким свечением
+    ctx.shadowBlur = 0
+    ctx.strokeStyle = 'rgba(2,6,23,0.55)'
+    ctx.lineWidth = s * 2.2
     ctx.stroke()
-    ctx.strokeStyle = '#e2e8f0'
-    ctx.lineWidth = s * 1.4
+    ctx.shadowColor = 'rgba(186,230,253,0.85)'
+    ctx.shadowBlur = s * 4
+    ctx.strokeStyle = 'rgba(241,245,249,0.95)'
+    ctx.lineWidth = s * 1.1
     ctx.stroke()
+    ctx.shadowBlur = 0
   }
   // Локти — с цветом по углу
   const elbows: [number, number, number][] = [
     [P.lShoulder, P.lElbow, P.lWrist],
     [P.rShoulder, P.rElbow, P.rWrist]
   ]
-  for (const [a, b, c] of elbows) {
-    if (!img[b] || !seen(img[b])) continue
-    const deg = jointAngle((world ?? img)[a], (world ?? img)[b], (world ?? img)[c])
+  elbows.forEach(([a, b, c], k) => {
+    if (!img[b] || !seen(img[b])) return
+    const deg = opts.angles ? (k ? opts.angles.r : opts.angles.l) : jointAngle((world ?? img)[a], (world ?? img)[b], (world ?? img)[c])
     const [x, y] = pt(img[b])
     ctx.fillStyle = angleColor(deg)
+    ctx.shadowColor = angleColor(deg)
+    ctx.shadowBlur = s * 6
     ctx.beginPath()
-    ctx.arc(x, y, s * 3.2, 0, Math.PI * 2)
+    ctx.arc(x, y, s * 3, 0, Math.PI * 2)
     ctx.fill()
+    ctx.shadowBlur = 0
     ctx.font = `600 ${Math.round(s * 7)}px system-ui, sans-serif`
     ctx.lineWidth = s * 1.6
     ctx.strokeStyle = 'rgba(15,23,42,0.85)'
     const label = `${Math.round(deg)}°`
     ctx.strokeText(label, x + s * 5, y - s * 3)
     ctx.fillText(label, x + s * 5, y - s * 3)
-  }
+  })
   // Кисти
   for (const i of [P.lWrist, P.rWrist]) {
     if (!img[i] || !seen(img[i])) continue
