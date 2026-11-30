@@ -1,5 +1,6 @@
-import { copyFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { createHash } from 'node:crypto'
+import { copyFileSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
@@ -20,6 +21,49 @@ const spaFallback = (): Plugin => ({
   }
 })
 
+/** Все файлы папки public (иконки, манифест) — тоже нужны без сети */
+const listFiles = (dir: string): string[] =>
+  readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name)
+    return statSync(full).isDirectory() ? listFiles(full) : [full]
+  })
+
+/**
+ * Офлайн-режим без зависимостей: после сборки создаёт sw.js из шаблона pwa/sw.js
+ * со списком всех файлов сборки. Версия — хеш содержимого, поэтому любое изменение
+ * учебника даёт новую версию воркера, и приложение предложит обновиться.
+ */
+const offlineSw = (): Plugin => {
+  let publicDir = ''
+  return {
+    name: 'offline-sw',
+    apply: 'build',
+    enforce: 'post',
+    configResolved(config) {
+      publicDir = config.publicDir
+    },
+    generateBundle(_, bundle) {
+      const hash = createHash('sha256')
+      const files = new Set<string>(['index.html'])
+      for (const [name, item] of Object.entries(bundle)) {
+        if (name.endsWith('.map')) continue
+        files.add(name)
+        hash.update(name).update(item.type === 'chunk' ? item.code : item.source)
+      }
+      for (const full of listFiles(publicDir)) {
+        const name = relative(publicDir, full).split('\\').join('/')
+        files.add(name)
+        hash.update(name).update(readFileSync(full))
+      }
+      const list = [...files].sort().map((f) => `./${f}`)
+      const source = readFileSync(resolve(__dirname, 'pwa/sw.js'), 'utf8')
+        .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+        .replace('self.__PRECACHE__', JSON.stringify(['./', ...list]))
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source })
+    }
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ command }) => ({
   /**
@@ -37,5 +81,5 @@ export default defineConfig(({ command }) => ({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },
-  plugins: [vue(), tailwindcss(), VueDevtools(), spaFallback()]
+  plugins: [vue(), tailwindcss(), VueDevtools(), spaFallback(), offlineSw()]
 }))

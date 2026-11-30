@@ -18,6 +18,7 @@ import {
 import { GRIPS } from '@/data/grips'
 import { PRESETS } from '@/combos/presets'
 import { RouteName } from '@/models/RouteName'
+import InstallCard from '@/components/InstallCard.vue'
 import { useHemaStore } from '@/stores/hema'
 
 const store = useHemaStore()
@@ -147,5 +148,7 @@ const sections = computed(() => [
         </div>
       </RouterLink>
     </section>
+
+    <InstallCard />
   </div>
 </template>

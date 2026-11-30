@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppHeader from '@/components/AppHeader.vue'
+import PwaToast from '@/components/PwaToast.vue'
 </script>
 
 <template>
@@ -10,5 +11,6 @@ import AppHeader from '@/components/AppHeader.vue'
         <slot />
       </div>
     </main>
+    <PwaToast />
   </div>
 </template>

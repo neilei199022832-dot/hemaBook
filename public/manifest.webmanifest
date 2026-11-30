@@ -1,0 +1,17 @@
+{
+  "name": "HEMA — длинный меч",
+  "short_name": "HEMA",
+  "description": "Интерактивный учебник по фехтованию на длинном мече: стойки, удары, связки, тренажёр.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#1c1917",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
