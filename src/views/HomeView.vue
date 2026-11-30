@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import {
   ArrowLeftRight,
   ArrowRight,
+  Camera,
   Columns2,
   Compass,
   Crosshair,
@@ -90,6 +91,13 @@ const sections = computed(() => [
     icon: Timer,
     title: 'Тренажёр реакции',
     text: 'Случайные команды голосом: выполняйте приёмы и отвечайте на действия противника.',
+    count: null
+  },
+  {
+    to: { name: RouteName.CameraPage },
+    icon: Camera,
+    title: 'Проверка по камере',
+    text: 'Запишите удар — камера измерит, выпрямлены ли руки, был ли шаг и не завален ли корпус.',
     count: null
   },
   {

@@ -52,6 +52,7 @@ const PAGES: Item[] = [
   ['Сравнение школ', 'Лихтенауэр и Мейер против Фиоре', RouteName.ComparePage],
   ['Фазы и дистанция', 'Zufechten, Krieg, zogho largo и stretto; зоны дистанции', RouteName.DistancePage],
   ['Четыре зоны', 'Vier Blößen, «четыре отверстия»: куда бить, что закрывает', RouteName.OpeningsPage],
+  ['Проверка техники', 'Камера измеряет локти, шаг и наклон в момент удара', RouteName.CameraPage],
   ['Тренажёр реакции', 'Команды и реакция на действия противника с озвучкой', RouteName.TrainerPage]
 ].map(([title, subtitle, name]) => ({
   key: `page:${name}`,

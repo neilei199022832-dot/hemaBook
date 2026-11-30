@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { copyFileSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import vue from '@vitejs/plugin-vue'
@@ -29,6 +29,33 @@ const listFiles = (dir: string): string[] =>
   })
 
 /**
+ * Файлы MediaPipe (WebAssembly) для проверки техники по камере: берём из node_modules
+ * и отдаём по адресу mediapipe/wasm/ — в разработке через сервер, в сборке как файлы.
+ * Так библиотека не зависит от CDN и работает без сети.
+ */
+const MEDIAPIPE_WASM = resolve(__dirname, 'node_modules/@mediapipe/tasks-vision/wasm')
+const mediapipeWasm = (): Plugin => ({
+  name: 'mediapipe-wasm',
+  configureServer(server) {
+    server.middlewares.use('/mediapipe/wasm', (req, res, next) => {
+      const file = join(MEDIAPIPE_WASM, (req.url ?? '').split('?')[0])
+      if (!file.startsWith(MEDIAPIPE_WASM) || !existsSync(file) || statSync(file).isDirectory()) return next()
+      res.setHeader('Content-Type', file.endsWith('.wasm') ? 'application/wasm' : 'text/javascript')
+      res.end(readFileSync(file))
+    })
+  },
+  generateBundle() {
+    if (!existsSync(MEDIAPIPE_WASM)) return
+    for (const name of readdirSync(MEDIAPIPE_WASM)) {
+      this.emitFile({ type: 'asset', fileName: `mediapipe/wasm/${name}`, source: readFileSync(join(MEDIAPIPE_WASM, name)) })
+    }
+  }
+})
+
+/** Тяжёлые файлы камеры не сохраняем заранее: они кэшируются при первом запуске проверки */
+const LAZY = ['mediapipe/', 'models/']
+
+/**
  * Офлайн-режим без зависимостей: после сборки создаёт sw.js из шаблона pwa/sw.js
  * со списком всех файлов сборки. Версия — хеш содержимого, поэтому любое изменение
  * учебника даёт новую версию воркера, и приложение предложит обновиться.
@@ -46,12 +73,13 @@ const offlineSw = (): Plugin => {
       const hash = createHash('sha256')
       const files = new Set<string>(['index.html'])
       for (const [name, item] of Object.entries(bundle)) {
-        if (name.endsWith('.map')) continue
+        if (name.endsWith('.map') || LAZY.some((p) => name.startsWith(p))) continue
         files.add(name)
         hash.update(name).update(item.type === 'chunk' ? item.code : item.source)
       }
       for (const full of listFiles(publicDir)) {
         const name = relative(publicDir, full).split('\\').join('/')
+        if (LAZY.some((p) => name.startsWith(p))) continue
         files.add(name)
         hash.update(name).update(readFileSync(full))
       }
@@ -81,5 +109,5 @@ export default defineConfig(({ command }) => ({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },
-  plugins: [vue(), tailwindcss(), VueDevtools(), spaFallback(), offlineSw()]
+  plugins: [vue(), tailwindcss(), VueDevtools(), mediapipeWasm(), spaFallback(), offlineSw()]
 }))

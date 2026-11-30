@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import {
   ArrowLeftRight,
+  Camera,
   ChevronDown,
   Columns2,
   Compass,
@@ -38,6 +39,7 @@ const simulator = { to: { name: RouteName.SimulatorPage }, label: 'Эмулят�
 const more = [
   simulator,
   { to: { name: RouteName.TrainerPage }, label: 'Тренажёр реакции', icon: Timer },
+  { to: { name: RouteName.CameraPage }, label: 'Проверка по камере', icon: Camera },
   { to: { name: RouteName.DistancePage }, label: 'Фазы и дистанция', icon: ArrowLeftRight },
   { to: { name: RouteName.OpeningsPage }, label: 'Четыре зоны', icon: Crosshair },
   { to: { name: RouteName.GripsPage }, label: 'Хваты', icon: Hand },

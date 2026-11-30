@@ -89,6 +89,12 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default, title: 'Тренажёр реакции' }
     },
     {
+      path: '/camera',
+      name: RouteName.CameraPage,
+      component: () => import('@/views/CameraView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Проверка техники' }
+    },
+    {
       path: '/grips',
       name: RouteName.GripsPage,
       component: () => import('@/views/GripsView.vue'),

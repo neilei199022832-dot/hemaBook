@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Activity, BookOpen, CircleCheck, Circle, CircleX, Dumbbell, ExternalLink, Hand, Repeat, TriangleAlert, Zap } from 'lucide-vue-next'
+import { Activity, BookOpen, Camera, CircleCheck, Circle, CircleX, Dumbbell, ExternalLink, Hand, Repeat, TriangleAlert, Zap } from 'lucide-vue-next'
 import type { MistakeDemo } from '@/models/hema'
 import { mistakeScene } from '@/fencing/mistakes'
 import type { HemaTerm } from '@/models/hema'
@@ -10,7 +10,9 @@ import TermChip from '@/components/TermChip.vue'
 import GripChip from '@/components/GripChip.vue'
 import FencingScene from '@/components/FencingScene.vue'
 import { GUARD_POSE, detectOppGuard, guardChoice, sceneFor, withOppGuard } from '@/fencing/variants'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+import { RouteName } from '@/models/RouteName'
+import { CAMERA_STRIKES } from '@/camera/strikes'
 import { isGuard } from '@/models/hema'
 
 
@@ -319,6 +321,13 @@ function showChain() {
             >
               <CircleX class="size-4" /> Показать ошибку: {{ m.label.toLowerCase() }}
             </button>
+            <RouterLink
+              v-if="CAMERA_STRIKES.includes(term.id)"
+              :to="{ name: RouteName.CameraPage, query: { t: term.id } }"
+              class="btn btn-ghost border border-border-default text-sm hover:text-primary"
+            >
+              <Camera class="size-4" /> Проверить себя на камере
+            </RouterLink>
           </div>
 
           <div v-if="term.biomech.exercises.length" class="flex flex-col gap-2 border-t border-border-default pt-4">

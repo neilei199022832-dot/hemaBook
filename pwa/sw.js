@@ -7,6 +7,9 @@
 const VERSION = '__VERSION__'
 const PRECACHE = self.__PRECACHE__
 const CACHE = `hema-${VERSION}`
+/** Модель и библиотека камеры: тяжёлые и редко меняются — живут в своём кэше между версиями */
+const LAZY_CACHE = 'hema-lazy'
+const isLazy = (url) => /\/(models|mediapipe)\//.test(url.pathname)
 const scoped = (path) => new URL(path, self.registration.scope).href
 
 self.addEventListener('install', (event) => {
@@ -24,7 +27,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys()) {
-        if (key.startsWith('hema-') && key !== CACHE) await caches.delete(key)
+        if (key.startsWith('hema-') && key !== CACHE && key !== LAZY_CACHE) await caches.delete(key)
       }
       await self.clients.claim()
     })()
@@ -53,7 +56,7 @@ self.addEventListener('fetch', (event) => {
         fetch(req).then((res) => {
           if (res.ok) {
             const copy = res.clone()
-            caches.open(CACHE).then((cache) => cache.put(req, copy))
+            caches.open(isLazy(url) ? LAZY_CACHE : CACHE).then((cache) => cache.put(req, copy))
           }
           return res
         })
