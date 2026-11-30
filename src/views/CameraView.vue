@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { onKeyStroke, useStorage } from '@vueuse/core'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { PoseLandmarker } from '@mediapipe/tasks-vision'
 import {
@@ -10,13 +11,25 @@ import {
   CircleHelp,
   CircleX,
   Circle,
+  Hand,
+  Maximize,
+  Minimize,
   Pause,
   Play,
   RefreshCw,
-  SwitchCamera,
-  TriangleAlert
+  SwitchCamera
 } from 'lucide-vue-next'
-import { analyzeStrike, frameMetrics, HANDS_LABEL, P, type Lm, type PoseFrame, type Status, type StrikeAnalysis } from '@/camera/analyze'
+import {
+  analyzeStrike,
+  frameMetrics,
+  HANDS_LABEL,
+  P,
+  type Check,
+  type Lm,
+  type PoseFrame,
+  type Status,
+  type StrikeAnalysis
+} from '@/camera/analyze'
 import { angleColor, drawSkeleton } from '@/camera/draw'
 import { loadPose } from '@/camera/pose'
 import { scenes } from '@/fencing/scenes'
@@ -59,6 +72,143 @@ const fullBody = computed(() => {
   return [P.nose, P.lAnkle, P.rAnkle].every((i) => (img[i]?.visibility ?? 0) > 0.5 && img[i].y > 0 && img[i].y < 1)
 })
 
+/** Человек слишком мелко в кадре — точки будут неточными */
+const tooSmall = computed(() => {
+  const img = live.value?.img
+  if (!img) return false
+  const ankles = Math.max(img[P.lAnkle].y, img[P.rAnkle].y)
+  return ankles - img[P.nose].y < 0.38
+})
+
+// ── Полноэкранный режим: камера стоит в 3 м, всё должно читаться издалека ──
+const stage = ref<HTMLElement>()
+const immersive = ref(false)
+async function setImmersive(on: boolean) {
+  immersive.value = on
+  try {
+    if (on && !document.fullscreenElement) await document.documentElement.requestFullscreen?.()
+    if (!on && document.fullscreenElement) await document.exitFullscreen()
+  } catch {
+    /* iPhone не умеет полноэкранный режим для страниц — хватает фиксированного слоя */
+  }
+}
+const onFullscreen = () => {
+  if (!document.fullscreenElement && immersive.value) immersive.value = false
+}
+onMounted(() => document.addEventListener('fullscreenchange', onFullscreen))
+onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscreen))
+onKeyStroke('Escape', () => immersive.value && setImmersive(false))
+
+// ── Запуск жестом: одна рука над головой, другая ниже плеч, держать секунду ──
+const gestureOn = useStorage('hema-camera-gesture', true)
+const gestureProgress = ref(0)
+const GESTURE_MS = 900
+let gestureSince = 0
+/** После записи жест снова сработает, только когда рука опустится */
+let gestureArmed = true
+
+function handRaised(img: Lm[]): boolean {
+  const ok = (i: number) => (img[i]?.visibility ?? 0) > 0.5
+  if (![P.nose, P.lWrist, P.rWrist, P.lShoulder, P.rShoulder].every(ok)) return false
+  const up = (w: number) => img[w].y < img[P.nose].y - 0.03
+  const down = (w: number, sh: number) => img[w].y > img[sh].y
+  return (up(P.lWrist) && down(P.rWrist, P.rShoulder)) || (up(P.rWrist) && down(P.lWrist, P.lShoulder))
+}
+
+function trackGesture(img: Lm[], now: number) {
+  const raised = handRaised(img)
+  if (!raised) gestureArmed = true
+  const ready = gestureOn.value && fullBody.value && !recording.value && !countdown.value && gestureArmed
+  if (!ready || !raised) {
+    gestureSince = 0
+    gestureProgress.value = 0
+    return
+  }
+  gestureSince ||= now
+  gestureProgress.value = Math.min(1, (now - gestureSince) / GESTURE_MS)
+  if (gestureProgress.value >= 1) {
+    gestureSince = 0
+    gestureProgress.value = 0
+    gestureArmed = false
+    void record()
+  }
+}
+
+type Tone = 'red' | 'amber' | 'green' | 'blue'
+const TONE: Record<Tone, { ring: string; bar: string }> = {
+  red: { ring: 'border-red-500', bar: 'bg-red-600/85' },
+  amber: { ring: 'border-amber-400', bar: 'bg-amber-500/90' },
+  green: { ring: 'border-emerald-500', bar: 'bg-emerald-600/85' },
+  blue: { ring: 'border-sky-500', bar: 'bg-sky-600/90' }
+}
+const TONE_TEXT: Record<Status, string> = {
+  good: 'text-emerald-400',
+  warn: 'text-amber-400',
+  bad: 'text-red-400',
+  unknown: 'text-slate-400'
+}
+const showVerdict = ref(false)
+
+/** Что показать крупно сверху */
+const status = computed<{ tone: Tone; text: string; hint?: string }>(() => {
+  if (countdown.value) return { tone: 'amber', text: 'Приготовьтесь', hint: 'Возьмите меч и встаньте в стойку' }
+  if (recording.value) return { tone: 'blue', text: 'Запись — бейте!' }
+  if (!live.value) return { tone: 'red', text: 'Не вижу вас', hint: 'Встаньте перед камерой' }
+  if (!fullBody.value) return { tone: 'red', text: 'Отойдите дальше', hint: 'В кадре нужны голова и стопы' }
+  if (tooSmall.value) return { tone: 'amber', text: 'Подойдите чуть ближе', hint: 'Вы слишком мелко в кадре' }
+  if (gestureProgress.value > 0) return { tone: 'green', text: 'Держите руку…' }
+  const next = gestureOn.value ? 'Поднимите одну руку над головой' : 'Нажмите «Записать»'
+  if (showVerdict.value && result.value) return { tone: 'green', text: 'Готово', hint: `Следующий удар: ${next.toLowerCase()}` }
+  return { tone: 'green', text: 'Можно начинать', hint: next }
+})
+
+/** Коротко для табло: у локтей — угол ведущей руки */
+function shortValue(c: Check): string {
+  if (c.id === 'elbows') {
+    const nums = c.value.match(/\d+/g)?.map(Number) ?? []
+    return nums.length ? `${Math.max(...nums)}°` : '—'
+  }
+  if (c.id === 'step') return c.value === 'нет' ? 'нет' : 'есть'
+  return c.value
+}
+
+// ── Голос: итог слышно, даже если экран далеко ──
+const canSpeak = 'speechSynthesis' in window
+function say(text: string) {
+  if (!canSpeak) return
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = 'ru-RU'
+  const ru = speechSynthesis.getVoices().find((v) => v.lang.startsWith('ru'))
+  if (ru) u.voice = ru
+  speechSynthesis.cancel()
+  speechSynthesis.speak(u)
+}
+const PHRASE: Partial<Record<Check['id'], Partial<Record<Status, string>>>> = {
+  elbows: { good: 'Руки прямые', warn: 'Дотяните руки', bad: 'Локти согнуты' },
+  step: { warn: 'Без шага' },
+  timing: { warn: 'Шаг не вместе с ударом' },
+  lean: { warn: 'Наклон великоват', bad: 'Сильный наклон' }
+}
+function speakResult(r: StrikeAnalysis) {
+  if (!r.found) return say('Удар не найден')
+  const parts = r.checks.map((c) => PHRASE[c.id]?.[c.status]).filter(Boolean)
+  say(parts.length ? parts.join('. ') : 'Хорошо')
+}
+
+// ── Экран не гаснет, пока камера включена ──
+let wake: WakeLockSentinel | null = null
+async function keepAwake(on: boolean) {
+  try {
+    if (on && !wake && 'wakeLock' in navigator) wake = await navigator.wakeLock.request('screen')
+    if (!on && wake) {
+      await wake.release()
+      wake = null
+    }
+  } catch {
+    wake = null
+  }
+}
+
 async function start() {
   error.value = ''
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
@@ -84,6 +234,9 @@ async function start() {
     await video.value.play()
     lastVideoTime = -1
     raf = requestAnimationFrame(loop)
+    void keepAwake(true)
+    // На телефоне сразу во весь экран: его ставят в 3 м и смотрят издалека
+    if (window.matchMedia('(pointer: coarse)').matches) void setImmersive(true)
   } catch (e) {
     stopStream()
     state.value = 'error'
@@ -99,6 +252,7 @@ async function start() {
 
 function stopStream() {
   cancelAnimationFrame(raf)
+  void keepAwake(false)
   stream?.getTracks().forEach((t) => t.stop())
   stream = null
 }
@@ -108,6 +262,7 @@ function stop() {
   countdown.value = 0
   state.value = 'off'
   live.value = null
+  void setImmersive(false)
 }
 async function flip() {
   facing.value = facing.value === 'user' ? 'environment' : 'user'
@@ -135,11 +290,14 @@ function loop() {
   const world = res.worldLandmarks[0] as Lm[] | undefined
   if (!img || !world) {
     live.value = null
+    gestureProgress.value = 0
+    gestureSince = 0
     return
   }
   const frame: PoseFrame = { t: now / 1000, img, world, aspect: v.videoWidth / v.videoHeight }
   live.value = frame
   drawSkeleton(ctx, img, world)
+  trackGesture(img, now)
   if (recording.value) {
     rec.push(frame)
     if (now - recStart >= REC_MS) finishRecording()
@@ -174,7 +332,7 @@ function beep(freq: number, ms: number) {
 
 async function record() {
   if (state.value !== 'on' || recording.value || countdown.value) return
-  result.value = null
+  showVerdict.value = false
   for (let n = 3; n > 0; n--) {
     countdown.value = n
     beep(660, 120)
@@ -195,6 +353,8 @@ function finishRecording() {
   recorded.value = rec.map((f) => ({ ...f, t: f.t - t0 }))
   result.value = analyzeStrike(recorded.value)
   replayIndex.value = result.value.found ? result.value.hit : 0
+  showVerdict.value = true
+  speakResult(result.value)
 }
 
 // ── Повтор записи: скелет по кадрам ──
@@ -278,7 +438,11 @@ const STATUS: Record<Status, { icon: typeof CircleCheck; cls: string }> = {
     <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
       <!-- Камера -->
       <div class="card flex min-w-0 flex-col gap-3 p-3">
-        <div class="relative aspect-video w-full overflow-hidden rounded-md bg-slate-900">
+        <div
+          ref="stage"
+          class="relative overflow-hidden bg-slate-900"
+          :class="immersive ? 'fixed inset-0 z-[60] h-[100dvh] w-screen' : 'aspect-video w-full rounded-md'"
+        >
           <template v-if="state === 'on'">
             <video
               ref="video"
@@ -292,24 +456,77 @@ const STATUS: Record<Status, { icon: typeof CircleCheck; cls: string }> = {
               class="absolute inset-0 h-full w-full object-contain"
               :class="facing === 'user' ? '-scale-x-100' : ''"
             />
+            <!-- Рамка цвета состояния: видна издалека -->
+            <div class="pointer-events-none absolute inset-0 transition-colors" :class="[TONE[status.tone].ring, immersive ? 'border-[12px]' : 'border-4']" />
+
+            <!-- Табло состояния -->
+            <div
+              class="absolute inset-x-0 top-0 flex items-center justify-center gap-3 px-4 text-center font-semibold text-white transition-colors"
+              :class="[TONE[status.tone].bar, immersive ? 'py-4 text-2xl sm:text-4xl' : 'py-1.5 text-sm']"
+              aria-live="assertive"
+            >
+              <span>{{ status.text }}</span>
+              <span
+                v-if="gestureProgress > 0"
+                class="relative inline-block shrink-0 overflow-hidden rounded-full bg-white/30"
+                :class="immersive ? 'h-3 w-24' : 'h-1.5 w-12'"
+              >
+                <span class="absolute inset-y-0 left-0 bg-white" :style="{ width: `${gestureProgress * 100}%` }" />
+              </span>
+            </div>
+            <div v-if="status.hint" class="absolute inset-x-0 text-center text-white/90" :class="immersive ? 'top-20 text-lg sm:top-24 sm:text-2xl' : 'top-9 text-xs'">
+              <span class="rounded-md bg-black/50 px-2 py-0.5">{{ status.hint }}</span>
+            </div>
+
             <div
               v-if="countdown"
-              class="absolute inset-0 flex items-center justify-center bg-black/30 font-serif text-8xl font-semibold text-white"
+              class="absolute inset-0 flex items-center justify-center font-serif font-semibold text-white drop-shadow-lg"
+              :class="immersive ? 'text-[40vmin]' : 'text-8xl'"
             >
               {{ countdown }}
             </div>
+
+            <!-- Итог на весь экран: крупно, чтобы прочитать издалека -->
             <div
-              v-if="recording"
-              class="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-xs font-medium text-white"
+              v-if="immersive && showVerdict && result"
+              class="absolute inset-x-3 bottom-3 flex flex-col gap-2 rounded-xl bg-black/70 p-4 text-white sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[28rem]"
             >
-              <Circle class="size-3 animate-pulse fill-white" /> Удар!
+              <p v-if="!result.found" class="text-xl">{{ result.reason }}</p>
+              <template v-else>
+                <div v-for="c in result.checks" :key="c.id" class="flex items-center gap-3">
+                  <component :is="STATUS[c.status].icon" class="size-8 shrink-0" :class="TONE_TEXT[c.status]" />
+                  <span class="min-w-0 flex-1 text-lg leading-tight sm:text-xl">{{ c.title }}</span>
+                  <span class="text-lg font-semibold tabular-nums sm:text-xl" :class="TONE_TEXT[c.status]">{{ shortValue(c) }}</span>
+                </div>
+              </template>
             </div>
-            <div
-              v-else-if="!fullBody"
-              class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-md bg-black/60 px-2.5 py-1.5 text-xs text-white"
+
+            <!-- Управление в полноэкранном режиме -->
+            <div v-if="immersive" class="absolute top-20 right-3 flex flex-col gap-2 sm:top-24">
+              <button class="rounded-full bg-black/60 p-3 text-white" aria-label="Выйти из полноэкранного режима" @click="setImmersive(false)">
+                <Minimize class="size-6" />
+              </button>
+              <button class="rounded-full bg-black/60 p-3 text-white" aria-label="Другая камера" @click="flip">
+                <SwitchCamera class="size-6" />
+              </button>
+              <button
+                class="rounded-full bg-black/60 p-3 text-white"
+                :aria-label="gestureOn ? 'Выключить запуск жестом' : 'Включить запуск жестом'"
+                :class="gestureOn ? '' : 'opacity-50'"
+                @click="gestureOn = !gestureOn"
+              >
+                <Hand class="size-6" />
+              </button>
+            </div>
+            <button
+              v-if="immersive"
+              class="absolute bottom-4 left-4 flex items-center gap-2 rounded-full bg-white px-5 py-3 text-lg font-semibold text-slate-900 shadow-lg"
+              :class="showVerdict && result ? 'hidden sm:flex' : ''"
+              :disabled="recording || !!countdown"
+              @click="record"
             >
-              <TriangleAlert class="size-4 shrink-0 text-amber-400" /> Отойдите дальше: в кадре должны быть голова и стопы
-            </div>
+              <Circle class="size-5 fill-red-600 text-red-600" /> Записать
+            </button>
           </template>
           <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center text-slate-200">
             <template v-if="state === 'loading'">
@@ -336,6 +553,13 @@ const STATUS: Record<Status, { icon: typeof CircleCheck; cls: string }> = {
           >
             <Circle class="size-4 fill-current" /> Записать удар
           </button>
+          <button v-if="state === 'on'" class="btn-ghost border border-border-default" @click="setImmersive(true)">
+            <Maximize class="size-4" /> Во весь экран
+          </button>
+          <label class="flex cursor-pointer items-center gap-2 text-sm">
+            <input v-model="gestureOn" type="checkbox" class="size-4 accent-[var(--primary)]" />
+            Запуск поднятой рукой
+          </label>
           <button class="btn-ghost border border-border-default" title="Другая камера" @click="flip">
             <SwitchCamera class="size-4" /> <span class="hidden sm:inline">{{ facing === 'user' ? 'Фронтальная' : 'Основная' }}</span>
           </button>
@@ -344,7 +568,8 @@ const STATUS: Record<Status, { icon: typeof CircleCheck; cls: string }> = {
           </button>
         </div>
         <p class="text-hint text-xs">
-          После «Записать удар» — три сигнала, затем 3,5 секунды записи: за это время сделайте один удар из стойки.
+          Одному удобнее так: «Во весь экран», отойдите, дождитесь зелёной рамки и поднимите одну руку над головой на
+          секунду. Затем три сигнала — возьмите меч и встаньте в стойку — и 3,5 секунды записи: сделайте один удар.
         </p>
       </div>
 
