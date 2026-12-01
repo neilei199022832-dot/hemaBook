@@ -82,6 +82,13 @@ export interface FrameMetrics {
   lean: number
   /** Вытянутость рук: расстояние плечи → кисти / длина руки (1 — прямая рука) */
   reach: number
+  /**
+   * Вынос кистей вперёд от плеч по направлению взгляда, в длинах руки (по 3D-точкам,
+   * поэтому не зависит от того, где стоит камера). В Vom Tag ≈0,1, в Pflug ≈0,4,
+   * в конце укола или удара ≈0,8–0,9; позади корпуса — отрицательный.
+   * В отличие от reach, растёт и при уколе из Pflug: там кисти уже далеко от плеч, но внизу.
+   */
+  ext: number
   /** Кисти (середина между запястьями) в кадре, «квадратные» единицы */
   hands: [number, number]
   /** Рост в кадре (плечи → лодыжки) в тех же единицах — масштаб для скоростей и шага */
@@ -155,6 +162,21 @@ export function frameMetrics(f: PoseFrame): FrameMetrics | null {
   // Куда смотрит человек: нос впереди ушей
   const ears = avg2(sq(im[P.lEar], a), sq(im[P.rEar], a))
   const facing = N[0] - ears[0] >= 0 ? 1 : -1
+  // Вперёд в 3D: от середины ушей к носу по горизонтали (оси мировых точек — как у кадра, y вниз).
+  // Если голова повёрнута так, что направление не понять, — вдоль кадра, как по картинке
+  const earsW = mid(v(w[P.lEar]), v(w[P.rEar]))
+  let fx = w[P.nose].x - earsW[0]
+  let fz = w[P.nose].z - earsW[2]
+  const fl = Math.hypot(fx, fz)
+  if (fl < 0.02) {
+    fx = facing
+    fz = 0
+  } else {
+    fx /= fl
+    fz /= fl
+  }
+  const toHands = sub(wrists, shoulders)
+  const ext = arm ? (toHands[0] * fx + toHands[2] * fz) / arm : 0
 
   // Сбоку плечи почти накладываются: тогда угол по картинке точнее, чем 3D-оценка модели
   const torsoLen = Math.hypot(S[0] - Hp[0], S[1] - Hp[1]) || 1
@@ -171,6 +193,7 @@ export function frameMetrics(f: PoseFrame): FrameMetrics | null {
     side,
     lean,
     reach,
+    ext,
     hands: [W[0], W[1]],
     scale: H,
     up: (S[1] - W[1]) / H,
@@ -206,6 +229,14 @@ export interface StrikeAnalysis {
   metrics: FrameMetrics[]
   checks: Check[]
 }
+
+/**
+ * Наименьшая пиковая скорость кистей для удара, ростов в секунду (по сглаженным кадрам).
+ * Укол короче удара: кисти проходят ~0,4 м, а не дугу в метр, поэтому порог невысокий.
+ */
+export const STRIKE_SPEED = 0.85
+/** Насколько далеко вперёд должны уйти кисти в момент удара, в длинах руки */
+export const STRIKE_EXT = 0.55
 
 /** Скользящее среднее по 3 кадрам */
 const smooth = (xs: number[]) => xs.map((_, i) => (xs[Math.max(0, i - 1)] + xs[i] + xs[Math.min(xs.length - 1, i + 1)]) / 3)
@@ -259,25 +290,36 @@ export function analyzeStrike(frames: PoseFrame[]): StrikeAnalysis {
   )
   let peak = 0
   speed.forEach((s, i) => (s > speed[peak] ? (peak = i) : 0))
-  if (speed[peak] < 1.2) return none('Не нашёл удара: руки двигались слишком медленно. Ударьте в полную силу.')
+  if (speed[peak] < STRIKE_SPEED) return none('Не нашёл удара: руки двигались слишком медленно. Ударьте в полную силу.')
 
-  // Удар — самая вытянутая поза, в которую руки быстро выпрямились из согнутых.
-  // Замах тоже быстрый, но руки в нём сгибаются; возврат в стойку — руки сокращаются.
+  // Удар и укол посылают кисти вперёд от плеч. Момент удара — самый дальний вынос,
+  // к которому кисти быстро пришли из позиции ближе к телу.
+  // Смотрим именно вынос вперёд, а не расстояние от плеч: в Pflug кисти у пояса уже далеко
+  // от плеч, и при уколе из него это расстояние почти не меняется.
+  // Смена стойки (Vom Tag → Pflug, Ochs → Pflug) кисти вперёд не выносит — её не считаем.
+  const ext = smooth(metrics.map((m) => m.ext))
   const rise = (i: number) => {
-    let low = metrics[i].reach
-    for (let k = i; k >= 0 && metrics[i].t - metrics[k].t <= 0.6; k--) low = Math.min(low, metrics[k].reach)
-    return metrics[i].reach - low
+    let low = ext[i]
+    for (let k = i; k >= 0 && metrics[i].t - metrics[k].t <= 0.7; k--) low = Math.min(low, ext[k])
+    return ext[i] - low
   }
   let best = -1
-  metrics.forEach((m, i) => {
-    if (rise(i) >= 0.12 && (best < 0 || m.reach > metrics[best].reach)) best = i
+  metrics.forEach((_, i) => {
+    if (ext[i] >= STRIKE_EXT && rise(i) >= 0.22 && (best < 0 || ext[i] > ext[best])) best = i
   })
-  if (best < 0) return none('Не нашёл удара: руки не выпрямлялись. Начните из стойки и ударьте до конца.')
-  // Первый кадр, где вытянутость почти максимальна: момент, когда руки «дошли»
+  if (best < 0)
+    return none('Не нашёл удара: кисти не ушли вперёд. Начните из стойки и ударьте или уколите до конца, на прямых руках.')
+  // Момент удара — первый кадр после начала выноса, где вынос почти максимален: руки «дошли».
+  // Максимум из-за дрожания точек может оказаться в любом месте фиксации, поэтому идём
+  // не назад от него, а вперёд от нижней точки перед выносом
+  let lo = best
+  for (let k = best; k >= 0 && metrics[best].t - metrics[k].t <= 0.7; k--) if (ext[k] < ext[lo]) lo = k
   let hit = best
-  for (let i = best; i >= 0 && metrics[best].t - metrics[i].t < 0.35; i--) {
-    if (metrics[i].reach >= metrics[best].reach - 0.015) hit = i
-    else break
+  for (let i = lo; i <= best; i++) {
+    if (ext[i] >= ext[best] - 0.04) {
+      hit = i
+      break
+    }
   }
   peak = metrics.reduce((pk, m, i) => (m.t <= metrics[hit].t && speed[i] > speed[pk] ? i : pk), 0)
   // Начало движения: идём назад от удара, пока руки двигались

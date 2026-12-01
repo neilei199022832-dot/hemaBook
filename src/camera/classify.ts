@@ -46,7 +46,8 @@ export function readGuard(m: FrameMetrics): GuardKey | null {
     if (Math.abs(b) > 115) return high || shoulder ? 'zornhut' : low ? 'nebenhut' : null
     if (b >= 60) return high || shoulder ? 'vomTag' : null
     if (b >= -35) {
-      if (high) return 'vomTag'
+      // Руки высоко, а остриё смотрит вперёд, на противника, — это Ochs, а не Vom Tag
+      if (high) return b >= 30 ? 'vomTag' : 'ochs'
       if (shoulder) return extended ? 'langort' : 'ochs'
       if (chest) return extended ? 'langort' : 'pflug'
       return 'pflug'
@@ -99,6 +100,41 @@ const turn = (a: number, b: number) => ((b - a + 540) % 360) - 180
  * всё время смотрит вперёд. Направление поворота и путь кистей
  * говорят, сверху удар или снизу.
  */
+/**
+ * Поворот рукояти за время удара, градусы (+ против часовой при взгляде сбоку, то есть остриё вверх).
+ * null — кисти почти всё время слиты и направление не понять.
+ * Кадры, где кисти рядом, пропускаем: там направление шумит. Скачок больше 100° за кадр
+ * (≈3000°/с) рука сделать не может — это модель перепутала левую и правую кисть, такой кадр тоже пропускаем.
+ */
+export function bladeRotation(seg: FrameMetrics[]): number | null {
+  let rotation = 0
+  let prev: number | null = null
+  let used = 0
+  let first = -1
+  let last = -1
+  seg.forEach((m, i) => {
+    if (m.handsGap < 0.035) return
+    if (prev !== null) {
+      const d = turn(prev, m.blade)
+      if (Math.abs(d) > 100) return
+      rotation += d
+    }
+    prev = m.blade
+    used++
+    if (first < 0) first = i
+    last = i
+  })
+  // Направление нужно видеть и в начале, и в конце движения: иначе поворот не измерить
+  const n = seg.length
+  // Лицом к камере линия между кистями идёт поперёк клинка — поворот по ней не виден
+  if (seg.filter((m) => m.side).length < n / 2) return null
+  const covered = first >= 0 && first <= n * 0.35 && last >= n * 0.65
+  return covered && used >= Math.max(3, n * 0.4) ? rotation : null
+}
+
+/** Порог поворота рукояти: меньше — укол, больше — удар */
+const TURN = 50
+
 export function strikeKind(r: StrikeAnalysis): StrikeKind | null {
   if (!r.found) return null
   const ms = r.metrics
@@ -107,28 +143,32 @@ export function strikeKind(r: StrikeAnalysis): StrikeKind | null {
   const seg = ms.filter((m) => m.t >= from.t - 0.15 && m.t <= hit.t)
   if (!seg.length) return null
 
-  // Поворот рукояти по кадрам (кисти рядом — направление шумит, такие кадры пропускаем)
-  let rotation = 0
-  let prev: number | null = null
-  for (const m of seg) {
-    if (m.handsGap < 0.035) continue
-    if (prev !== null) rotation += turn(prev, m.blade)
-    prev = m.blade
-  }
+  const rotation = bladeRotation(seg)
   const highest = seg.reduce((a, b) => (b.up > a.up ? b : a))
   const lowest = seg.reduce((a, b) => (b.up < a.up ? b : a))
   const fromAbove = highest.up - hit.up
   const fromBelow = hit.up - lowest.up
-  const forward = hit.fwd - Math.min(...seg.map((m) => m.fwd))
+  // Насколько кисти ушли вперёд за удар, в длинах руки
+  const push = hit.ext - Math.min(...seg.map((m) => m.ext))
+  const atHead = hit.headUp > -0.04
 
-  // Горизонтальный удар: в конце кисти остаются на уровне головы
-  if (hit.headUp > -0.04 && hit.reach > 0.75 && fromAbove < 0.2) return 'zwerch'
-  // Укол: остриё почти не поворачивается, кисти идут вперёд
-  if (Math.abs(rotation) < 55 && forward >= 0.08 && Math.max(fromAbove, fromBelow) < 0.3) return 'thrust'
-  // Удар: клинок падает вперёд-вниз (поворот по часовой при взгляде сбоку) или поднимается снизу
+  if (rotation !== null) {
+    // Укол: остриё всё время смотрит на противника, рукоять почти не поворачивается,
+    // а кисти идут вперёд. Подниматься им можно — укол из Pflug в лицо идёт снизу вверх
+    if (Math.abs(rotation) < TURN && push >= 0.2) return 'thrust'
+    // Горизонтальный удар: клинок провернулся, а кисти закончили на уровне головы
+    if (atHead && fromAbove < 0.2) return 'zwerch'
+    // Удар: клинок падает вперёд-вниз (поворот по часовой при взгляде сбоку) или поднимается снизу
+    if (fromAbove >= 0.12 && fromAbove >= fromBelow) return 'above'
+    if (fromBelow >= 0.12) return 'below'
+    return rotation < 0 ? 'above' : 'below'
+  }
+
+  // Кисти слились или камера спереди — поворот не виден, судим по пути кистей:
+  // укол идёт вперёд и чуть вверх, удар сверху — вниз, удар снизу — сильно вверх
+  if (atHead && fromAbove < 0.2) return 'zwerch'
+  if (fromAbove < 0.12 && fromBelow < 0.3 && push >= 0.2) return 'thrust'
   if (fromAbove >= 0.12 && fromAbove >= fromBelow) return 'above'
   if (fromBelow >= 0.12) return 'below'
-  if (rotation <= -55) return 'above'
-  if (rotation >= 55) return 'below'
-  return forward >= 0.08 ? 'thrust' : null
+  return push >= 0.2 ? 'thrust' : null
 }

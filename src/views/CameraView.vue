@@ -436,18 +436,40 @@ let wrongSince = 0
 let lastHint = 0
 let waitSince = 0
 let motion: { start: number; quietSince: number } | null = null
+/** Почему последнее движение не засчитано ударом — для подсказки, если удара так и не будет */
+let missReason = ''
 let timers: number[] = []
 const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms))
+
+/** Перемешивание Фишера — Йетса */
+function shuffled<T>(xs: T[]): T[] {
+  const a = [...xs]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/**
+ * Очередь упражнений «колодами»: каждое выбранное упражнение встречается по разу,
+ * потом колода перемешивается заново. Так за 10 команд из 7 упражнений выпадут все,
+ * а не 3–4 случайных. Повторов подряд нет и на стыке колод.
+ */
+function drillQueue(pool: DrillItem[], count: number): DrillItem[] {
+  const queue: DrillItem[] = []
+  while (queue.length < count) {
+    const deck = shuffled(pool)
+    if (deck.length > 1 && deck[0].id === queue[queue.length - 1]?.id) deck.push(deck.shift()!)
+    queue.push(...deck)
+  }
+  return queue.slice(0, count)
+}
 
 function startDrill() {
   const pool = drillPool.value
   if (!pool.length || state.value !== 'on') return
-  // Без повторов подряд
-  const queue: DrillItem[] = []
-  for (let i = 0; i < drillCount.value; i++) {
-    const options = pool.filter((d) => pool.length === 1 || d.id !== queue[queue.length - 1]?.id)
-    queue.push(options[Math.floor(Math.random() * options.length)])
-  }
+  const queue = drillQueue(pool, drillCount.value)
   drill.value = { phase: 'announce', queue, index: 0, tries: 0, message: '', results: [] }
   announce()
 }
@@ -470,6 +492,7 @@ function announce() {
     holdSince = wrongSince = 0
     waitSince = performance.now()
     motion = null
+    missReason = ''
   })
 }
 
@@ -509,6 +532,7 @@ function fail(message: string, spoken: string) {
     holdSince = wrongSince = 0
     waitSince = performance.now()
     motion = null
+    missReason = ''
   })
 }
 
@@ -552,6 +576,17 @@ function drillTick(now: number, m: FrameMetrics | null) {
     return
   }
 
+  // Удар не распознан за 20 с — не висим на нём вечно, подсказываем и идём дальше
+  if (now - waitSince > 20000) {
+    const want = STRIKE_KIND_LABEL[item.accept[0]]
+    return fail(
+      missReason
+        ? `Не увидел ${want === 'укол' ? 'укола' : 'удара'}: ${missReason}`
+        : `Не увидел ${want === 'укол' ? 'укола' : 'удара'}. Стойте боком к камере и бейте до прямых рук.`,
+      'Не увидел. Пропускаем'
+    )
+  }
+
   // Удар: ждём быстрое движение рук, после остановки разбираем последние секунды
   const h = history
   if (h.length < 3) return
@@ -559,7 +594,8 @@ function drillTick(now: number, m: FrameMetrics | null) {
   const dt = h[h.length - 1].t - h[h.length - 2].t || 1 / 30
   const speed = a ? Math.hypot(m.hands[0] - a.hands[0], m.hands[1] - a.hands[1]) / dt / m.scale : 0
   const t = now / 1000
-  if (speed > 1.5) {
+  // Порог ниже, чем для удара: укол короткий, кисти идут медленнее, чем при рубящем ударе
+  if (speed > 1.0) {
     motion ??= { start: t, quietSince: 0 }
     motion.quietSince = 0
   } else if (motion) {
@@ -574,7 +610,11 @@ function drillTick(now: number, m: FrameMetrics | null) {
 
 function judgeStrike(item: Extract<DrillItem, { kind: 'strike' }>, frames: PoseFrame[]) {
   const r = analyzeStrike(frames)
-  if (!r.found) return // случайное движение — ждём дальше
+  // Случайное движение или смена стойки — ждём дальше, но запоминаем, почему не засчитали
+  if (!r.found) {
+    missReason = r.reason?.replace(/^Не нашёл удара: /, '') ?? ''
+    return
+  }
   const kind = strikeKind(r)
   const want = STRIKE_KIND_LABEL[item.accept[0]]
   if (!kind || !item.accept.includes(kind)) {
@@ -1161,7 +1201,9 @@ const MODES: { id: Mode; label: string }[] = [
         <p>
           <b class="text-content">Что считает учебник.</b> Углы в локтях: при съёмке сбоку — по картинке (это точнее),
           иначе — по 3D-точкам. Вытянутость рук — расстояние от плеч до кистей, делённое на длину руки. Шаг — смещение
-          таза. Момент удара — кадр, где руки быстро выпрямились из согнутых. Стойка — по высоте кистей относительно
+          таза. Момент удара — кадр, где кисти быстро ушли вперёд от плеч (по 3D-точкам, поэтому укол из Pflug тоже
+          виден, хотя расстояние от плеч до кистей в нём почти не меняется); смена стойки кисти вперёд не выносит и
+          ударом не считается. Стойка — по высоте кистей относительно
           головы, плеч и таза и по линии между кистями: обе руки держат рукоять, поэтому эта линия идёт вдоль клинка.
           Удар от укола отличается тем, что при ударе рукоять проворачивается больше чем на четверть круга, а при уколе
           остриё всё время смотрит вперёд.
