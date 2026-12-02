@@ -376,7 +376,7 @@ function showChain() {
             <BookOpen class="size-4" /> Источники
           </h3>
           <ul class="space-y-1 text-sm text-content-secondary">
-            <li v-for="s in term.sources" :key="s.treatise">
+            <li v-for="s in term.sources" :key="`${s.treatise}|${s.folio ?? ''}|${s.url ?? ''}`">
               <a
                 v-if="s.url"
                 :href="s.url"

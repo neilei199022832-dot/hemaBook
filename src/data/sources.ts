@@ -84,15 +84,54 @@ export const ringeck2015 = (text: string, folio: string): SourceRef => ({
 
 const FOUR_POSITIONS = ringeck('These are the four positions', 68)
 
+/**
+ * Дополнительные источники, найденные при сверке стоек и приёмов (декабрь 2026).
+ * Черновой перевод Мейера (Garber, Chidester) — PDF на Wiktenauer: там прямо сказано,
+ * что всё, что делают из Ochs, можно делать и из Zornhut.
+ */
+const MEYER_GARBER: SourceRef = {
+  treatise: 'Joachim Meyer, 1570 — черновой перевод Garber и Chidester (PDF)',
+  folio: 'Гл. 11: пьесы из Ochs; «всё из Ochs можно фехтовать и из Zornhut»',
+  url: 'https://www.wiktenauer.com/images/7/76/Meyer_1570_sword_draft_translation_(Garber-Chidester).pdf'
+}
+/** Глосса о четырёх защитах: «Zwerch ломает Vom Tag» — на странице Scheitelhau, Wiktenauer */
+const GLOSS_FOUR_PARRIES: SourceRef = {
+  treatise: 'Wiktenauer — Scheitelhau (сводка глосс)',
+  folio: '«the cross cut which breaks the roof guard»',
+  url: 'https://www.wiktenauer.com/wiki/Scheitelhau#:~:text=the%20cross%20cut%20which%20breaks%20the%20roof%20guard'
+}
+/** Рингек в переводе ARMA: Zwerch из связки и по четырём зонам */
+const RINGECK_ARMA: SourceRef = {
+  treatise: 'Sigmund Ringeck — перевод на сайте ARMA',
+  folio: 'Zwerch из связки и по четырём зонам',
+  url: 'https://thearma.org/Manuals/Ringeck.htm'
+}
+/** Современные разборы — не трактаты, а интерпретации */
+const ARMA_MASTERCUTS: SourceRef = {
+  treatise: 'Walczak, Norwood — «The Five Master Cuts» (ARMA), разбор',
+  folio: 'Zwerchhau: справа короткое лезвие, слева длинное; Krumphau — исходные стойки',
+  url: 'https://thearma.org/essays/mastercuts.html'
+}
+const HEMA101_OCHS: SourceRef = {
+  treatise: "HEMA101 — Meyer's longsword 101, гл. 11 (разбор)",
+  folio: 'Пьесы из Ochs: Zornhau и Zwerch',
+  url: 'https://www.hema101.com/post/meyer-s-longsword-101-chapter-11-fencing-from-the-stances-ochs-ox-einhorn-unicorn-and-schl'
+}
+const HEMA101_TAG: SourceRef = {
+  treatise: "HEMA101 — Meyer's longsword 101, гл. 11 (разбор)",
+  folio: 'Пьесы из Vom Tag: Zwerch справа и слева',
+  url: 'https://www.hema101.com/post/meyer-s-longsword-101-chapter-11-fencing-from-the-stances-high-guard-oberhut-tag'
+}
+
 /** Источники по id термина: первым идёт самое точное место */
 export const SOURCES: Record<string, SourceRef[]> = {
   // Стойки
-  'vom-tag': [FOUR_POSITIONS, meyer('stances'), danzig],
-  ochs: [FOUR_POSITIONS, meyer('stances'), danzig],
+  'vom-tag': [FOUR_POSITIONS, meyer('stances'), GLOSS_FOUR_PARRIES, danzig, HEMA101_TAG],
+  ochs: [FOUR_POSITIONS, meyer('stances'), meyer('fromStances'), MEYER_GARBER, danzig, HEMA101_OCHS],
   pflug: [FOUR_POSITIONS, meyer('stances'), danzig],
   alber: [FOUR_POSITIONS, meyer('stances'), danzig],
-  langort: [meyer('stances'), ringeck('The cockeyed cut with its plays', 58)],
-  zornhut: [meyer('stances')],
+  langort: [meyer('stances'), MEYER_GARBER, ringeck('The cockeyed cut with its plays', 58)],
+  zornhut: [meyer('stances'), MEYER_GARBER],
   schrankhut: [meyer('stances')],
   nebenhut: [meyer('stances'), danzig],
   wechsel: [meyer('stances')],
@@ -101,9 +140,20 @@ export const SOURCES: Record<string, SourceRef[]> = {
   oberhau: [meyer('cuts'), ringeck('Learn five cuts', 21)],
   mittelhau: [meyer('cuts')],
   unterhau: [meyer('cuts'), ringeck('About overrunning', 80)],
-  zornhau: [ringeck('This is the wrath-cut with its plays', 27), meyer('cuts'), danzig],
-  krumphau: [ringeck('The crooked cut with its plays', 42), meyer('cuts'), danzig],
-  zwerchhau: [ringeck('The crosswise cut with its plays', 49), meyer('cuts'), danzig],
+  zornhau: [ringeck('This is the wrath-cut with its plays', 27), meyer('cuts'), meyer('fromStances'), danzig, HEMA101_OCHS],
+  krumphau: [ringeck('The crooked cut with its plays', 42), meyer('cuts'), danzig, ARMA_MASTERCUTS],
+  zwerchhau: [
+    ringeck('The crosswise cut with its plays', 49),
+    GLOSS_FOUR_PARRIES,
+    RINGECK_ARMA,
+    meyer('cuts'),
+    meyer('fromStances'),
+    MEYER_GARBER,
+    danzig,
+    ARMA_MASTERCUTS,
+    HEMA101_OCHS,
+    HEMA101_TAG
+  ],
   schielhau: [ringeck('The cockeyed cut with its plays', 58), meyer('cuts'), danzig],
   scheitelhau: [ringeck('This is the part cut with its plays', 63), meyer('cuts'), danzig],
 
@@ -119,7 +169,7 @@ export const SOURCES: Record<string, SourceRef[]> = {
   'hende-druecken': [ringeck('Turn your edges To flatten', 95)],
 
   // Защиты
-  versetzen: [ringeck('This is the text and the gloss of the four parries', 70), danzig],
+  versetzen: [ringeck('This is the text and the gloss of the four parries', 70), GLOSS_FOUR_PARRIES, danzig],
   absetzen: [ringeck('How one shall displace cuts and thrusts', 83), danzig],
   nachreisen: [ringeck('About pursuing', 75), meyer('indes'), danzig],
   ueberlaufen: [ringeck('About overrunning', 80), danzig],

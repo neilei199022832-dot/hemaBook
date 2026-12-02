@@ -25,7 +25,7 @@ export const fioreGuards: Guard[] = [
     keyPoints: ['Плечи развёрнуты, меч на плече, а не за спиной', 'Удар начинается с шага, а не с замаха руками'],
     mistakes: ['Опускать меч за спину — удар становится длинным и читаемым'],
     techniques: ['fendente', 'mezzano', 'rompere-di-punta'],
-    brokenBy: ['scambiar-di-punta'],
+    brokenBy: [],
     sources: [fioreBase]
   },
   {
@@ -152,7 +152,7 @@ export const fioreGuards: Guard[] = [
       'Из неё бьют снизу и уходят в другие стойки. Близка к Nebenhut немецкой школы.'
     ],
     techniques: ['sottano', 'mezzano'],
-    brokenBy: ['punta'],
+    brokenBy: [],
     sources: [fioreBase]
   },
   {
@@ -251,7 +251,7 @@ export const fioreTechniques: Technique[] = [
       'Колют из стоек, где остриё уже на линии: Posta Breve, Posta Longa, Bicorno, Finestra.'
     ],
     fromGuards: ['posta-breve', 'posta-longa', 'posta-di-bicorno', 'posta-di-finestra', 'dente-di-zenghiaro'],
-    counters: ['coda-longa'],
+    counters: [],
     related: ['scambiar-di-punta', 'rompere-di-punta'],
     sources: [fioreBase]
   },
