@@ -13,12 +13,11 @@ const MILL = millPhases(0, true)
 const MILLC = millPhases(0.6)
 
 export const P = {
-  neutral: inGuard('neutral'),
   vomTag: inGuard('vomTagShoulder'),
   pflug: inGuard('pflug'),
   wechsel: inGuard('wechsel'),
   zornhut: inGuard('zornhut'),
-  back: inGuard('neutral', { x: -0.45 }),
+  back: inGuard('pflug', { x: -0.45 }),
 
   oberhauMid: pose({ leg: 'right', x: 0.15, hilt: [0.3, 1.66, 0.04], pitch: 62, lean: 6, torsoYaw: -6 }),
   oberhauHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.48, 0], pitch: 2, lean: 12, torsoYaw: -8 }),
@@ -257,7 +256,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Удар сверху достигает цели.',
         next: 'hitA',
-        frames: [{ A: P.oberhauHit, B: P.neutral, caption: 'Удар {A} попадает в голову', dur: 0.35, hold: 0.6, hit: 'A' }]
+        frames: [{ A: P.oberhauHit, B: P.pflug, caption: 'Удар {A} попадает в голову', dur: 0.35, hold: 0.6, hit: 'A' }]
       }
     ]
   },
@@ -346,7 +345,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Удар снизу попадает по рукам.',
         next: 'hitA',
-        frames: [{ A: P.unterHit, B: P.neutral, caption: 'Удар {A} снизу попадает по рукам', dur: 0.4, hold: 0.6, hit: 'A' }]
+        frames: [{ A: P.unterHit, B: P.pflug, caption: 'Удар {A} снизу попадает по рукам', dur: 0.4, hold: 0.6, hit: 'A' }]
       }
     ]
   },
@@ -384,7 +383,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Время, подаренное противником, упущено — теперь придётся защищаться от сильного удара.',
         next: 'oberhauIncoming',
-        frames: [{ A: P.oberhauMid, B: P.neutral, caption: '{A} спокойно наносит удар сверху', dur: 0.4, hold: 0.1 }]
+        frames: [{ A: P.oberhauMid, B: P.pflug, caption: '{A} спокойно наносит удар сверху', dur: 0.4, hold: 0.1 }]
       }
     ]
   },
@@ -687,7 +686,6 @@ const LOW: GuardName[] = ['alber', 'schrankhut', 'nebenhut', 'wechsel']
 
 const guardName = (g: GuardName) => {
   const names: Partial<Record<GuardName, string>> = {
-    neutral: 'средняя',
     vomTag: 'Vom Tag',
     vomTagShoulder: 'Vom Tag',
     ochs: 'Ochs',

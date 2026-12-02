@@ -415,7 +415,6 @@ const ARCH: Record<Archetype, Base> = {
 
 const BY_ID: Record<string, Archetype> = {
   // Стойки
-  neutral: 'guardPoint',
   'vom-tag': 'guardHigh',
   ochs: 'guardPoint',
   pflug: 'guardPoint',
@@ -487,7 +486,6 @@ const BY_ID: Record<string, Archetype> = {
   // Финты
   fehler: 'feint',
   doppelfehler: 'feint',
-  'fehler-tempo': 'feint',
   'punta-falsa': 'feint',
   'colpo-di-pomo': 'wrestling'
 }

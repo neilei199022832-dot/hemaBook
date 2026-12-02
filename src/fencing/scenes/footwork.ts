@@ -24,7 +24,7 @@ function moveFeet(p: Pose, opts: { dx?: number; front?: number; back?: number; b
   }
 }
 
-const base = inGuard('neutral')
+const base = inGuard('pflug')
 
 export const footworkScenes: Record<string, Scene> = {
   passo: {
@@ -32,9 +32,9 @@ export const footworkScenes: Record<string, Scene> = {
     poster: 1,
     frames: [
       { me: base, opp: oppIdle(), hold: 0.6, caption: 'Левая нога впереди' },
-      { me: inGuard('neutral', { leg: 'right', x: 0.36 }), opp: oppIdle(), dur: 0.5, hold: 0.5, caption: 'Задняя нога проходит вперёд — теперь впереди правая' },
-      { me: inGuard('neutral', { x: 0.72 }), opp: oppIdle(), dur: 0.5, hold: 0.5, caption: 'Ещё шаг — снова впереди левая' },
-      { me: inGuard('neutral', { leg: 'right', x: 0.36 }), opp: oppIdle(), dur: 0.55, hold: 0.4, caption: 'Шаг назад той же сменой ног' }
+      { me: inGuard('pflug', { leg: 'right', x: 0.36 }), opp: oppIdle(), dur: 0.5, hold: 0.5, caption: 'Задняя нога проходит вперёд — теперь впереди правая' },
+      { me: inGuard('pflug', { x: 0.72 }), opp: oppIdle(), dur: 0.5, hold: 0.5, caption: 'Ещё шаг — снова впереди левая' },
+      { me: inGuard('pflug', { leg: 'right', x: 0.36 }), opp: oppIdle(), dur: 0.55, hold: 0.4, caption: 'Шаг назад той же сменой ног' }
     ]
   },
 
@@ -56,7 +56,7 @@ export const footworkScenes: Record<string, Scene> = {
     frames: [
       { me: base, opp: inGuard('vomTag'), hold: 0.6, caption: 'Противник готов бить по прямой' },
       {
-        me: inGuard('neutral', { leg: 'right', x: 0.34, z: 0.3, torsoYaw: -24 }),
+        me: inGuard('pflug', { leg: 'right', x: 0.34, z: 0.3, torsoYaw: -24 }),
         opp: inGuard('vomTag'),
         dur: 0.45,
         hold: 0.7,
@@ -64,7 +64,7 @@ export const footworkScenes: Record<string, Scene> = {
       },
       { me: base, opp: inGuard('vomTag'), dur: 0.5, hold: 0.3, caption: 'Возврат' },
       {
-        me: inGuard('neutral', { x: 0.3, z: -0.28, torsoYaw: 20 }),
+        me: inGuard('pflug', { x: 0.3, z: -0.28, torsoYaw: 20 }),
         opp: inGuard('vomTag'),
         dur: 0.45,
         hold: 0.7,
@@ -99,7 +99,7 @@ export const footworkScenes: Record<string, Scene> = {
     frames: [
       { me: base, opp: oppIdle(), hold: 0.6, caption: 'Левая нога впереди' },
       { me: moveFeet(base, { back: 0.12, backZ: -0.42 }), opp: oppIdle(), dur: 0.4, hold: 0.05, caption: 'Задняя нога идёт по дуге за передней…' },
-      { me: inGuard('neutral', { leg: 'right', x: 0.1, z: -0.2, torsoYaw: 40 }), opp: oppIdle(), dur: 0.4, hold: 0.5, caption: '…полный поворот вокруг передней ноги — вы на новой линии' },
+      { me: inGuard('pflug', { leg: 'right', x: 0.1, z: -0.2, torsoYaw: 40 }), opp: oppIdle(), dur: 0.4, hold: 0.5, caption: '…полный поворот вокруг передней ноги — вы на новой линии' },
       { me: base, opp: oppIdle(), dur: 0.6, hold: 0.3, caption: 'Возврат' }
     ]
   }

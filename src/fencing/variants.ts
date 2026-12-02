@@ -10,7 +10,6 @@ import { scenes } from './scenes'
 
 /** id стойки в учебнике → поза движка */
 export const GUARD_POSE: Record<string, GuardName> = {
-  neutral: 'neutral',
   'vom-tag': 'vomTag',
   ochs: 'ochs',
   pflug: 'pflug',
@@ -34,7 +33,6 @@ export const GUARD_POSE: Record<string, GuardName> = {
 }
 
 export const GUARD_NAME: Record<string, string> = {
-  neutral: 'средней стойке',
   'vom-tag': 'Vom Tag',
   ochs: 'Ochs',
   pflug: 'Pflug',

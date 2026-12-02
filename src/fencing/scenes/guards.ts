@@ -12,29 +12,11 @@ const oberhauHit = () =>
   pose({ leg: 'right', x: 0.42, hilt: [0.56, 1.3, 0.02], pitch: -6, yaw: -3, lean: 12, torsoYaw: -8 })
 
 export const guardScenes: Record<string, Scene> = {
-  // Учебная средняя стойка — в ней противник стоит в большинстве иллюстраций
-  neutral: {
-    distance: D,
-    poster: 0,
-    frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), hold: 1, caption: 'Средняя стойка: руки перед животом, остриё на горло противника' },
-      {
-        me: pose({ leg: 'left', x: 0.4, hilt: [0.6, 1.3, 0.04], pitch: 6, lean: 12, torsoYaw: 8 }),
-        opp: oppIdle(),
-        dur: 0.35,
-        hold: 0.8,
-        hit: 'me',
-        caption: 'Из неё ближе всего до укола — остриё уже на линии'
-      },
-      { me: inGuard('neutral'), opp: oppIdle(), dur: 0.5, hold: 0.3, caption: 'Возврат в стойку' }
-    ]
-  },
-
   'vom-tag': {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('vomTag'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Vom Tag: меч поднят над головой' },
       {
         me: oberhauHit(),
@@ -51,7 +33,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('ochs'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Ochs: рукоять у виска, остриё в лицо' },
       {
         me: pose({ x: 0.42, hilt: [0.6, 1.55, 0.08], pitch: -7, yaw: -4, lean: 12, torsoYaw: 14 }),
@@ -68,7 +50,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('pflug'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Pflug: рукоять у бедра, остриё вверх на противника' },
       {
         me: pose({ x: 0.42, hilt: [0.6, 1.22, 0.06], pitch: 12, yaw: -4, lean: 12, torsoYaw: 12 }),
@@ -85,7 +67,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       {
         me: inGuard('alber'),
         opp: inGuard('vomTag'),
@@ -116,7 +98,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('langort'), opp: oppIdle(), dur: 0.6, hold: 0.9, caption: 'Langort: руки вытянуты, противник на дистанции' },
       {
         me: pose({ x: 0.45, hilt: [0.66, 1.42, 0.02], pitch: -5, lean: 14, torsoYaw: 4 }),
@@ -133,7 +115,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('zornhut'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Zornhut: меч заведён за плечо' },
       {
         me: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.28, -0.04], pitch: -10, yaw: -14, roll: 25, lean: 12, torsoYaw: -14 }),
@@ -150,7 +132,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       {
         me: inGuard('schrankhut'),
         opp: inGuard('vomTag'),
@@ -181,7 +163,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('nebenhut'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Nebenhut: клинок сбоку-сзади, длина скрыта' },
       {
         me: underHit(),
@@ -198,7 +180,7 @@ export const guardScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('wechsel'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Wechsel: остриё у земли сзади' },
       {
         me: underHit(),

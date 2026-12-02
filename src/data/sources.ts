@@ -161,7 +161,6 @@ export const SOURCES: Record<string, SourceRef[]> = {
   // Финты
   fehler: [ringeck2015('is called the failer', '«…and is called the failer»'), meyer('fromStances')],
   doppelfehler: [ringeck2015('the double failer', '«This is the text and the gloss of a failer»')],
-  'fehler-tempo': [meyer('indes')],
   'punta-falsa': [fioreFolio('Punta falsa — Getty 27v (широкая игра)')],
 
   // Борьба

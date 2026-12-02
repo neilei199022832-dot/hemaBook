@@ -40,7 +40,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
   const guards = ref<Record<Side, GuardName>>({ ...startGuards.value })
   /** Кто сейчас в роли A (у кого инициатива на дистанции) */
   const redIsA = ref(redStarts.value)
-  const poses = shallowRef<Record<Role, Pose>>({ A: inGuard('neutral'), B: inGuard('neutral') })
+  const poses = shallowRef<Record<Role, Pose>>({ A: inGuard('pflug'), B: inGuard('pflug') })
   const history = ref<Move[]>([])
   const scene = shallowRef<Scene>({ frames: [] })
   const sceneKey = ref(0)

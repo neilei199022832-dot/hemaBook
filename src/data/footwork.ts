@@ -28,7 +28,7 @@ export const footworkTechniques: Technique[] = [
     id: 'passo',
     kind: 'footwork',
     name: { original: 'Passare', ru: 'Шаг с переменой ноги', aliases: ['Schritt', 'Tornare (назад)'] },
-    tradition: ['lichtenauer', 'meyer', 'fiore'],
+    tradition: ['fiore'],
     summary: 'Задняя нога проходит вперёд и становится передней. Главный шаг для удара.',
     description: [
       'Задняя нога проходит мимо передней и становится впереди — как обычный шаг при ходьбе. Назад так же: передняя нога уходит назад (у Фиоре — tornare).',
@@ -45,7 +45,7 @@ export const footworkTechniques: Technique[] = [
     id: 'accrescere',
     kind: 'footwork',
     name: { original: 'Accrescere / Discrescere', ru: 'Приставной шаг вперёд и назад' },
-    tradition: ['lichtenauer', 'meyer', 'fiore'],
+    tradition: ['fiore'],
     summary: 'Передняя нога шагает вперёд, задняя подтягивается. Стойка не меняется.',
     description: [
       'Вперёд — сначала передняя нога, потом задняя; назад — сначала задняя, потом передняя. Ноги не меняются местами, поэтому стойка и сторона остаются прежними.',
@@ -62,7 +62,7 @@ export const footworkTechniques: Technique[] = [
     id: 'step-offline',
     kind: 'footwork',
     name: { original: 'Passare a la traversa', ru: 'Шаг с линии атаки', aliases: ['Шаг в сторону', 'треугольный шаг'] },
-    tradition: ['lichtenauer', 'meyer', 'fiore'],
+    tradition: ['fiore'],
     summary: 'Шаг вперёд и в сторону: вы уходите с линии удара, а противник остаётся на линии вашего.',
     description: [
       'Шаг идёт не прямо на противника, а вперёд под углом. Его удар проходит мимо, а ваш клинок — по-прежнему на нём.',

@@ -9,7 +9,7 @@ const guardScene = (g: GuardName, caption: string, action: Pose, actionCaption: 
   distance: D,
   poster: 1,
   frames: [
-    { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+    { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
     { me: inGuard(g), opp: oppIdle(), dur: 0.7, hold: 0.9, caption },
     { me: action, opp: oppIdle(), dur: 0.42, hold: 0.8, hit: hit ? 'me' : undefined, caption: actionCaption }
   ]
@@ -37,7 +37,7 @@ export const fioreScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('dente'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Dente di Zenghiaro: руки у левого бедра' },
       { me: F.dentePunta, opp: oppIdle(), dur: 0.38, hold: 0.4, hit: 'me', caption: 'Укол снизу вверх, как бьёт кабан…' },
       { me: inGuard('donna', { leg: 'right', x: 0.4 }), opp: oppIdle(), dur: 0.35, hold: 0.05, caption: '…меч поднимается…' },
@@ -54,7 +54,7 @@ export const fioreScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('donna'), opp: oppIdle(), dur: 0.6, hold: 0.5, caption: 'Posta di Donna — меч на плече' },
       { me: F.fendenteHit, opp: oppIdle(), dur: 0.36, hold: 0.25, hit: 'me', caption: 'Фенденте: удар сверху до зубов…' },
       { me: F.fendenteEnd, opp: oppIdle(), dur: 0.32, hold: 0.8, caption: '…и меч проходит до Dente di Zenghiaro' }
@@ -64,7 +64,7 @@ export const fioreScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('tuttaPorta'), opp: oppIdle(), dur: 0.6, hold: 0.5, caption: 'Tutta Porta di Ferro' },
       { me: F.sottanoHit, opp: oppIdle(), dur: 0.36, hold: 0.25, hit: 'me', caption: 'Соттано: удар снизу от колена…' },
       { me: F.sottanoEnd, opp: oppIdle(), dur: 0.32, hold: 0.8, caption: '…и меч приходит в Posta di Finestra' }
@@ -74,7 +74,7 @@ export const fioreScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: F.mezzanoWind, opp: oppIdle(), dur: 0.6, hold: 0.4, caption: 'Замах из Posta di Donna' },
       { me: F.mezzanoHit, opp: oppIdle(), dur: 0.4, hold: 0.9, hit: 'me', caption: 'Медзано: поперечный удар между коленом и головой' }
     ]
@@ -83,7 +83,7 @@ export const fioreScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('breve'), opp: oppIdle(), dur: 0.5, hold: 0.4, caption: 'Posta Breve' },
       { me: F.puntaHit, opp: oppIdle(), dur: 0.3, hold: 0.9, hit: 'me', caption: 'Пунта: остриё по прямой в лицо или грудь' }
     ]

@@ -13,10 +13,9 @@ const groups = computed(() => [
   { title: 'Четыре основные стойки', items: store.visibleGuards.filter((g) => g.primary) },
   {
     title: 'Дополнительные стойки',
-    items: store.visibleGuards.filter((g) => !g.primary && !isFiore(g) && g.id !== 'neutral')
+    items: store.visibleGuards.filter((g) => !g.primary && !isFiore(g))
   },
-  { title: 'Стойки Фиоре (poste)', items: store.visibleGuards.filter(isFiore) },
-  { title: 'Учебная позиция', items: store.visibleGuards.filter((g) => g.id === 'neutral') }
+  { title: 'Стойки Фиоре (poste)', items: store.visibleGuards.filter(isFiore) }
 ])
 </script>
 

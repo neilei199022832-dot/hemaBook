@@ -9,7 +9,7 @@ export const strikeScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('vomTag'), opp: oppIdle(), dur: 0.6, hold: 0.5, caption: 'Замах: меч в Vom Tag' },
       {
         me: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.48, 0], pitch: 2, lean: 12, torsoYaw: -8 }),
@@ -26,7 +26,7 @@ export const strikeScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       {
         me: pose({ hilt: [-0.02, 1.36, 0.34], pitch: 4, yaw: 150, roll: 90, torsoYaw: 38, lean: 2 }),
         opp: oppIdle(),
@@ -49,7 +49,7 @@ export const strikeScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('neutral'), opp: oppIdle(), caption: 'Исходное положение' },
+      { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('wechsel'), opp: oppIdle(), dur: 0.6, hold: 0.4, caption: 'Меч опущен назад-вниз' },
       {
         me: pose({ leg: 'right', x: 0.55, hilt: [0.5, 1.05, 0.06], pitch: 6, yaw: -6, lean: 12, torsoYaw: -6 }),

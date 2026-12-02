@@ -72,7 +72,7 @@ const oppRelevant = computed(() => {
     oppDefault.value,
     ...props.term.counters.filter((c) => store.getGuard(c)),
     ...store.allGuards.filter((g) => g.brokenBy.includes(id)).map((g) => g.id),
-    'neutral'
+    'pflug'
   ]
   return [...new Set(ids)].filter((g) => GUARD_POSE[g])
 })

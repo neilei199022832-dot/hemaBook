@@ -50,7 +50,6 @@ export function pose(p: PoseInput): Pose {
 
 /** Опорные положения меча (относительно центра стойки) */
 export const GUARD = {
-  neutral: { hilt: [0.33, 1.02, 0.08] as Vec3, pitch: 30, yaw: -5 },
   vomTag: { hilt: [0.16, 1.74, 0.06] as Vec3, pitch: 104, yaw: 0, lean: 2 },
   vomTagShoulder: { hilt: [0.2, 1.52, 0.3] as Vec3, pitch: 108, yaw: 6, torsoYaw: 22, lean: 2 },
   ochs: { hilt: [0.34, 1.58, 0.2] as Vec3, pitch: -10, yaw: -12, torsoYaw: 22 },
@@ -93,8 +92,8 @@ export type GuardName = keyof typeof GUARD
 export const inGuard = (name: GuardName, extra: Partial<PoseInput> = {}): Pose =>
   pose({ ...GUARD[name], ...extra })
 
-/** Противник в нейтральной средней стойке */
-export const oppIdle = (extra: Partial<PoseInput> = {}) => inGuard('neutral', extra)
+/** Противник по умолчанию стоит в Pflug */
+export const oppIdle = (extra: Partial<PoseInput> = {}) => inGuard('pflug', extra)
 
 /**
  * Мельница (восьмёрка перед собой): шесть фаз одного оборота.
