@@ -10,7 +10,6 @@ import { scenes } from './scenes'
 
 /** id стойки в учебнике → поза движка */
 export const GUARD_POSE: Record<string, GuardName> = {
-  neutral: 'neutral',
   'vom-tag': 'vomTag',
   ochs: 'ochs',
   pflug: 'pflug',
@@ -34,7 +33,6 @@ export const GUARD_POSE: Record<string, GuardName> = {
 }
 
 export const GUARD_NAME: Record<string, string> = {
-  neutral: 'средней стойке',
   'vom-tag': 'Vom Tag',
   ochs: 'Ochs',
   pflug: 'Pflug',
@@ -114,7 +112,7 @@ const SPECS: Record<string, VariantSpec> = {
   mittelhau: { startIndex: 1 },
   unterhau: { defaultGuard: 'wechsel', startIndex: 1 },
   zornhau: { defaultGuard: 'vom-tag', startIndex: 0 },
-  versetzen: { startIndex: 0 },
+  versetzen: { defaultGuard: 'vom-tag', startIndex: 0 },
   absetzen: { defaultGuard: 'pflug', startIndex: 0 },
   stich: { startIndex: 0, build: stichFrom },
   ansetzen: { defaultGuard: 'pflug', startIndex: 0, build: ansetzenFrom },

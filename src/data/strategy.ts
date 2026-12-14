@@ -185,9 +185,9 @@ export const STRATEGIES: Strategy[] = [
       'Атаку по «приманке»: открытая голова у Alber — ловушка',
       'Две одинаковые атаки подряд: вторую он прочитает'
     ],
-    techniques: ['zwerchhau', 'krumphau', 'scheitelhau', 'fehler', 'fehler-tempo', 'stich', 'punta-falsa'],
+    techniques: ['zwerchhau', 'krumphau', 'scheitelhau', 'fehler', 'doppelfehler', 'stich', 'punta-falsa'],
     combos: ['zwerch', 'krump'],
-    example: 'fehler-tempo',
+    example: 'doppelfehler',
     sources: [
       ringeck2015('a lesson about before and after', '«A lesson about before and after»'),
       ringeck('This is the part cut with its plays', 63),

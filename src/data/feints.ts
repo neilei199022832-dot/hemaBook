@@ -29,7 +29,7 @@ export const feintTechniques: Technique[] = [
     fromGuards: ['vom-tag', 'zornhut', 'ochs'],
     toGuards: ['langort'],
     counters: ['versetzen', 'alber', 'pflug'],
-    related: ['doppelfehler', 'fehler-tempo', 'zwerchhau', 'unterhau'],
+    related: ['doppelfehler', 'zwerchhau', 'unterhau'],
     sources: []
   },
   {
@@ -48,24 +48,6 @@ export const feintTechniques: Technique[] = [
     fromGuards: ['vom-tag'],
     counters: ['versetzen', 'fehler'],
     related: ['fehler', 'zwerchhau'],
-    sources: []
-  },
-  {
-    id: 'fehler-tempo',
-    kind: 'feint',
-    height: 'high',
-    name: { original: 'Финт с остановкой', ru: 'Ломаный темп — тот же удар позже' },
-    tradition: ['lichtenauer', 'meyer', 'fiore'],
-    summary: 'Начать удар и задержать его: противник закрывается раньше времени — и удар доводится туда же.',
-    description: [
-      'Это современный разбор, а не отдельная пьеса из трактатов. Удар начинается, но в середине на мгновение задерживается. Противник, который защищается заранее, поднимает клинок и, не дождавшись удара, открывается или сам начинает замах.',
-      'В этот момент тот же удар доводится в ту же зону. В немецкой школе это работа с «Indes» — моментом, когда противник уже двинулся, а его действие ещё не завершено.'
-    ],
-    keyPoints: ['Пауза короткая — доля секунды', 'Остриё во время паузы угрожает, а не опускается'],
-    mistakes: ['Слишком долгая остановка: противник успевает ударить первым'],
-    fromGuards: ['vom-tag', 'posta-di-donna'],
-    counters: ['versetzen'],
-    related: ['fehler', 'nachreisen'],
     sources: []
   },
   {

@@ -17,6 +17,11 @@ const props = withDefaults(
     active?: boolean
     /** Компактный режим для карточек: без подписей и кнопок */
     compact?: boolean
+    /**
+     * Разрешить 3D, если оно включено в настройках. По умолчанию — только в полном режиме:
+     * у браузера ограничено число WebGL-холстов, а компактных превью на странице много.
+     */
+    allow3d?: boolean
     /** Проиграть один раз и остановиться на последнем кадре (эмулятор боя) */
     once?: boolean
     /** Сразу запустить проигрывание (например, после выбора исходной стойки) */
@@ -26,7 +31,7 @@ const props = withDefaults(
     /** Инструменты разбора: распределение веса и траектории */
     analysis?: boolean
   }>(),
-  { active: undefined, compact: false, once: false, autoplay: false, chain: undefined, analysis: false }
+  { active: undefined, compact: false, allow3d: undefined, once: false, autoplay: false, chain: undefined, analysis: false }
 )
 
 const emit = defineEmits<{ finished: []; 'update:chain': [value: boolean] }>()
@@ -185,7 +190,7 @@ defineExpose({ slow })
       @mouseleave="hovered = false"
       @click="active === undefined && togglePlay()"
     >
-      <SceneView :scene="scene" :time="time" :trail="shown" :allow3d="!compact" :chain="!!chain && playing" :paths="paths && playing" />
+      <SceneView :scene="scene" :time="time" :trail="shown" :allow3d="allow3d ?? !compact" :chain="!!chain && playing" :paths="paths && playing" />
 
       <!-- Легенда траекторий -->
       <div

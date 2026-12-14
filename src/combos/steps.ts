@@ -438,21 +438,6 @@ export const STEPS: ComboStep[] = [
       { me: FE.hitRight, hit: true, caption: '…удар в открытую сторону' }
     ]
   },
-  {
-    id: 'fehlerTempo',
-    label: 'Финт с остановкой',
-    actor: 'me',
-    technique: 'fehler-tempo',
-    from: ['distance'],
-    to: 'close',
-    hint: 'Начать удар, задержать — противник откроется — довести тот же удар.',
-    frames: [
-      { me: inGuard('vomTag'), caption: 'Vom Tag', dur: 0.35, hold: 0.05 },
-      { me: FE.showHigh, opp: FE.oppCoverHigh, caption: 'Удар начат и задержан…', dur: 0.32, hold: 0.4 },
-      { opp: FE.oppWindUp, caption: '…противник открылся…', dur: 0.35, hold: 0.05 },
-      { me: FE.hitHigh, hit: true, caption: '…тот же удар доведён' }
-    ]
-  },
 
   // ── Фиоре ──
   {
@@ -630,7 +615,7 @@ export const STEPS: ComboStep[] = [
     from: ANY_ACTIVE.filter((s) => s !== 'distance'),
     to: 'distance',
     hint: 'Отойти в стойку и начать заново.',
-    frames: [{ me: inGuard('neutral', { x: -0.2 }), opp: oppIdle(), caption: 'Отход на дистанцию', dur: 0.5 }]
+    frames: [{ me: inGuard('pflug', { x: -0.2 }), opp: oppIdle(), caption: 'Отход на дистанцию', dur: 0.5 }]
   }
 ]
 

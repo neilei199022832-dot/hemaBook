@@ -1,22 +1,38 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, CircleCheck, CircleX, RotateCcw, Trophy } from 'lucide-vue-next'
+import {
+  ArrowRight,
+  Check,
+  CircleCheck,
+  CircleX,
+  RotateCcw,
+  Settings2,
+  Star,
+  Trash2,
+  TrendingDown,
+  Trophy
+} from 'lucide-vue-next'
 import { useHemaStore } from '@/stores/hema'
-import { isGuard, type HemaTerm } from '@/models/hema'
+import { isGuard, type Guard, type HemaTerm, type Technique } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { scenes } from '@/fencing/scenes'
 import { traditionLabels } from '@/utils/labels'
+import { useQuizStatsStore, type KindScore, type TermScore } from '@/stores/quizStats'
 import FencingScene from '@/components/FencingScene.vue'
+import QuizProgressChart from '@/components/QuizProgressChart.vue'
 
-type QType = 'animation' | 'brokenBy' | 'counters' | 'translate'
+type QType = 'animation' | 'brokenBy' | 'counters' | 'translate' | 'fromGuard'
 interface Question {
   type: QType
   prompt: string
   /** Термин, о котором вопрос (для анимации и ссылки) */
   subject: HemaTerm
   options: HemaTerm[]
-  correct: string
+  /** id правильных вариантов: один, а в вопросах с несколькими ответами — все верные */
+  correct: string[]
+  /** Можно выбрать несколько вариантов */
+  multi?: boolean
   /** Пояснение после ответа */
   explain: string
 }
@@ -25,11 +41,14 @@ const TYPE_LABEL: Record<QType, string> = {
   animation: 'Узнать по анимации',
   brokenBy: 'Что ломает стойку',
   counters: 'Против чего работает',
-  translate: 'Перевод термина'
+  translate: 'Перевод термина',
+  fromGuard: 'Приёмы из стойки'
 }
 
 const store = useHemaStore()
-const COUNT = 10
+const stats = useQuizStatsStore()
+/** Варианты длины теста */
+const COUNTS = [5, 10, 15, 20, 30]
 
 const shuffle = <T,>(a: T[]) => {
   const r = [...a]
@@ -52,8 +71,58 @@ function options(correct: HemaTerm, exclude: Set<string>): HemaTerm[] {
   return shuffle([correct, ...wrong])
 }
 
+/** Есть ли у стойки и приёма общая школа */
+const sameSchool = (g: Guard, t: Technique) => t.tradition.some((x) => g.tradition.includes(x))
+
+/**
+ * Приёмы, которые выполняются из стойки: из списка стойки и из «исходных стоек» приёмов.
+ * Работа ног не считается — шаг можно сделать из любой стойки.
+ */
+function techniquesFrom(g: Guard): Technique[] {
+  return store.visibleTechniques.filter(
+    (t) => t.kind !== 'footwork' && sameSchool(g, t) && (g.techniques.includes(t.id) || t.fromGuards.includes(g.id))
+  )
+}
+
+const MULTI_SHOW = 6
+const MULTI_MAX_RIGHT = 4
+
+function fromGuardQuestion(): Question | null {
+  const g = pick(store.visibleGuards.filter((x) => techniquesFrom(x).length > 0))
+  if (!g) return null
+  const all = techniquesFrom(g)
+  // Верных в списке от одного до четырёх — чтобы нельзя было угадать по количеству
+  const count = Math.min(all.length, 1 + Math.floor(Math.random() * MULTI_MAX_RIGHT))
+  const right = shuffle(all).slice(0, count)
+  const allIds = new Set(all.map((t) => t.id))
+  // Отвлекающие — приёмы той же школы, у которых известны исходные стойки, но не эта
+  const wrong = shuffle(
+    store.visibleTechniques.filter(
+      (t) =>
+        t.kind !== 'footwork' &&
+        sameSchool(g, t) &&
+        !allIds.has(t.id) &&
+        (t.fromGuards.length > 0 || store.visibleGuards.some((x) => x.techniques.includes(t.id)))
+    )
+  ).slice(0, Math.max(2, MULTI_SHOW - right.length))
+  if (!wrong.length) return null
+  const rest = all.filter((t) => !right.includes(t))
+  return {
+    type: 'fromGuard',
+    prompt: `Какие приёмы выполняются из стойки ${g.name.original}? Отметьте все верные.`,
+    subject: g,
+    options: shuffle([...right, ...wrong]),
+    correct: right.map((t) => t.id),
+    multi: true,
+    explain:
+      `Из ${g.name.original} (${g.name.ru}): ${right.map((t) => t.name.original).join(', ')}.` +
+      (rest.length ? ` Ещё из неё выполняются: ${rest.map((t) => t.name.original).join(', ')}.` : '')
+  }
+}
+
 function makeQuestion(type: QType): Question | null {
   const terms = pool.value
+  if (type === 'fromGuard') return fromGuardQuestion()
   if (type === 'animation') {
     const t = pick(terms.filter((x) => scenes[x.id]))
     if (!t) return null
@@ -62,7 +131,7 @@ function makeQuestion(type: QType): Question | null {
       prompt: 'Что показано на анимации?',
       subject: t,
       options: options(t, new Set()),
-      correct: t.id,
+      correct: [t.id],
       explain: t.summary
     }
   }
@@ -75,7 +144,7 @@ function makeQuestion(type: QType): Question | null {
       prompt: `Что ломает стойку ${g.name.original}?`,
       subject: g,
       options: options(answer, new Set(g.brokenBy.filter((id) => id !== answer.id))),
-      correct: answer.id,
+      correct: [answer.id],
       explain: `${answer.name.original} — ${answer.summary}`
     }
   }
@@ -88,7 +157,7 @@ function makeQuestion(type: QType): Question | null {
       prompt: `Против чего работает ${t.name.original}?`,
       subject: t,
       options: options(answer, new Set([...t.counters.filter((id) => id !== answer.id), t.id])),
-      correct: answer.id,
+      correct: [answer.id],
       explain: `${t.name.original}: ${t.summary}`
     }
   }
@@ -99,16 +168,18 @@ function makeQuestion(type: QType): Question | null {
     prompt: `Как переводится «${t.name.original}»?`,
     subject: t,
     options: options(t, new Set()),
-    correct: t.id,
+    correct: [t.id],
     explain: t.summary
   }
 }
 
 // ── Ход квиза ──
-const enabled = ref<Record<QType, boolean>>({ animation: true, brokenBy: true, counters: true, translate: true })
+const enabled = ref<Record<QType, boolean>>({ animation: true, brokenBy: true, counters: true, translate: true, fromGuard: true })
 const questions = ref<Question[]>([])
 const index = ref(0)
-const answers = ref<(string | null)[]>([])
+const answers = ref<(string[] | null)[]>([])
+/** Отмеченные варианты в вопросе с несколькими ответами, до проверки */
+const selection = ref<string[]>([])
 const started = ref(false)
 
 function start() {
@@ -116,7 +187,7 @@ function start() {
   const qs: Question[] = []
   const used = new Set<string>()
   let guard = 0
-  while (qs.length < COUNT && guard++ < 200) {
+  while (qs.length < stats.count && guard++ < 50 * stats.count) {
     const q = makeQuestion(pick(types))
     if (!q || used.has(q.type + q.subject.id)) continue
     used.add(q.type + q.subject.id)
@@ -125,20 +196,67 @@ function start() {
   questions.value = qs
   answers.value = qs.map(() => null)
   index.value = 0
+  selection.value = []
   started.value = true
 }
 
 const q = computed(() => questions.value[index.value])
 const answered = computed(() => answers.value[index.value] !== null)
 const finished = computed(() => started.value && index.value >= questions.value.length)
-const score = computed(() => answers.value.filter((a, i) => a === questions.value[i]?.correct).length)
-const wrong = computed(() => questions.value.filter((x, i) => answers.value[i] !== x.correct))
+/** Ответ верен, только если выбраны все правильные варианты и ни одного лишнего */
+function isRight(i: number) {
+  const a = answers.value[i]
+  const c = questions.value[i]?.correct
+  return !!a && !!c && a.length === c.length && a.every((id) => c.includes(id))
+}
+const score = computed(() => questions.value.filter((_, i) => isRight(i)).length)
+const wrong = computed(() => questions.value.filter((_, i) => !isRight(i)))
 
 function answer(id: string) {
   if (answered.value) return
-  answers.value[index.value] = id
+  answers.value[index.value] = [id]
+  recordAnswer()
 }
-const next = () => index.value++
+function toggle(id: string) {
+  if (answered.value) return
+  selection.value = selection.value.includes(id) ? selection.value.filter((x) => x !== id) : [...selection.value, id]
+}
+function check() {
+  if (answered.value || !selection.value.length) return
+  answers.value[index.value] = [...selection.value]
+  recordAnswer()
+}
+/** Ответ идёт в статистику темы — стойки или приёма, о котором вопрос */
+function recordAnswer() {
+  const cur = q.value
+  if (cur) stats.record(cur.type, cur.subject.id, isRight(index.value))
+}
+const choose = (id: string) => (q.value?.multi ? toggle(id) : answer(id))
+const next = () => {
+  selection.value = []
+  index.value++
+}
+
+const isCorrect = (id: string) => !!q.value?.correct.includes(id)
+const isChosen = (id: string) => (answered.value ? !!answers.value[index.value]?.includes(id) : selection.value.includes(id))
+/** Оформление варианта до и после ответа */
+function optionClass(id: string) {
+  if (!answered.value) {
+    return isChosen(id)
+      ? 'border-primary bg-primary-muted'
+      : 'border-border-default hover:border-border-focus hover:bg-surface-hover'
+  }
+  if (isCorrect(id) && isChosen(id)) return 'border-emerald-500 bg-emerald-500/10'
+  if (isCorrect(id)) return 'border-emerald-500 border-dashed'
+  if (isChosen(id)) return 'border-red-500 bg-red-500/10'
+  return 'border-border-default opacity-60'
+}
+const verdict = computed(() => {
+  if (!answered.value) return ''
+  if (isRight(index.value)) return 'Верно.'
+  const a = answers.value[index.value] ?? []
+  return q.value?.multi && a.some((id) => isCorrect(id)) ? 'Не совсем.' : 'Неверно.'
+})
 
 /** Для вопроса-перевода варианты — русские названия, для остальных — оригинальные */
 const optionTitle = (t: HemaTerm) => (q.value?.type === 'translate' ? t.name.ru : t.name.original)
@@ -147,6 +265,53 @@ const termLink = (t: HemaTerm) => ({
   name: isGuard(t) ? RouteName.GuardPage : RouteName.TechniquePage,
   params: { id: t.id }
 })
+// Тест закончен — сохраняем результат в историю
+watch(finished, (done) => {
+  if (done) stats.finishRun(score.value, questions.value.length, store.tradition ?? null)
+})
+
+// ── Виды заданий: три самых слабых и лучший ──
+/** Виды заданий, которые есть сейчас, с хотя бы одним ответом */
+const kindScores = computed(() => stats.scores.filter((k) => k.kind in TYPE_LABEL && k.total > 0))
+/** Лучший вид — только если в нём есть верные ответы */
+const best = computed<KindScore | null>(
+  () =>
+    [...kindScores.value].filter((k) => k.right > 0).sort((a, b) => b.rate - a.rate || b.total - a.total)[0] ??
+    null
+)
+const weakest = computed<KindScore[]>(() =>
+  [...kindScores.value]
+    .filter((k) => k.kind !== best.value?.kind && k.rate < 1)
+    .sort((a, b) => a.rate - b.rate || b.total - a.total)
+    .slice(0, 3)
+)
+/** Стойки и приёмы, на которых ошибаетесь в этом виде заданий: сначала худшие */
+const problems = (k: KindScore, n = 3): TermScore[] =>
+  k.terms
+    .filter((t) => t.right < t.total && store.getTerm(t.id))
+    .sort((a, b) => a.rate - b.rate || b.total - b.right - (a.total - a.right))
+    .slice(0, n)
+/** Лучше всего освоенные стойки и приёмы в этом виде: без ошибок, чаще всего */
+const strong = (k: KindScore, n = 3): TermScore[] =>
+  k.terms
+    .filter((t) => t.right === t.total && store.getTerm(t.id))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, n)
+const kindLabel = (kind: string) => TYPE_LABEL[kind as QType] ?? kind
+const pct = (t: { rate: number }) => Math.round(t.rate * 100)
+const avg = computed(() => {
+  const r = stats.runs
+  if (!r.length) return null
+  return Math.round((r.reduce((s, x) => s + x.right / x.total, 0) / r.length) * 100)
+})
+const lastPct = computed(() => {
+  const r = stats.runs[stats.runs.length - 1]
+  return r ? Math.round((r.right / r.total) * 100) : null
+})
+function resetStats() {
+  if (window.confirm('Удалить историю тестов и статистику по темам?')) stats.reset()
+}
+
 const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.tradition] : 'все школы'))
 </script>
 
@@ -155,10 +320,96 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
     <header class="flex flex-col gap-2">
       <h1 class="font-serif text-3xl font-semibold sm:text-4xl">Самопроверка</h1>
       <p class="text-muted text-sm sm:text-base">
-        {{ COUNT }} вопросов по учебнику: узнать приём по анимации, вспомнить, что ломает стойку и против чего работает
-        приём. Школа — {{ schoolLabel }} (меняется переключателем в шапке).
+        Вопросы по учебнику: узнать приём по анимации, вспомнить, что ломает стойку, против чего работает
+        приём и какие приёмы выполняются из стойки. Школа — {{ schoolLabel }} (меняется переключателем в шапке).
       </p>
     </header>
+
+    <!-- Прогресс: график и темы. Во время теста скрыт, чтобы не отвлекать -->
+    <section v-if="!started || finished" class="flex flex-col gap-4">
+      <div class="card flex flex-col gap-3 p-4 sm:p-5">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 class="font-semibold">Прогресс</h2>
+          <div v-if="stats.runs.length" class="text-muted flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span>Тестов: <b class="text-content">{{ stats.runs.length }}</b></span>
+            <span>Последний: <b class="text-content">{{ lastPct }}%</b></span>
+            <span>В среднем: <b class="text-content">{{ avg }}%</b></span>
+            <button class="text-hint inline-flex cursor-pointer items-center gap-1 hover:text-red-600" @click="resetStats">
+              <Trash2 class="size-3.5" /> Сбросить
+            </button>
+          </div>
+        </div>
+        <QuizProgressChart :runs="stats.runs" />
+      </div>
+
+      <div v-if="!kindScores.length" class="card text-hint p-4 text-sm">
+        Здесь появятся три самых слабых вида заданий и вид, который получается лучше всего, — с
+        разбивкой, какие стойки и приёмы вызывают ошибки. Пройдите тест, чтобы набрать статистику.
+      </div>
+      <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div v-for="k in weakest" :key="k.kind" class="card flex flex-col gap-2 p-3">
+          <span class="text-hint inline-flex items-center gap-1 text-xs font-medium tracking-wider uppercase">
+            <TrendingDown class="size-3.5 text-red-600" /> Слабое место
+          </span>
+          <span class="font-semibold">{{ kindLabel(k.kind) }}</span>
+          <span class="flex flex-col gap-1">
+            <span class="h-1.5 overflow-hidden rounded-full bg-surface-muted">
+              <span class="block h-full rounded-full bg-red-500" :style="{ width: `${Math.max(pct(k), 3)}%` }" />
+            </span>
+            <span class="text-muted text-xs">Верно {{ k.right }} из {{ k.total }} · {{ pct(k) }}%</span>
+          </span>
+          <div v-if="problems(k).length" class="mt-1 flex flex-col gap-1 border-t border-border-default pt-2">
+            <span class="text-hint text-xs">Ошибки чаще всего:</span>
+            <RouterLink
+              v-for="t in problems(k)"
+              :key="t.id"
+              :to="termLink(store.getTerm(t.id)!)"
+              class="flex items-baseline justify-between gap-2 rounded text-sm hover:text-primary"
+            >
+              <span class="truncate">{{ store.getTerm(t.id)?.name.original }}</span>
+              <span class="text-hint shrink-0 text-xs">{{ t.right }} из {{ t.total }}</span>
+            </RouterLink>
+          </div>
+        </div>
+
+        <div v-if="best" class="card flex flex-col gap-2 p-3">
+          <span class="text-hint inline-flex items-center gap-1 text-xs font-medium tracking-wider uppercase">
+            <Star class="size-3.5 text-emerald-600" /> Получается лучше всего
+          </span>
+          <span class="font-semibold">{{ kindLabel(best.kind) }}</span>
+          <span class="flex flex-col gap-1">
+            <span class="h-1.5 overflow-hidden rounded-full bg-surface-muted">
+              <span class="block h-full rounded-full bg-emerald-500" :style="{ width: `${Math.max(pct(best), 3)}%` }" />
+            </span>
+            <span class="text-muted text-xs">Верно {{ best.right }} из {{ best.total }} · {{ pct(best) }}%</span>
+          </span>
+          <div
+            v-if="problems(best).length || strong(best).length"
+            class="mt-1 flex flex-col gap-1 border-t border-border-default pt-2"
+          >
+            <span class="text-hint text-xs">{{ problems(best).length ? 'Но есть ошибки:' : 'Без ошибок:' }}</span>
+            <RouterLink
+              v-for="t in problems(best).length ? problems(best) : strong(best)"
+              :key="t.id"
+              :to="termLink(store.getTerm(t.id)!)"
+              class="flex items-baseline justify-between gap-2 rounded text-sm hover:text-primary"
+            >
+              <span class="truncate">{{ store.getTerm(t.id)?.name.original }}</span>
+              <span class="text-hint shrink-0 text-xs">{{ t.right }} из {{ t.total }}</span>
+            </RouterLink>
+          </div>
+        </div>
+        <div v-else class="card text-hint flex flex-col gap-2 p-3 text-sm">
+          <span class="inline-flex items-center gap-1 text-xs font-medium tracking-wider uppercase">
+            <Star class="size-3.5" /> Получается лучше всего
+          </span>
+          Пока ни в одном виде заданий нет верных ответов.
+        </div>
+        <p v-if="!weakest.length" class="text-hint self-center text-sm lg:col-span-3">
+          В остальных видах заданий ошибок пока нет.
+        </p>
+      </div>
+    </section>
 
     <!-- Старт -->
     <section v-if="!started" class="card flex flex-col gap-4 p-5">
@@ -173,6 +424,21 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
           <input v-model="enabled[k]" type="checkbox" class="sr-only" />
           {{ label }}
         </label>
+      </div>
+      <h2 class="font-semibold">Количество вопросов</h2>
+      <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Количество вопросов">
+        <button
+          v-for="n in COUNTS"
+          :key="n"
+          type="button"
+          role="radio"
+          :aria-checked="stats.count === n"
+          class="min-w-12 cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors"
+          :class="stats.count === n ? 'border-primary bg-primary-muted text-primary' : 'border-border-default hover:bg-surface-hover'"
+          @click="stats.count = n"
+        >
+          {{ n }}
+        </button>
       </div>
       <button class="btn btn-primary self-start" :disabled="!Object.values(enabled).some(Boolean)" @click="start">
         Начать <ArrowRight class="size-4" />
@@ -196,13 +462,21 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
           <li v-for="w in wrong" :key="w.type + w.subject.id" class="text-sm">
             <span class="text-hint">{{ w.prompt }}</span>
             →
-            <RouterLink :to="termLink(store.getTerm(w.correct)!)" class="text-primary hover:underline">
-              {{ store.getTerm(w.correct)?.name.original }}
-            </RouterLink>
+            <template v-for="(id, k) in w.correct" :key="id">
+              <span v-if="k">, </span>
+              <RouterLink :to="termLink(store.getTerm(id)!)" class="text-primary hover:underline">
+                {{ store.getTerm(id)?.name.original }}
+              </RouterLink>
+            </template>
           </li>
         </ul>
       </div>
-      <button class="btn btn-primary self-start" @click="start"><RotateCcw class="size-4" /> Ещё раз</button>
+      <div class="flex flex-wrap gap-2">
+        <button class="btn btn-primary" @click="start"><RotateCcw class="size-4" /> Ещё раз</button>
+        <button class="btn btn-ghost border border-border-default" @click="started = false">
+          <Settings2 class="size-4" /> Изменить настройки
+        </button>
+      </div>
     </section>
 
     <!-- Вопрос -->
@@ -219,7 +493,7 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
         <h2 class="text-xl font-semibold">{{ q.prompt }}</h2>
 
         <div v-if="q.type === 'animation' && scenes[q.subject.id]" class="aspect-[16/9] overflow-hidden rounded-md bg-surface">
-          <FencingScene :key="index" :scene="scenes[q.subject.id]" :active="true" compact class="h-full" />
+          <FencingScene :key="index" :scene="scenes[q.subject.id]" :active="true" compact allow3d class="h-full" />
         </div>
 
         <div class="grid gap-2 sm:grid-cols-2">
@@ -227,31 +501,40 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
             v-for="o in q.options"
             :key="o.id"
             class="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-colors"
-            :class="
-              !answered
-                ? 'border-border-default hover:border-border-focus hover:bg-surface-hover'
-                : o.id === q.correct
-                  ? 'border-emerald-500 bg-emerald-500/10'
-                  : o.id === answers[index]
-                    ? 'border-red-500 bg-red-500/10'
-                    : 'border-border-default opacity-60'
-            "
+            :class="optionClass(o.id)"
             :disabled="answered"
-            @click="answer(o.id)"
+            :role="q.multi ? 'checkbox' : undefined"
+            :aria-checked="q.multi ? isChosen(o.id) : undefined"
+            @click="choose(o.id)"
           >
+            <span
+              v-if="q.multi"
+              class="flex size-5 shrink-0 items-center justify-center rounded border"
+              :class="isChosen(o.id) ? 'border-primary bg-primary text-white' : 'border-border-default'"
+            >
+              <Check v-if="isChosen(o.id)" class="size-3.5" />
+            </span>
             <span class="flex flex-1 flex-col">
               <span class="font-medium">{{ optionTitle(o) }}</span>
               <span v-if="optionSub(o)" class="text-hint text-xs">{{ optionSub(o) }}</span>
             </span>
-            <CircleCheck v-if="answered && o.id === q.correct" class="size-5 shrink-0 text-emerald-600" />
-            <CircleX v-else-if="answered && o.id === answers[index]" class="size-5 shrink-0 text-red-600" />
+            <CircleCheck v-if="answered && isCorrect(o.id)" class="size-5 shrink-0 text-emerald-600" />
+            <CircleX v-else-if="answered && isChosen(o.id)" class="size-5 shrink-0 text-red-600" />
           </button>
         </div>
 
+        <div v-if="q.multi && !answered" class="flex flex-wrap items-center gap-3">
+          <button class="btn btn-primary" :disabled="!selection.length" @click="check">Проверить</button>
+          <span class="text-hint text-xs">Верных вариантов может быть несколько</span>
+        </div>
+        <p v-if="q.multi && answered && !isRight(index)" class="text-hint text-xs">
+          Пунктирная зелёная рамка — верный вариант, который вы не отметили.
+        </p>
+
         <div v-if="answered" class="flex flex-col gap-3 border-t border-border-default pt-4">
           <p class="text-sm">
-            <span :class="answers[index] === q.correct ? 'text-emerald-600' : 'text-red-600'" class="font-semibold">
-              {{ answers[index] === q.correct ? 'Верно.' : 'Неверно.' }}
+            <span :class="isRight(index) ? 'text-emerald-600' : 'text-red-600'" class="font-semibold">
+              {{ verdict }}
             </span>
             {{ q.explain }}
           </p>
@@ -259,7 +542,7 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
             <button class="btn btn-primary" @click="next">
               {{ index + 1 < questions.length ? 'Дальше' : 'Итог' }} <ArrowRight class="size-4" />
             </button>
-            <RouterLink :to="termLink(store.getTerm(q.correct)!)" class="btn btn-ghost border border-border-default">
+            <RouterLink :to="termLink(q.multi ? q.subject : store.getTerm(q.correct[0])!)" class="btn btn-ghost border border-border-default">
               Открыть статью
             </RouterLink>
           </div>

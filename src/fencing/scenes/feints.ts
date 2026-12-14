@@ -30,17 +30,6 @@ export const feintScenes: Record<string, Scene> = {
     ]
   },
 
-  'fehler-tempo': {
-    distance: D,
-    poster: 2,
-    frames: [
-      { me: inGuard('vomTag'), opp: oppIdle(), hold: 0.6, caption: 'Vom Tag на дистанции' },
-      { me: FE.showHigh, opp: FE.oppCoverHigh, dur: 0.35, hold: 0.45, caption: 'Удар начат и остановлен — противник закрылся раньше времени' },
-      { me: FE.showHigh, opp: FE.oppWindUp, dur: 0.4, hold: 0.05, caption: 'Удара нет — он открывается и сам замахивается…' },
-      { me: FE.hitHigh, opp: FE.oppWindUp, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и тот же удар доводится в ту же голову' }
-    ]
-  },
-
   'punta-falsa': {
     distance: D,
     poster: 2,

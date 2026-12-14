@@ -22,8 +22,8 @@ const router = useRouter()
 const current = computed(() => OPENINGS.find((o) => o.id === route.query.o) ?? OPENINGS[1])
 const pick = (o: Opening) => router.replace({ query: { o: o.id } })
 
-/** Противник в средней стойке, вид спереди — так, как вы его видите */
-const front: Scene = { frames: [{ me: inGuard('neutral') }] }
+/** Противник в Pflug, вид спереди — так, как вы его видите */
+const front: Scene = { frames: [{ me: inGuard('pflug') }] }
 
 /** Зоны на экране: пояс на высоте 1 м, вертикаль — через центр. Его правая сторона — слева от вас */
 const cos = Math.cos((5 * Math.PI) / 180)
