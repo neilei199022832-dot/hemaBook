@@ -154,7 +154,7 @@ const demoTerm = computed(() => hema.getTerm(zone.value.demo))
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold">Фазы боя в трёх школах</h2>
       <div class="grid gap-4 md:grid-cols-3">
-        <article v-for="s in PHASES" :key="s.id" class="card flex flex-col gap-3 p-4">
+        <article v-for="s in PHASES" :key="s.id" v-reveal class="card flex flex-col gap-3 p-4">
           <h3 class="font-serif text-xl font-semibold">{{ s.school }}</h3>
           <ol class="flex flex-col gap-2.5">
             <li v-for="(p, i) in s.phases" :key="p.original" class="flex gap-3">

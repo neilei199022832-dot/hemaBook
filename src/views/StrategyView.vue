@@ -45,7 +45,7 @@ const combos = computed(() =>
 
     <!-- Общие принципы -->
     <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <div v-for="p in PRINCIPLES" :key="p.title" class="card flex flex-col gap-1.5 p-4">
+      <div v-for="p in PRINCIPLES" :key="p.title" v-reveal class="card flex flex-col gap-1.5 p-4">
         <h2 class="flex items-center gap-1.5 text-sm font-semibold">
           <Lightbulb class="size-4 shrink-0 text-primary" /> {{ p.title }}
         </h2>

@@ -158,6 +158,7 @@ async function copyLink() {
         <article
           v-for="p in presets"
           :key="p.id"
+          v-reveal
           class="card flex flex-col gap-3 p-4 transition-colors"
           :class="activePreset?.id === p.id ? 'border-primary' : ''"
         >
@@ -209,6 +210,7 @@ async function copyLink() {
         <article
           v-for="c in combos.saved"
           :key="c.id"
+          v-reveal
           class="card flex flex-col gap-3 p-4 transition-colors"
           :class="currentSaved?.id === c.id ? 'border-primary' : ''"
         >

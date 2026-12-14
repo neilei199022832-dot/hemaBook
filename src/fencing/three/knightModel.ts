@@ -134,8 +134,8 @@ export function createModelMaterials(team: 'red' | 'blue') {
         roughnessMap: steelRough,
         normalMap: steelNormal,
         normalScale: new THREE.Vector2(0.8, 0.8),
-        // Карта цвета тёмная (воронёная сталь), поэтому её подсвечиваем множителем
-        color: new THREE.Color(1.7, 1.7, 1.7),
+        // Карта цвета тёмная (воронёная сталь), поэтому её подсвечиваем множителем (тот же tint в parts.py)
+        color: new THREE.Color(1.4, 1.4, 1.4),
         metalness: 1,
         roughness: 1,
         vertexColors: true,

@@ -23,6 +23,7 @@ import {
 import SearchPalette from '@/components/SearchPalette.vue'
 import { RouteName } from '@/models/RouteName'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import { useNavIndicator } from '@/composables/useNavIndicator'
 import RenderModeToggle from '@/components/RenderModeToggle.vue'
 import TraditionFilter from '@/components/TraditionFilter.vue'
 
@@ -60,10 +61,15 @@ const moreActive = computed(() => more.some((m) => m.to.name === route.name))
 const moreActiveWide = computed(() => more.slice(1).some((m) => m.to.name === route.name))
 
 const searchOpen = ref(false)
+
+// Плашка активного раздела переезжает между пунктами
+const deskNav = ref<HTMLElement>()
+const desk = useNavIndicator(deskNav)
+const mobile = useNavIndicator(moreBoxMobile)
 </script>
 
 <template>
-  <header class="shrink-0 border-b border-border-default bg-surface-elevated/80 backdrop-blur">
+  <header class="app-header relative z-30 shrink-0 border-b border-border-default bg-surface-elevated/80 backdrop-blur">
     <div class="mx-auto flex h-14 w-full max-w-6xl min-w-0 items-center gap-2 px-3 sm:gap-6 sm:px-6">
       <RouterLink
         :to="{ name: RouteName.HomePage }"
@@ -74,20 +80,25 @@ const searchOpen = ref(false)
       </RouterLink>
 
       <!-- На широких экранах навигация в шапке, на телефоне — внизу -->
-      <nav class="hidden items-center gap-1 md:flex">
+      <nav ref="deskNav" class="relative hidden items-center gap-1 md:flex">
+        <span
+          class="nav-indicator absolute inset-y-0 my-auto h-8 rounded-md bg-primary-muted"
+          :class="desk.animate.value ? 'transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]' : ''"
+          :style="{ left: `${desk.box.value.left}px`, width: `${desk.box.value.width}px`, opacity: desk.box.value.visible ? 1 : 0 }"
+        />
         <RouterLink
           v-for="link in links"
           :key="link.label"
           :to="link.to"
-          class="rounded-md px-2 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content lg:px-3"
-          active-class="!text-primary bg-primary-muted"
+          class="relative rounded-md px-2 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content lg:px-3"
+          active-class="is-active !text-primary hover:!bg-transparent"
         >
           {{ link.label }}
         </RouterLink>
         <RouterLink
           :to="simulator.to"
-          class="hidden rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content lg:inline-flex"
-          active-class="!text-primary bg-primary-muted"
+          class="relative hidden rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content lg:inline-flex"
+          active-class="is-active !text-primary hover:!bg-transparent"
         >
           Эмулятор
         </RouterLink>
@@ -96,9 +107,9 @@ const searchOpen = ref(false)
             class="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-surface-hover hover:text-content lg:px-3"
             :class="
               moreActiveWide
-                ? 'bg-primary-muted text-primary'
+                ? 'is-active text-primary'
                 : moreActive
-                  ? 'text-content-secondary max-lg:bg-primary-muted max-lg:text-primary'
+                  ? 'is-active text-content-secondary max-lg:text-primary'
                   : 'text-content-secondary'
             "
             :aria-expanded="moreOpen"
@@ -146,13 +157,22 @@ const searchOpen = ref(false)
 
   <!-- Нижняя панель навигации на телефоне -->
   <nav
-    class="fixed inset-x-0 bottom-0 z-40 border-t border-border-default bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+    class="app-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-border-default bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
   >
     <div ref="moreBoxMobile" class="relative grid grid-cols-6">
+      <span
+        class="nav-indicator absolute top-0 h-0.5 rounded-full bg-primary"
+        :class="mobile.animate.value ? 'transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]' : ''"
+        :style="{
+          left: `${mobile.box.value.left + mobile.box.value.width / 2 - 14}px`,
+          width: '28px',
+          opacity: mobile.box.value.visible ? 1 : 0
+        }"
+      />
       <RouterLink
         :to="{ name: RouteName.HomePage }"
         class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"
-        exact-active-class="!text-primary"
+        exact-active-class="is-active !text-primary"
       >
         <House class="size-5" /> Главная
       </RouterLink>
@@ -161,13 +181,13 @@ const searchOpen = ref(false)
         :key="link.label"
         :to="link.to"
         class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"
-        active-class="!text-primary"
+        active-class="is-active !text-primary"
       >
         <component :is="link.icon" class="size-5" /> {{ link.label }}
       </RouterLink>
       <button
         class="flex cursor-pointer flex-col items-center gap-0.5 py-2 text-[11px]"
-        :class="moreActive || moreOpen ? 'text-primary' : 'text-content-tertiary'"
+        :class="[moreActive || moreOpen ? 'text-primary' : 'text-content-tertiary', moreActive ? 'is-active' : '']"
         :aria-expanded="moreOpen"
         @click="moreOpen = !moreOpen"
       >

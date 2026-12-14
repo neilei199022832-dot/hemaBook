@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useIntersectionObserver, useResizeObserver } from '@vueuse/core'
-import { Move3d, RotateCcw } from 'lucide-vue-next'
+import { Move3d, RotateCcw, TriangleAlert } from 'lucide-vue-next'
 import type { Scene } from '@/fencing/types'
 import { createStage, type Stage } from '@/fencing/three/stage'
 import { storeToRefs } from 'pinia'
@@ -20,17 +20,23 @@ const { experimentalModel } = storeToRefs(useSettingsStore())
 const host = ref<HTMLElement | null>(null)
 const visible = ref(true)
 const hintShown = ref(true)
+/** Холст проявляется после первого кадра, а не мигает пустотой */
+const shown = ref(false)
+const modelState = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
 let stage: Stage | null = null
 let raf = 0
 
 function loop() {
-  if (stage && visible.value) stage.render(props.time, props.trail, { chain: props.chain, paths: props.paths })
+  if (stage && visible.value) {
+    stage.render(props.time, props.trail, { chain: props.chain, paths: props.paths })
+    shown.value = true
+  }
   raf = requestAnimationFrame(loop)
 }
 
 onMounted(() => {
   if (!host.value) return
-  stage = createStage(host.value, { model: props.model })
+  stage = createStage(host.value, { model: props.model, onModel: (s) => (modelState.value = s) })
   stage.setScene(props.scene)
   raf = requestAnimationFrame(loop)
 })
@@ -52,7 +58,23 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="relative h-full w-full" @pointerdown="hintShown = false">
-    <div ref="host" class="h-full w-full" />
+    <div ref="host" class="h-full w-full transition-opacity duration-500" :class="shown ? 'opacity-100' : 'opacity-0'" />
+    <!-- Пока грузится модель из Blender (≈2 МБ), показаны рыцари из примитивов -->
+    <Transition leave-active-class="transition-opacity duration-300" leave-to-class="opacity-0">
+      <div
+        v-if="modelState === 'loading'"
+        class="pointer-events-none absolute bottom-11 left-2 flex w-44 flex-col gap-1 rounded-lg bg-surface-elevated/90 px-2.5 py-1.5 text-[11px] text-content-tertiary shadow-sm"
+      >
+        Загружаю модель рыцаря…
+        <span class="loading-bar h-1 rounded-full" />
+      </div>
+    </Transition>
+    <div
+      v-if="modelState === 'error'"
+      class="pointer-events-none absolute bottom-11 left-2 flex items-center gap-1 rounded-full bg-surface-elevated/90 px-2 py-1 text-[11px] text-content-tertiary shadow-sm"
+    >
+      <TriangleAlert class="size-3.5" /> Модель не загрузилась — показана простая
+    </div>
     <div
       v-if="hintShown"
       class="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-full bg-surface-elevated/85 px-2 py-1 text-[11px] text-content-tertiary shadow-sm"

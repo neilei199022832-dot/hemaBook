@@ -66,7 +66,11 @@ export interface Stage {
 }
 
 /** model — экспериментальная модель рыцаря из Blender; без неё — рыцари из примитивов */
-export function createStage(container: HTMLElement, opts: { model?: boolean } = {}): Stage {
+/** onModel — состояние загрузки модели (для индикатора в интерфейсе) */
+export function createStage(
+  container: HTMLElement,
+  opts: { model?: boolean; onModel?: (state: 'loading' | 'ready' | 'error') => void } = {}
+): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   renderer.shadowMap.enabled = true
@@ -124,7 +128,8 @@ export function createStage(container: HTMLElement, opts: { model?: boolean } = 
   scene3.add(me.root)
   const modelMats: Record<string, THREE.Material>[] = []
   let disposed = false
-  if (opts.model)
+  if (opts.model) {
+    opts.onModel?.('loading')
     loadKnightModel()
       .then((data) => {
         if (disposed) return
@@ -139,10 +144,13 @@ export function createStage(container: HTMLElement, opts: { model?: boolean } = 
         }
         me = swap(me, new ModelKnight(data, red))
         opp = swap(opp, new ModelKnight(data, blue))
+        opts.onModel?.('ready')
       })
       .catch(() => {
-        /* остаются рыцари из примитивов */
+        // Остаются рыцари из примитивов
+        if (!disposed) opts.onModel?.('error')
       })
+  }
   // Подсветка кинетической цепи: полупрозрачные «лучи» поверх звеньев бойца
   const CHAIN_SEGS: [ChainPart, number][] = [
     ['legs', 0.06], ['legs', 0.05], ['legs', 0.06], ['legs', 0.05],

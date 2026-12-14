@@ -45,6 +45,7 @@ onMounted(async () => {
       v-for="g in GRIPS"
       :id="g.id"
       :key="g.id"
+      v-reveal
       class="card grid scroll-mt-4 gap-5 p-4 sm:p-6 lg:grid-cols-[minmax(0,380px)_1fr]"
     >
       <div class="flex flex-col gap-2">

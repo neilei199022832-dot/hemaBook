@@ -167,7 +167,7 @@ const coverTerm = computed(() => hema.getTerm(current.value.cover.id))
     </section>
 
     <section class="grid gap-3 md:grid-cols-3">
-      <div v-for="r in OPENING_RULES" :key="r.title" class="card flex flex-col gap-1.5 p-4">
+      <div v-for="r in OPENING_RULES" :key="r.title" v-reveal class="card flex flex-col gap-1.5 p-4">
         <h2 class="text-sm font-semibold">{{ r.title }}</h2>
         <p class="text-muted text-sm leading-relaxed">{{ r.text }}</p>
       </div>

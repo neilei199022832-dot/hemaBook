@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { TransitionPresets, useTransition } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
 import {
   ArrowLeftRight,
@@ -25,9 +26,14 @@ import { useHemaStore } from '@/stores/hema'
 const store = useHemaStore()
 
 const total = computed(() => store.allGuards.length + store.allTechniques.length)
-const progress = computed(() =>
-  total.value ? Math.round((store.learned.length / total.value) * 100) : 0
-)
+/** Прогресс «дорастает» при открытии главной: счётчик и полоса стартуют с нуля */
+const started = ref(false)
+onMounted(() => requestAnimationFrame(() => (started.value = true)))
+const learnedShown = useTransition(() => (started.value ? store.learned.length : 0), {
+  duration: 900,
+  transition: TransitionPresets.easeOutCubic
+})
+const progressShown = computed(() => (total.value ? (learnedShown.value / total.value) * 100 : 0))
 
 const sections = computed(() => [
   {
@@ -129,10 +135,10 @@ const sections = computed(() => [
       <div class="flex max-w-md flex-col gap-1.5 pt-2">
         <div class="text-hint flex justify-between text-sm">
           <span>Изучено</span>
-          <span>{{ store.learned.length }} из {{ total }}</span>
+          <span class="tabular-nums">{{ Math.round(learnedShown) }} из {{ total }}</span>
         </div>
         <div class="h-2 overflow-hidden rounded-full bg-surface-muted">
-          <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${progress}%` }" />
+          <div class="h-full rounded-full bg-primary" :style="{ width: `${progressShown}%` }" />
         </div>
       </div>
     </section>
@@ -141,6 +147,7 @@ const sections = computed(() => [
       <RouterLink
         v-for="s in sections"
         :key="s.title"
+        v-reveal
         :to="s.to"
         class="card card-hover group flex flex-col gap-3 p-6"
       >

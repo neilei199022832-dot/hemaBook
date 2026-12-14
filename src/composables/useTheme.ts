@@ -1,20 +1,15 @@
 import { useDark, useStorage } from '@vueuse/core'
 
 export type Palette =
-  | 'slate'
-  | 'zinc'
-  | 'stone'
-  | 'red'
-  | 'amber'
-  | 'emerald'
-  | 'blue'
-  | 'indigo'
-  | 'violet'
+  'slate' | 'zinc' | 'stone' | 'red' | 'amber' | 'emerald' | 'blue' | 'indigo' | 'violet'
 
 export type ThemeLayer = 'content' | 'surface'
 
+export type ThemeStyle = 'kcd' | 'classic'
+
 const CONTENT_PALETTE_KEY = 'theme-content-palette'
 const SURFACE_PALETTE_KEY = 'theme-surface-palette'
+const STYLE_KEY = 'theme-style'
 
 /** Базовые цвета палитр: content — для текста/рамок, surface — для фона */
 const paletteBaseColors: Record<Palette, { content: string; surface: string }> = {
@@ -110,8 +105,34 @@ export const paletteOptions = (Object.keys(paletteBaseColors) as Palette[]).map(
   color: paletteBaseColors[key].content
 }))
 
-export const useContentPalette = () => useStorage<Palette>(CONTENT_PALETTE_KEY, 'slate')
-export const useSurfacePalette = () => useStorage<Palette>(SURFACE_PALETTE_KEY, 'slate')
+// Одно хранилище на всё приложение: свежий useStorage читает localStorage до того, как туда записалось новое значение
+const contentPalette = useStorage<Palette>(CONTENT_PALETTE_KEY, 'slate')
+const surfacePalette = useStorage<Palette>(SURFACE_PALETTE_KEY, 'slate')
+const themeStyle = useStorage<ThemeStyle>(STYLE_KEY, 'kcd')
+// Неизвестное значение (в том числе прежнее «default») — тема по умолчанию
+if (themeStyle.value !== 'classic' && themeStyle.value !== 'kcd') themeStyle.value = 'kcd'
+
+export const useContentPalette = () => contentPalette
+export const useSurfacePalette = () => surfacePalette
+export const useThemeStyle = () => themeStyle
+
+export const styleOptions: { value: ThemeStyle; label: string; hint: string }[] = [
+  { value: 'kcd', label: 'Jindřich', hint: 'Страницы старой книги: пергамент, чернила и сургуч' },
+  { value: 'classic', label: 'Классика', hint: 'Строгий интерфейс, палитры на выбор' }
+]
+
+/** Шрифты KCD-темы с кириллицей; без сети остаётся Georgia */
+const KCD_FONTS_HREF =
+  'https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700;800&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap'
+
+function ensureKcdFonts() {
+  if (document.getElementById('kcd-fonts')) return
+  const link = document.createElement('link')
+  link.id = 'kcd-fonts'
+  link.rel = 'stylesheet'
+  link.href = KCD_FONTS_HREF
+  document.head.appendChild(link)
+}
 
 export const isDark = useDark({
   selector: 'html',
@@ -127,23 +148,48 @@ function applyPalette(layer: ThemeLayer, palette: Palette, dark: boolean) {
   }
 }
 
+function clearPalette() {
+  const root = document.documentElement
+  for (const layer of ['content', 'surface'] as const) {
+    for (const key of Object.keys(generatePalette('slate', false, layer)))
+      root.style.removeProperty(key)
+  }
+}
+
 function applyAll() {
-  applyPalette('content', useContentPalette().value, isDark.value)
-  applyPalette('surface', useSurfacePalette().value, isDark.value)
+  const style = useThemeStyle().value
+  document.documentElement.dataset.style = style
+  if (style === 'kcd') {
+    // Цвета KCD заданы в index.css; инлайновые цвета палитр их перебили бы
+    ensureKcdFonts()
+    clearPalette()
+  } else {
+    applyPalette('content', useContentPalette().value, isDark.value)
+    applyPalette('surface', useSurfacePalette().value, isDark.value)
+  }
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', style === 'kcd' ? (isDark.value ? '#140e08' : '#3b2714') : '#1c1917')
+}
+
+export function setThemeStyle(style: ThemeStyle) {
+  useThemeStyle().value = style
+  applyAll()
 }
 
 export function initThemes() {
   applyAll()
 }
 
+// Выбор палитры возвращает классический стиль: в KCD палитры не действуют
 export function setContentPalette(palette: Palette) {
   useContentPalette().value = palette
-  applyPalette('content', palette, isDark.value)
+  setThemeStyle('classic')
 }
 
 export function setSurfacePalette(palette: Palette) {
   useSurfacePalette().value = palette
-  applyPalette('surface', palette, isDark.value)
+  setThemeStyle('classic')
 }
 
 export function toggleDarkMode() {

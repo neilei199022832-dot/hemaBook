@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import './styles/kcd.css';
+@import './styles/motion.css';
 
 /* Тёмная тема переключается атрибутом data-theme на <html> (см. composables/useTheme.ts) */
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));

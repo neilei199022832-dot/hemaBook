@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useIntersectionObserver, useMediaQuery } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
 import { CircleCheck } from 'lucide-vue-next'
 import { isGuard, type HemaTerm } from '@/models/hema'
@@ -21,11 +22,24 @@ const to = computed(() => ({
 const scene = computed(() => scenes[props.term.id])
 const hovered = ref(false)
 
+// На телефоне наводить нечем: анимация играет, пока карточка почти целиком на экране
+const touch = useMediaQuery('(hover: none)')
+const card = ref<{ $el: HTMLElement }>()
+const inView = ref(false)
+useIntersectionObserver(
+  () => (touch.value ? card.value?.$el : undefined),
+  ([entry]) => (inView.value = (entry?.intersectionRatio ?? 0) >= 0.75),
+  { threshold: [0, 0.75, 1] }
+)
+const active = computed(() => hovered.value || (touch.value && inView.value))
+
 const height = computed(() => (props.term.height ? heightLabels[props.term.height] : null))
 </script>
 
 <template>
   <RouterLink
+    ref="card"
+    v-reveal
     :to="to"
     class="card card-hover group flex flex-col gap-2 p-4"
     @mouseenter="hovered = true"
@@ -34,7 +48,7 @@ const height = computed(() => (props.term.height ? heightLabels[props.term.heigh
     <FencingScene
       v-if="scene"
       :scene="scene"
-      :active="hovered"
+      :active="active"
       compact
       class="-mx-1 -mt-1 aspect-[16/9] overflow-hidden rounded-md bg-surface"
     />

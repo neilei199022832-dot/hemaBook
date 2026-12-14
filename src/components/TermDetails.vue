@@ -120,6 +120,12 @@ function showChain() {
   sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
+/** Отметка «Изучено» с отпечатком: ключ перезапускает анимацию при каждой новой отметке */
+const stampKey = ref(0)
+function toggleLearned() {
+  store.toggleLearned(props.term.id)
+  stampKey.value = store.isLearned(props.term.id) ? stampKey.value + 1 : 0
+}
 </script>
 
 <template>
@@ -137,11 +143,12 @@ function showChain() {
           </div>
         </div>
         <button
-          class="btn border border-border-default"
-          :class="store.isLearned(term.id) ? 'bg-primary-muted text-primary' : 'hover:bg-surface-hover'"
-          @click="store.toggleLearned(term.id)"
+          class="learned-btn btn relative border border-border-default"
+          :class="store.isLearned(term.id) ? 'is-learned bg-primary-muted text-primary' : 'hover:bg-surface-hover'"
+          @click="toggleLearned"
         >
-          <CircleCheck v-if="store.isLearned(term.id)" class="size-4" />
+          <span v-if="stampKey" :key="`burst-${stampKey}`" class="burst" />
+          <CircleCheck v-if="store.isLearned(term.id)" :key="stampKey" class="size-4" :class="stampKey ? 'stamp-in' : ''" />
           <Circle v-else class="size-4" />
           {{ store.isLearned(term.id) ? 'Изучено' : 'Отметить изученным' }}
         </button>
