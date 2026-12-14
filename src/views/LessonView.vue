@@ -24,6 +24,8 @@ const guard = computed(() => term(lesson.value?.guard))
 const attacks = computed(() => (lesson.value?.attacks ?? []).map((id) => term(id)).filter((t): t is HemaTerm => !!t))
 const counterAttack = computed(() => term(lesson.value?.counter?.attack))
 const counterGuard = computed(() => term(lesson.value?.counter?.guard))
+/** Атака стойки урока, на которую отвечает приём (когда ломающий приём неизвестен) */
+const counterAnswers = computed(() => term(lesson.value?.counter?.answers))
 const link = (t: HemaTerm) => ({ name: isGuard(t) ? RouteName.GuardPage : RouteName.TechniquePage, params: { id: t.id } })
 
 // ── Шаги ──
@@ -69,6 +71,18 @@ function useBlock(block: 'theory' | 'check') {
 }
 const theory = useBlock('theory')
 const check = useBlock('check')
+// Сменили школу — другой урок: открыть его шаг и первые неотвеченные вопросы
+watch(
+  () => ls.school,
+  () => {
+    open.value = ls.step
+    theory.idx.value = theory.list.value.findIndex((_, k) => !answers.value[theory.key(k)])
+    check.idx.value = check.list.value.findIndex((_, k) => !answers.value[check.key(k)])
+    if (theory.idx.value < 0) theory.idx.value = Math.max(0, theory.list.value.length - 1)
+    if (check.idx.value < 0) check.idx.value = Math.max(0, check.list.value.length - 1)
+  },
+  { flush: 'post' }
+)
 
 function finish() {
   ls.finish(check.right.value, check.list.value.length)
@@ -90,7 +104,7 @@ const allLearned = computed(() => lessonTerms.value.every((t) => hema.isLearned(
 function markAllLearned() {
   for (const t of lessonTerms.value) if (!hema.isLearned(t.id)) hema.toggleLearned(t.id)
 }
-const todayScore = computed(() => ls.scores[lesson.value?.date ?? ''])
+const todayScore = computed(() => ls.todayScore)
 </script>
 
 <template>
@@ -216,13 +230,25 @@ const todayScore = computed(() => ls.scores[lesson.value?.date ?? ''])
         <section v-else-if="open === 2" key="counter" class="flex flex-col gap-4">
           <div v-if="counterAttack" class="card flex flex-col gap-4 p-4 sm:p-5">
             <div>
-              <div class="text-hint text-xs font-medium tracking-wider uppercase">Ломает {{ guard.name.original }}</div>
+              <div class="text-hint text-xs font-medium tracking-wider uppercase">
+                <template v-if="counterAnswers">Ответ на {{ counterAnswers.name.original }} из {{ guard.name.original }}</template>
+                <template v-else>Ломает {{ guard.name.original }}</template>
+              </div>
               <h2 class="font-serif text-2xl font-semibold sm:text-3xl">{{ counterAttack.name.original }}</h2>
               <div class="text-muted">{{ counterAttack.name.ru }}</div>
             </div>
             <FencingScene v-if="scenes[counterAttack.id]" :scene="scenes[counterAttack.id]" />
             <p>{{ counterAttack.summary }}</p>
-            <p v-if="counterGuard" class="text-muted text-sm leading-relaxed">
+            <p v-if="counterAnswers" class="text-muted text-sm leading-relaxed">
+              Что ломает саму {{ guard.name.original }}, в трактате не сказано, зато известно, как встречают её атаку
+              <RouterLink :to="link(counterAnswers)" class="text-primary hover:underline">{{ counterAnswers.name.original }}</RouterLink>.
+              <template v-if="counterGuard">
+                Противник ждёт её в стойке
+                <RouterLink :to="link(counterGuard)" class="text-primary hover:underline">{{ counterGuard.name.original }}</RouterLink>
+                ({{ counterGuard.name.ru }}) — увидев её, атакуйте из {{ guard.name.original }} осторожнее.
+              </template>
+            </p>
+            <p v-else-if="counterGuard" class="text-muted text-sm leading-relaxed">
               Противник проводит {{ counterAttack.name.original }} из стойки
               <RouterLink :to="link(counterGuard)" class="text-primary hover:underline">{{ counterGuard.name.original }}</RouterLink>
               ({{ counterGuard.name.ru }}). Узнав её, вы заранее понимаете угрозу для {{ guard.name.original }}.
@@ -230,7 +256,8 @@ const todayScore = computed(() => ls.scores[lesson.value?.date ?? ''])
             <RouterLink :to="link(counterAttack)" class="btn btn-ghost self-start border border-border-default">Открыть статью</RouterLink>
           </div>
           <div v-else class="card text-hint p-4 text-sm">
-            Для {{ guard.name.original }} в учебнике не указано, что её ломает. Переходите к биомеханике.
+            Для {{ guard.name.original }} в учебнике не указано ни что её ломает, ни как встречают её атаки. Переходите к
+            биомеханике.
           </div>
           <div v-if="counterGuard" class="flex flex-col gap-2">
             <h3 class="text-sm font-semibold">Стойка противника</h3>

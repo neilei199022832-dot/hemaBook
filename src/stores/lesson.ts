@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { StorageSerializers, useStorage } from '@vueuse/core'
 import { useHemaStore } from '@/stores/hema'
 import { useQuizStatsStore } from '@/stores/quizStats'
-import { buildLesson, todayKey, type DailyLesson, type LearnerModel } from '@/lesson/daily'
+import { buildLesson, LESSON_VERSION, todayKey, type DailyLesson, type LearnerModel } from '@/lesson/daily'
 
 /** Шаги урока: стойка → атаки → противодействие → биомеханика → самопроверка → итог */
 export const LESSON_STEPS = ['guard', 'attacks', 'counter', 'theory', 'check', 'done'] as const
@@ -25,12 +25,36 @@ export const useLessonStore = defineStore('lesson', () => {
   const hema = useHemaStore()
   const quiz = useQuizStatsStore()
 
-  /** Урок на сегодня: строится один раз в день и не меняется до полуночи */
-  // При значении по умолчанию null тип не угадывается — сериализатор указываем явно
-  const lesson = useStorage<DailyLesson | null>('hema-lesson', null, undefined, { serializer: StorageSerializers.object })
-  const progress = useStorage<LessonProgress | null>('hema-lesson-progress', null, undefined, {
+  /**
+   * Урок на сегодня — свой для каждой школы (фильтр в шапке): строится один раз в день и не меняется до полуночи.
+   * Ключ — школа ('all', если показаны все). Серия общая: день засчитывается за урок любой школы.
+   */
+  const lessons = useStorage<Record<string, DailyLesson>>('hema-lessons', {}, undefined, {
     serializer: StorageSerializers.object
   })
+  const progresses = useStorage<Record<string, LessonProgress>>('hema-lesson-progresses', {}, undefined, {
+    serializer: StorageSerializers.object
+  })
+  // Уроки прежнего формата (один на всех) больше не нужны
+  if (typeof localStorage !== 'undefined') {
+    localStorage.removeItem('hema-lesson')
+    localStorage.removeItem('hema-lesson-progress')
+  }
+  const school = computed(() => hema.tradition ?? 'all')
+  const lesson = computed<DailyLesson | null>(() => {
+    const l = lessons.value[school.value]
+    return l?.date === todayKey() ? l : null
+  })
+  const progress = computed<LessonProgress | null>(() => {
+    const p = progresses.value[school.value]
+    return p && p.date === lesson.value?.date ? p : null
+  })
+  function setProgress(p: LessonProgress | null) {
+    const next = { ...progresses.value }
+    if (p) next[school.value] = p
+    else delete next[school.value]
+    progresses.value = next
+  }
   /** Дни, когда урок пройден до конца */
   const doneDays = useStorage<string[]>('hema-lesson-days', [])
   /** Дата → темы урока; по ним уроки не повторяются и строится повторение */
@@ -59,31 +83,43 @@ export const useLessonStore = defineStore('lesson', () => {
   /** Урок на сегодня есть — или строим его (раз в сутки) */
   function ensureToday() {
     const today = todayKey()
-    if (lesson.value?.date === today) return lesson.value
-    const built = buildLesson(learnerModel(), today)
-    lesson.value = built
-    progress.value = built ? { date: today, step: 0, answers: {} } : null
+    // Урок прежней версии генератора, где «Противодействие» ещё впереди, собираем заново
+    const outdated = lesson.value && lesson.value.v !== LESSON_VERSION && step.value <= LESSON_STEPS.indexOf('counter')
+    if (lesson.value && !outdated) return lesson.value
+    // Вчерашние уроки других школ не храним
+    const fresh = Object.fromEntries(Object.entries(lessons.value).filter(([, l]) => l.date === today))
+    const built = buildLesson(learnerModel(), today, school.value === 'all' ? '' : school.value)
+    lessons.value = built ? { ...fresh, [school.value]: built } : fresh
+    progresses.value = Object.fromEntries(Object.entries(progresses.value).filter(([, p]) => p.date === today))
+    setProgress(built ? { date: today, step: 0, answers: {} } : null)
     if (built) {
       const ids = [built.guard, ...built.attacks, built.counter?.attack, built.counter?.guard].filter(Boolean) as string[]
       const kept = Object.fromEntries(Object.entries(recent.value).filter(([d]) => dayDiff(today, d) < RECENT_DAYS))
-      recent.value = { ...kept, [today]: ids }
+      recent.value = { ...kept, [today]: [...new Set([...(kept[today] ?? []), ...ids])] }
     }
     return built
   }
+  // Сменили школу в шапке — сразу урок этой школы
+  watch(school, () => ensureToday())
 
   const step = computed(() => (progress.value?.date === lesson.value?.date ? (progress.value?.step ?? 0) : 0))
+  /** Сегодня пройден урок хоть одной школы — для серии */
   const doneToday = computed(() => doneDays.value.includes(todayKey()))
+  /** Пройден именно этот урок (выбранной школы) */
+  const lessonDone = computed(() => step.value >= LESSON_STEPS.indexOf('done'))
+  const scoreKey = (date: string) => (school.value === 'all' ? date : `${date}:${school.value}`)
+  const todayScore = computed(() => (lesson.value ? scores.value[scoreKey(lesson.value.date)] : undefined))
 
   function setStep(n: number) {
     if (!progress.value) return
-    progress.value = { ...progress.value, step: Math.max(progress.value.step, n) }
+    setProgress({ ...progress.value, step: Math.max(progress.value.step, n) })
   }
   /** Вернуться к уже пройденному шагу можно, но прогресс не откатывается */
   const view = (n: number) => progress.value && n <= progress.value.step
 
   function answer(key: string, ids: string[], kind: string, subject: string, ok: boolean) {
     if (!progress.value || progress.value.answers[key]) return
-    progress.value = { ...progress.value, answers: { ...progress.value.answers, [key]: ids } }
+    setProgress({ ...progress.value, answers: { ...progress.value.answers, [key]: ids } })
     // Общая статистика с самопроверкой: по ней строятся следующие уроки
     quiz.record(kind, subject, ok)
   }
@@ -91,7 +127,7 @@ export const useLessonStore = defineStore('lesson', () => {
   function finish(right: number, total: number) {
     const today = todayKey()
     if (!doneDays.value.includes(today)) doneDays.value = [...doneDays.value, today].slice(-400)
-    scores.value = { ...scores.value, [today]: { right, total } }
+    scores.value = { ...scores.value, [scoreKey(today)]: { right, total } }
     setStep(LESSON_STEPS.indexOf('done'))
   }
 
@@ -132,6 +168,9 @@ export const useLessonStore = defineStore('lesson', () => {
   return {
     lesson,
     progress,
+    school,
+    lessonDone,
+    todayScore,
     doneDays,
     scores,
     step,

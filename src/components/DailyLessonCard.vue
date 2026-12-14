@@ -18,7 +18,7 @@ const attacks = computed(() =>
 )
 const STEPS = LESSON_STEPS.length - 1
 const status = computed(() =>
-  ls.doneToday ? 'Пройден' : ls.step === 0 ? 'Не начат' : `Шаг ${Math.min(ls.step + 1, STEPS)} из ${STEPS}`
+  ls.lessonDone ? 'Пройден' : ls.step === 0 ? 'Не начат' : `Шаг ${Math.min(ls.step + 1, STEPS)} из ${STEPS}`
 )
 </script>
 
@@ -32,9 +32,9 @@ const status = computed(() =>
     <div class="flex items-center gap-4 sm:flex-1">
       <span
         class="flex size-14 shrink-0 items-center justify-center rounded-full"
-        :class="ls.doneToday ? 'lesson-seal' : 'bg-primary-muted text-primary'"
+        :class="ls.lessonDone ? 'lesson-seal' : 'bg-primary-muted text-primary'"
       >
-        <Check v-if="ls.doneToday" class="size-7" />
+        <Check v-if="ls.lessonDone" class="size-7" />
         <ScrollText v-else class="size-7" />
       </span>
       <div class="flex min-w-0 flex-col gap-0.5">
@@ -52,7 +52,7 @@ const status = computed(() =>
         <Flame class="size-5" /> {{ ls.streak }} {{ plural(ls.streak, 'день', 'дня', 'дней') }}
       </span>
       <span class="btn btn-primary">
-        {{ ls.doneToday ? 'Итог' : ls.step ? 'Продолжить' : 'Начать' }}
+        {{ ls.lessonDone ? 'Итог' : ls.step ? 'Продолжить' : 'Начать' }}
         <ArrowRight class="size-4 transition-transform group-hover:translate-x-1" />
       </span>
     </div>

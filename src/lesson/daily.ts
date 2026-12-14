@@ -56,12 +56,18 @@ export interface LessonQuestion {
 }
 
 export interface DailyLesson {
+  /** Версия генератора (у старых уроков нет) */
+  v?: number
   /** Дата урока, YYYY-MM-DD по местному времени */
   date: string
   guard: string
   attacks: string[]
   /** Атака, которая ломает стойку урока, и стойка, из которой её проводят */
-  counter: { attack: string; guard?: string } | null
+  /**
+   * Противодействие: приём, который ломает стойку, и стойка, из которой его проводят.
+   * Если для стойки это неизвестно, — ответ на её атаку: answers — какую атаку стойки он встречает
+   */
+  counter: { attack: string; guard?: string; answers?: string } | null
   theory: LessonQuestion[]
   check: LessonQuestion[]
   /** Почему выбраны эти темы — коротко, для ученика */
@@ -145,6 +151,18 @@ const ATTACK_KINDS: TechniqueKind[] = ['strike', 'masterStrike', 'thrust', 'fein
 
 const sameSchool = (a: HemaTerm, b: HemaTerm) => a.tradition.some((x) => b.tradition.includes(x))
 
+/** Приёмы той же школы, которые работают против одной из атак стойки: приём и атака, на которую он отвечает */
+function answersTo(g: Guard, attackIds: string[], m: LearnerModel) {
+  const out: { t: Technique; attack: Technique }[] = []
+  for (const t of m.techniques) {
+    if (t.kind === 'footwork' || !sameSchool(g, t)) continue
+    const hit = t.counters.find((id) => attackIds.includes(id) && id !== t.id)
+    const attack = hit ? m.getTerm(hit) : undefined
+    if (attack && !isGuard(attack)) out.push({ t, attack })
+  }
+  return out
+}
+
 export function techniquesFrom(g: Guard, techniques: Technique[]) {
   return techniques.filter(
     (t) => t.kind !== 'footwork' && sameSchool(g, t) && (g.techniques.includes(t.id) || t.fromGuards.includes(g.id))
@@ -153,8 +171,12 @@ export function techniquesFrom(g: Guard, techniques: Technique[]) {
 
 // ── Сборка урока ─────────────────────────────────────────────────────
 
-export function buildLesson(m: LearnerModel, date = todayKey()): DailyLesson | null {
-  const rng = makeRng(hashString(`hema-lesson:${date}`))
+/** salt — школа: у каждой школы в один день свой случайный выбор */
+/** Версия генератора: урок старой версии пересобирается, если его шаг «Противодействие» ещё не пройден */
+export const LESSON_VERSION = 2
+
+export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): DailyLesson | null {
+  const rng = makeRng(hashString(`hema-lesson:${date}${salt ? ':' + salt : ''}`))
   const w = (id: string) => weakness(id, m, date) + rng() * 0.6
 
   // 1. Стойка: сама слабая, со слабыми атаками и с известной угрозой
@@ -163,11 +185,13 @@ export function buildLesson(m: LearnerModel, date = todayKey()): DailyLesson | n
       const attacks = techniquesFrom(g, m.techniques).filter((t) => ATTACK_KINDS.includes(t.kind))
       const threats = g.brokenBy.filter((id) => m.getTerm(id))
       if (attacks.length < 2) return null
+      // Нет известной угрозы — годится и известный ответ на её атаку
+      const answerable = !threats.length && answersTo(g, attacks.map((t) => t.id), m).length > 0
       const atkW = attacks.map((t) => w(t.id)).sort((a, b) => b - a)
       const top = atkW.slice(0, 4)
       // В уроке четыре атаки: стойки, из которых их меньше, берутся только если они намного слабее остальных
       const short = 4 - Math.min(attacks.length, 4)
-      const score = w(g.id) + top.reduce((s, x) => s + x, 0) / top.length + (threats.length ? 0.8 : 0) - short * 1.5
+      const score = w(g.id) + top.reduce((s, x) => s + x, 0) / top.length + (threats.length ? 0.8 : answerable ? 0.5 : 0) - short * 1.5
       return { g, score }
     })
     .filter((x): x is { g: Guard; score: number } => !!x)
@@ -188,7 +212,19 @@ export function buildLesson(m: LearnerModel, date = todayKey()): DailyLesson | n
   const breakers = uniq([...guard.brokenBy, ...m.techniques.filter((t) => t.counters.includes(guard.id)).map((t) => t.id)])
     .map((id) => m.getTerm(id))
     .filter((t): t is Technique => !!t && !isGuard(t) && !attacks.some((a) => a.id === t.id))
-  const counterAttack = breakers.sort((a, b) => w(b.id) - w(a.id))[0]
+  let counterAttack: Technique | undefined = breakers.sort((a, b) => w(b.id) - w(a.id))[0]
+  let answers: Technique | undefined
+  if (!counterAttack) {
+    // Ломающий приём не указан (так у стоек Фиоре): берём ответ на атаку стойки — сперва на атаки урока
+    const lessonIds = attacks.map((t) => t.id)
+    const pool = [lessonIds, fromG.map((t) => t.id)].map((ids) => answersTo(guard, ids, m).filter((x) => !lessonIds.includes(x.t.id)))
+    // Предпочитаем приёмы с известной стойкой: в уроке видно, откуда ждать ответа
+    const hasGuard = (t: Technique) => t.fromGuards.length > 0 || m.guards.some((g) => g.techniques.includes(t.id))
+    const score = (t: Technique) => w(t.id) + (hasGuard(t) ? 1.5 : 0)
+    const found = (pool[0].length ? pool[0] : pool[1]).sort((a, b) => score(b.t) - score(a.t))[0]
+    counterAttack = found?.t
+    answers = found?.attack
+  }
   let counter: DailyLesson['counter'] = null
   if (counterAttack) {
     const opp = uniq([
@@ -198,7 +234,7 @@ export function buildLesson(m: LearnerModel, date = todayKey()): DailyLesson | n
       .map((id) => m.getTerm(id))
       .filter((g): g is Guard => !!g && isGuard(g) && g.id !== guard.id)
       .sort((a, b) => w(b.id) - w(a.id))[0]
-    counter = { attack: counterAttack.id, guard: opp?.id }
+    counter = { attack: counterAttack.id, guard: opp?.id, ...(answers ? { answers: answers.id } : {}) }
   }
 
   const lessonTerms = uniq([guard.id, ...attacks.map((t) => t.id), counter?.attack, counter?.guard].filter(Boolean) as string[])
@@ -218,7 +254,7 @@ export function buildLesson(m: LearnerModel, date = todayKey()): DailyLesson | n
         ? `${newCount} ${plural(newCount, 'тема', 'темы', 'тем')} урока ещё не отмечены изученными.`
         : 'Все темы урока уже изучены — это повторение.'
 
-  return { date, guard: guard.id, attacks: attacks.map((t) => t.id), counter, theory, check, reason }
+  return { v: LESSON_VERSION, date, guard: guard.id, attacks: attacks.map((t) => t.id), counter, theory, check, reason }
 }
 
 export const plural = (n: number, one: string, few: string, many: string) => {
@@ -451,7 +487,18 @@ class QuestionBuilder {
 
     // Что ломает стойку урока
     const ca = get(counter?.attack)
-    if (ca) {
+    const answered = get(counter?.answers)
+    if (ca && answered) {
+      // Ответ на атаку стойки: «против чего работает» с правильной атакой стойки
+      out.push({
+        kind: 'counters',
+        subject: ca.id,
+        prompt: `Против чего работает ${ca.name.original}?`,
+        options: this.termOptions(answered, new Set([...(isGuard(ca) ? [] : ca.counters.filter((id) => id !== answered.id)), ca.id])),
+        correct: [answered.id],
+        explain: `${ca.name.original} — ответ на ${answered.name.original}. ${ca.summary}`
+      })
+    } else if (ca) {
       out.push({
         kind: 'brokenBy',
         subject: guard.id,
