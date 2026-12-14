@@ -21,6 +21,7 @@ import { GRIPS } from '@/data/grips'
 import { PRESETS } from '@/combos/presets'
 import { RouteName } from '@/models/RouteName'
 import InstallCard from '@/components/InstallCard.vue'
+import DailyLessonCard from '@/components/DailyLessonCard.vue'
 import { useHemaStore } from '@/stores/hema'
 
 const store = useHemaStore()
@@ -142,6 +143,8 @@ const sections = computed(() => [
         </div>
       </div>
     </section>
+
+    <DailyLessonCard />
 
     <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <RouterLink

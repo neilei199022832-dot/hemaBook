@@ -59,6 +59,12 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default, title: 'Стратегия' }
     },
     {
+      path: '/lesson',
+      name: RouteName.LessonPage,
+      component: () => import('@/views/LessonView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Урок дня' }
+    },
+    {
       path: '/quiz',
       name: RouteName.QuizPage,
       component: () => import('@/views/QuizView.vue'),

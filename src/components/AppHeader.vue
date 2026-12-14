@@ -15,6 +15,7 @@ import {
   Hand,
   House,
   ListOrdered,
+  ScrollText,
   Search,
   Shield,
   Swords,
@@ -39,6 +40,7 @@ const simulator = { to: { name: RouteName.SimulatorPage }, label: 'Эмулят�
 /** Остальные разделы — в меню «Ещё» */
 const more = [
   simulator,
+  { to: { name: RouteName.LessonPage }, label: 'Урок дня', icon: ScrollText },
   { to: { name: RouteName.TrainerPage }, label: 'Тренажёр реакции', icon: Timer },
   { to: { name: RouteName.CameraPage }, label: 'Проверка по камере', icon: Camera },
   { to: { name: RouteName.DistancePage }, label: 'Фазы и дистанция', icon: ArrowLeftRight },

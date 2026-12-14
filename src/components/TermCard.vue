@@ -22,7 +22,8 @@ const to = computed(() => ({
 const scene = computed(() => scenes[props.term.id])
 const hovered = ref(false)
 
-// На телефоне наводить нечем: анимация играет, пока карточка почти целиком на экране
+// В списках карточек много, поэтому на компьютере анимация — только по наведению.
+// На телефоне наводить нечем: играет, пока карточка почти целиком на экране
 const touch = useMediaQuery('(hover: none)')
 const card = ref<{ $el: HTMLElement }>()
 const inView = ref(false)

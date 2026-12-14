@@ -21,7 +21,9 @@ export function useNavIndicator(container: Ref<HTMLElement | undefined>, extra?:
       return
     }
     if (!box.value.visible) animate.value = false
-    box.value = { left: el.offsetLeft, width: el.offsetWidth, visible: true }
+    // Не offsetLeft: пункт может лежать в своей обёртке с position: relative (кнопка «Ещё»)
+    const left = el.getBoundingClientRect().left - root.getBoundingClientRect().left
+    box.value = { left, width: el.offsetWidth, visible: true }
     requestAnimationFrame(() => (animate.value = true))
   }
 

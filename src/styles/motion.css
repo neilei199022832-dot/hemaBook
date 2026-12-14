@@ -158,3 +158,124 @@
     transition: none !important;
   }
 }
+
+/* ---------- Урок дня ---------- */
+
+/* Смена шага и вопроса */
+.step-enter-active {
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.step-leave-active {
+  transition:
+    opacity 0.12s ease-in,
+    transform 0.12s ease-in;
+}
+.step-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.step-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+/* Неверный ответ — короткая дрожь */
+.lesson-shake {
+  animation: lesson-shake 0.4s ease-in-out;
+}
+@keyframes lesson-shake {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+/* Огонёк серии мерцает, как свеча */
+.lesson-flame svg {
+  animation: lesson-flicker 2.4s ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+@keyframes lesson-flicker {
+  0%,
+  100% {
+    transform: scale(1) rotate(0);
+  }
+  30% {
+    transform: scale(1.08, 0.95) rotate(-3deg);
+  }
+  60% {
+    transform: scale(0.96, 1.06) rotate(2deg);
+  }
+}
+
+/* Печать «урок пройден» */
+.lesson-seal {
+  color: var(--content-inverse);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--primary) 70%, white), var(--primary) 60%, var(--primary-hover));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--primary) 25%, transparent),
+    0 6px 18px -6px var(--primary);
+}
+[data-style='kcd'] .lesson-seal {
+  color: #f6e8c8;
+  background: radial-gradient(circle at 35% 30%, #c23a3a, #8a1c1c 55%, #5a0e0e);
+  box-shadow:
+    0 0 0 3px #5a0e0e,
+    0 0 0 6px color-mix(in srgb, #8a1c1c 30%, transparent),
+    0 8px 20px -6px rgb(60 10 10 / 0.6);
+  /* неровный край сургуча */
+  border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-enter-active,
+  .step-leave-active {
+    transition: opacity 0.1s linear;
+  }
+  .step-enter-from,
+  .step-leave-to {
+    transform: none;
+  }
+  .lesson-shake,
+  .lesson-flame svg {
+    animation: none;
+  }
+}
+
+/* ---------- Листание соседних статей: страница въезжает со стороны свайпа ---------- */
+
+html[data-nav-dir] .page-enter-active {
+  transition:
+    opacity 0.25s ease-out,
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+html[data-nav-dir='next'] .page-enter-from {
+  opacity: 0;
+  transform: translateX(48px);
+  filter: none;
+}
+html[data-nav-dir='prev'] .page-enter-from {
+  opacity: 0;
+  transform: translateX(-48px);
+  filter: none;
+}
+html[data-nav-dir='next'] .page-leave-to {
+  opacity: 0;
+  transform: translateX(-32px);
+}
+html[data-nav-dir='prev'] .page-leave-to {
+  opacity: 0;
+  transform: translateX(32px);
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-nav-dir] .page-enter-from,
+  html[data-nav-dir] .page-leave-to {
+    transform: none;
+  }
+}

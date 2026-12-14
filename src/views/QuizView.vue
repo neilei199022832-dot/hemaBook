@@ -20,6 +20,7 @@ import { scenes } from '@/fencing/scenes'
 import { traditionLabels } from '@/utils/labels'
 import { useQuizStatsStore, type KindScore, type TermScore } from '@/stores/quizStats'
 import FencingScene from '@/components/FencingScene.vue'
+import { feedback } from '@/composables/useFeedback'
 import QuizProgressChart from '@/components/QuizProgressChart.vue'
 
 type QType = 'animation' | 'brokenBy' | 'counters' | 'translate' | 'fromGuard'
@@ -229,7 +230,9 @@ function check() {
 /** Ответ идёт в статистику темы — стойки или приёма, о котором вопрос */
 function recordAnswer() {
   const cur = q.value
-  if (cur) stats.record(cur.type, cur.subject.id, isRight(index.value))
+  if (!cur) return
+  stats.record(cur.type, cur.subject.id, isRight(index.value))
+  feedback(isRight(index.value) ? 'right' : 'wrong')
 }
 const choose = (id: string) => (q.value?.multi ? toggle(id) : answer(id))
 const next = () => {

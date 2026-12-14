@@ -1,0 +1,345 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { ArrowRight, BookOpen, Check, CircleCheck, Flame, GraduationCap, ScrollText, Shield, Swords, Trophy, Zap } from 'lucide-vue-next'
+import { useHemaStore } from '@/stores/hema'
+import { LESSON_STEPS, useLessonStore } from '@/stores/lesson'
+import { isGuard, type HemaTerm } from '@/models/hema'
+import { RouteName } from '@/models/RouteName'
+import { scenes } from '@/fencing/scenes'
+import { plural, type LessonQuestion as Q } from '@/lesson/daily'
+import FencingScene from '@/components/FencingScene.vue'
+import TermCard from '@/components/TermCard.vue'
+import LessonQuestion from '@/components/LessonQuestion.vue'
+import { feedback } from '@/composables/useFeedback'
+
+const hema = useHemaStore()
+const ls = useLessonStore()
+// Урок строится при открытии страницы, если на сегодня его ещё нет
+ls.ensureToday()
+const lesson = computed(() => ls.lesson)
+
+const term = (id?: string) => (id ? hema.getTerm(id) : undefined)
+const guard = computed(() => term(lesson.value?.guard))
+const attacks = computed(() => (lesson.value?.attacks ?? []).map((id) => term(id)).filter((t): t is HemaTerm => !!t))
+const counterAttack = computed(() => term(lesson.value?.counter?.attack))
+const counterGuard = computed(() => term(lesson.value?.counter?.guard))
+const link = (t: HemaTerm) => ({ name: isGuard(t) ? RouteName.GuardPage : RouteName.TechniquePage, params: { id: t.id } })
+
+// ── Шаги ──
+const STEP_META = [
+  { label: 'Стойка', icon: Shield },
+  { label: 'Атаки', icon: Swords },
+  { label: 'Противодействие', icon: Zap },
+  { label: 'Биомеханика', icon: BookOpen },
+  { label: 'Самопроверка', icon: GraduationCap }
+]
+const reached = computed(() => ls.step)
+/** Открытый шаг: по умолчанию — дальний достигнутый */
+const open = ref(ls.step)
+watch(reached, (n) => (open.value = n))
+const go = (n: number) => {
+  ls.setStep(n)
+  open.value = n
+  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
+}
+const DONE = LESSON_STEPS.indexOf('done')
+
+// ── Вопросы ──
+const answers = computed(() => ls.progress?.answers ?? {})
+const isRight = (q: Q, given?: string[]) => !!given && given.length === q.correct.length && given.every((id) => q.correct.includes(id))
+
+function useBlock(block: 'theory' | 'check') {
+  const list = computed(() => lesson.value?.[block] ?? [])
+  const key = (i: number) => `${block}:${i}`
+  const firstOpen = () => {
+    const i = list.value.findIndex((_, k) => !answers.value[key(k)])
+    return i < 0 ? list.value.length - 1 : i
+  }
+  const idx = ref(firstOpen())
+  const current = computed(() => list.value[idx.value])
+  const answered = computed(() => !!answers.value[key(idx.value)])
+  const allAnswered = computed(() => list.value.every((_, i) => answers.value[key(i)]))
+  const right = computed(() => list.value.filter((q, i) => isRight(q, answers.value[key(i)])).length)
+  const onAnswer = (ids: string[], ok: boolean) => {
+    const q = current.value
+    if (q) ls.answer(key(idx.value), ids, q.kind, q.subject, ok)
+  }
+  return { list, key, idx, current, answered, allAnswered, right, onAnswer }
+}
+const theory = useBlock('theory')
+const check = useBlock('check')
+
+function finish() {
+  ls.finish(check.right.value, check.list.value.length)
+  feedback('stamp')
+  open.value = DONE
+  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+/** Ошибки урока — для блока «Повторить» */
+const mistakes = computed(() => {
+  const all = [
+    ...theory.list.value.map((q, i) => ({ q, given: answers.value[theory.key(i)] })),
+    ...check.list.value.map((q, i) => ({ q, given: answers.value[check.key(i)] }))
+  ]
+  return all.filter((x) => x.given && !isRight(x.q, x.given)).map((x) => x.q)
+})
+const lessonTerms = computed(() => [guard.value, ...attacks.value, counterAttack.value, counterGuard.value].filter((t): t is HemaTerm => !!t))
+const allLearned = computed(() => lessonTerms.value.every((t) => hema.isLearned(t.id)))
+function markAllLearned() {
+  for (const t of lessonTerms.value) if (!hema.isLearned(t.id)) hema.toggleLearned(t.id)
+}
+const todayScore = computed(() => ls.scores[lesson.value?.date ?? ''])
+</script>
+
+<template>
+  <div class="mx-auto flex max-w-4xl flex-col gap-6">
+    <header class="flex flex-col gap-2">
+      <h1 class="font-serif text-3xl font-semibold sm:text-4xl">Урок дня</h1>
+      <p class="text-muted max-w-3xl text-sm sm:text-base">
+        Каждый день — новая стойка: атаки из неё, чем её ломают, биомеханика и ошибки, затем самопроверка. Темы
+        подбираются по вашим слабым местам: ошибкам в ответах и неизученным приёмам.
+        <template v-if="lesson"> {{ lesson.reason }}</template>
+      </p>
+    </header>
+
+    <!-- Серия -->
+    <section class="card flex flex-wrap items-center gap-x-6 gap-y-3 p-4">
+      <div class="flex items-center gap-3">
+        <span
+          class="flex size-12 items-center justify-center rounded-full"
+          :class="ls.streak ? 'lesson-flame bg-primary-muted text-primary' : 'bg-surface-muted text-content-tertiary'"
+        >
+          <Flame class="size-6" />
+        </span>
+        <div>
+          <div class="text-2xl leading-none font-semibold tabular-nums">
+            {{ ls.streak }} {{ plural(ls.streak, 'день', 'дня', 'дней') }}
+          </div>
+          <div class="text-hint text-xs">
+            {{ ls.doneToday ? 'Сегодня урок пройден' : ls.streak ? 'Пройдите урок, чтобы не прервать серию' : 'Начните серию сегодня' }}
+            · рекорд {{ ls.bestStreak }}
+          </div>
+        </div>
+      </div>
+      <div class="ml-auto flex gap-1.5" aria-label="Последние 7 дней">
+        <div v-for="d in ls.week" :key="d.key" class="flex flex-col items-center gap-1">
+          <span
+            class="flex size-7 items-center justify-center rounded-full border text-[11px]"
+            :class="[
+              d.done ? 'border-primary bg-primary text-content-inverse' : 'border-border-default',
+              d.today && !d.done ? 'border-dashed border-primary' : ''
+            ]"
+          >
+            <Check v-if="d.done" class="size-3.5" />
+          </span>
+          <span class="text-hint text-[10px]">{{ d.day }}</span>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="!lesson || !guard" class="card text-hint p-5 text-sm">
+      Для выбранной школы не нашлось стойки с атаками. Переключите школу в шапке.
+    </div>
+
+    <template v-else>
+      <!-- Шаги -->
+      <nav class="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1" aria-label="Шаги урока">
+        <button
+          v-for="(s, i) in STEP_META"
+          :key="s.label"
+          class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors disabled:cursor-default disabled:opacity-50"
+          :class="
+            open === i
+              ? 'border-primary bg-primary-muted text-primary'
+              : i < reached
+                ? 'border-border-default text-content'
+                : 'border-border-default text-content-tertiary'
+          "
+          :disabled="i > reached"
+          @click="open = i"
+        >
+          <CircleCheck v-if="i < reached" class="size-4 text-primary" />
+          <component :is="s.icon" v-else class="size-4" />
+          {{ s.label }}
+        </button>
+        <button
+          v-if="reached >= DONE"
+          class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm"
+          :class="open === DONE ? 'border-primary bg-primary-muted text-primary' : 'border-border-default'"
+          @click="open = DONE"
+        >
+          <Trophy class="size-4" /> Итог
+        </button>
+      </nav>
+
+      <Transition name="step" mode="out-in">
+        <!-- 1. Стойка -->
+        <section v-if="open === 0" key="guard" class="flex flex-col gap-4">
+          <div class="card flex flex-col gap-4 p-4 sm:p-5">
+            <div>
+              <div class="text-hint text-xs font-medium tracking-wider uppercase">Стойка дня</div>
+              <h2 class="font-serif text-2xl font-semibold sm:text-3xl">{{ guard.name.original }}</h2>
+              <div class="text-muted">{{ guard.name.ru }}</div>
+            </div>
+            <FencingScene v-if="scenes[guard.id]" :scene="scenes[guard.id]" />
+            <p>{{ guard.summary }}</p>
+            <p v-for="(d, i) in guard.description" :key="i" class="text-muted text-sm leading-relaxed">{{ d }}</p>
+            <div v-if="guard.keyPoints?.length">
+              <h3 class="pb-1 text-sm font-semibold">Главное</h3>
+              <ul class="flex list-disc flex-col gap-1 pl-5 text-sm">
+                <li v-for="k in guard.keyPoints" :key="k">{{ k }}</li>
+              </ul>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button class="btn btn-primary" @click="go(1)">Атаки из стойки <ArrowRight class="size-4" /></button>
+              <RouterLink :to="link(guard)" class="btn btn-ghost border border-border-default">Открыть статью</RouterLink>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Четыре атаки -->
+        <section v-else-if="open === 1" key="attacks" class="flex flex-col gap-4">
+          <p class="text-muted text-sm">
+            Из {{ guard.name.original }} естественно выполнять эти {{ attacks.length }}
+            {{ plural(attacks.length, 'приём', 'приёма', 'приёмов') }}. Наведите на карточку или пролистайте до неё на
+            телефоне, чтобы увидеть движение.
+          </p>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <TermCard v-for="t in attacks" :key="t.id" :term="t" />
+          </div>
+          <button class="btn btn-primary self-start" @click="go(2)">Что противостоит стойке <ArrowRight class="size-4" /></button>
+        </section>
+
+        <!-- 3. Противодействие -->
+        <section v-else-if="open === 2" key="counter" class="flex flex-col gap-4">
+          <div v-if="counterAttack" class="card flex flex-col gap-4 p-4 sm:p-5">
+            <div>
+              <div class="text-hint text-xs font-medium tracking-wider uppercase">Ломает {{ guard.name.original }}</div>
+              <h2 class="font-serif text-2xl font-semibold sm:text-3xl">{{ counterAttack.name.original }}</h2>
+              <div class="text-muted">{{ counterAttack.name.ru }}</div>
+            </div>
+            <FencingScene v-if="scenes[counterAttack.id]" :scene="scenes[counterAttack.id]" />
+            <p>{{ counterAttack.summary }}</p>
+            <p v-if="counterGuard" class="text-muted text-sm leading-relaxed">
+              Противник проводит {{ counterAttack.name.original }} из стойки
+              <RouterLink :to="link(counterGuard)" class="text-primary hover:underline">{{ counterGuard.name.original }}</RouterLink>
+              ({{ counterGuard.name.ru }}). Узнав её, вы заранее понимаете угрозу для {{ guard.name.original }}.
+            </p>
+            <RouterLink :to="link(counterAttack)" class="btn btn-ghost self-start border border-border-default">Открыть статью</RouterLink>
+          </div>
+          <div v-else class="card text-hint p-4 text-sm">
+            Для {{ guard.name.original }} в учебнике не указано, что её ломает. Переходите к биомеханике.
+          </div>
+          <div v-if="counterGuard" class="flex flex-col gap-2">
+            <h3 class="text-sm font-semibold">Стойка противника</h3>
+            <div class="grid gap-4 sm:grid-cols-2">
+              <TermCard :term="counterGuard" />
+            </div>
+          </div>
+          <button class="btn btn-primary self-start" @click="go(3)">Биомеханика и ошибки <ArrowRight class="size-4" /></button>
+        </section>
+
+        <!-- 4. Биомеханика и ошибки -->
+        <section v-else-if="open === 3" key="theory" class="flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted">
+              <div class="h-full rounded-full bg-primary transition-all duration-500" :style="{ width: `${((theory.idx.value + (theory.answered.value ? 1 : 0)) / Math.max(1, theory.list.value.length)) * 100}%` }" />
+            </div>
+            <span class="text-hint text-sm tabular-nums">{{ theory.idx.value + 1 }} / {{ theory.list.value.length }}</span>
+          </div>
+          <Transition name="step" mode="out-in">
+            <LessonQuestion
+              v-if="theory.current.value"
+              :key="theory.idx.value"
+              :q="theory.current.value"
+              :given="answers[theory.key(theory.idx.value)]"
+              @answer="theory.onAnswer"
+            />
+          </Transition>
+          <div v-if="theory.answered.value" class="flex flex-wrap gap-2">
+            <button v-if="theory.idx.value + 1 < theory.list.value.length" class="btn btn-primary" @click="theory.idx.value++">
+              Дальше <ArrowRight class="size-4" />
+            </button>
+            <button v-else class="btn btn-primary" @click="go(4)">К самопроверке <ArrowRight class="size-4" /></button>
+            <RouterLink v-if="term(theory.current.value?.subject)" :to="link(term(theory.current.value!.subject)!)" class="btn btn-ghost border border-border-default">
+              Открыть статью
+            </RouterLink>
+          </div>
+          <button v-if="!theory.list.value.length" class="btn btn-primary self-start" @click="go(4)">
+            К самопроверке <ArrowRight class="size-4" />
+          </button>
+        </section>
+
+        <!-- 5. Самопроверка -->
+        <section v-else-if="open === 4" key="check" class="flex flex-col gap-4">
+          <div class="flex items-center gap-3">
+            <div class="h-2 flex-1 overflow-hidden rounded-full bg-surface-muted">
+              <div class="h-full rounded-full bg-primary transition-all duration-500" :style="{ width: `${((check.idx.value + (check.answered.value ? 1 : 0)) / Math.max(1, check.list.value.length)) * 100}%` }" />
+            </div>
+            <span class="text-hint text-sm tabular-nums">{{ check.idx.value + 1 }} / {{ check.list.value.length }}</span>
+          </div>
+          <Transition name="step" mode="out-in">
+            <LessonQuestion
+              v-if="check.current.value"
+              :key="check.idx.value"
+              :q="check.current.value"
+              :given="answers[check.key(check.idx.value)]"
+              @answer="check.onAnswer"
+            />
+          </Transition>
+          <div v-if="check.answered.value" class="flex flex-wrap gap-2">
+            <button v-if="check.idx.value + 1 < check.list.value.length" class="btn btn-primary" @click="check.idx.value++">
+              Дальше <ArrowRight class="size-4" />
+            </button>
+            <button v-else-if="reached < DONE" class="btn btn-primary" @click="finish">Завершить урок <Trophy class="size-4" /></button>
+            <button v-else class="btn btn-primary" @click="open = DONE">К итогу <ArrowRight class="size-4" /></button>
+          </div>
+        </section>
+
+        <!-- Итог -->
+        <section v-else key="done" class="flex flex-col gap-4">
+          <div class="card flex flex-col items-center gap-3 p-6 text-center">
+            <div class="lesson-seal stamp-in flex size-24 items-center justify-center rounded-full">
+              <ScrollText class="size-10" />
+            </div>
+            <h2 class="font-serif text-2xl font-semibold">Урок пройден</h2>
+            <p v-if="todayScore" class="text-muted">
+              Самопроверка: <b class="text-content">{{ todayScore.right }} из {{ todayScore.total }}</b>
+            </p>
+            <p class="lesson-flame-text flex items-center gap-1.5 text-lg font-semibold text-primary">
+              <Flame class="size-5" /> {{ ls.streak }} {{ plural(ls.streak, 'день', 'дня', 'дней') }} подряд
+            </p>
+            <p class="text-hint text-sm">Новый урок появится завтра — с учётом сегодняшних ошибок.</p>
+          </div>
+
+          <div v-if="mistakes.length" class="card flex flex-col gap-2 p-4">
+            <h3 class="text-sm font-semibold">Повторить</h3>
+            <ul class="flex flex-col gap-1.5 text-sm">
+              <li v-for="(q, i) in mistakes" :key="i">
+                <span class="text-hint">{{ q.prompt }}</span>
+                →
+                <RouterLink v-if="term(q.subject)" :to="link(term(q.subject)!)" class="text-primary hover:underline">
+                  {{ term(q.subject)!.name.original }}
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button v-if="!allLearned" class="btn btn-primary" @click="markAllLearned">
+              <CircleCheck class="size-4" /> Отметить темы урока изученными
+            </button>
+            <span v-else class="btn pointer-events-none border border-border-default text-primary">
+              <CircleCheck class="size-4" /> Темы урока изучены
+            </span>
+            <RouterLink :to="{ name: RouteName.QuizPage }" class="btn btn-ghost border border-border-default">
+              <GraduationCap class="size-4" /> Большая самопроверка
+            </RouterLink>
+          </div>
+        </section>
+      </Transition>
+    </template>
+  </div>
+</template>

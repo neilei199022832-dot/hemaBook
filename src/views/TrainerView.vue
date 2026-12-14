@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { feedback } from '@/composables/useFeedback'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { onKeyStroke, useStorage } from '@vueuse/core'
 import { Bell, Pause, Play, Square, Timer, Volume2, Zap } from 'lucide-vue-next'
@@ -156,6 +157,8 @@ function call() {
   const gap = rand(s.minGap, s.maxGap)
   nextAt = clock.value + (s.mode === 'react' ? Math.max(gap, s.reveal + 1.2) : gap)
   beep(980, 90)
+  // Вибрация — чтобы команду почувствовать, даже если телефон в кармане
+  feedback('command', { sound: false })
   say(s.mode === 'react' ? `Противник: ${spoken(t)}` : isGuard(t) ? `Стойка ${spoken(t)}` : spoken(t))
 }
 

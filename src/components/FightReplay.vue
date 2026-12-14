@@ -4,6 +4,7 @@ import { Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-vue-next'
 import type { ReplayMark, Scene } from '@/fencing/types'
 import { samplePose, timeOfFrame } from '@/fencing/timeline'
 import SceneView from '@/components/SceneView.vue'
+import { feedback } from '@/composables/useFeedback'
 
 const props = defineProps<{ scene: Scene; marks: ReplayMark[] }>()
 
@@ -77,25 +78,28 @@ function jump(delta: number) {
 
 // ── Шкала: клик и перетаскивание ──
 const bar = ref<HTMLElement | null>(null)
-let dragging = false
+const dragging = ref(false)
 let wasPlaying = false
 function seekFromEvent(e: PointerEvent) {
   const r = bar.value!.getBoundingClientRect()
+  const before = currentMove.value
   seek(((e.clientX - r.left) / r.width) * end.value)
+  // Переход через отметку хода — короткий щелчок вибрации
+  if (currentMove.value !== before) feedback('tap')
 }
 function onBarDown(e: PointerEvent) {
-  dragging = true
+  dragging.value = true
   wasPlaying = playing.value
   pause()
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   seekFromEvent(e)
 }
 function onBarMove(e: PointerEvent) {
-  if (dragging) seekFromEvent(e)
+  if (dragging.value) seekFromEvent(e)
 }
 function onBarUp() {
-  if (!dragging) return
-  dragging = false
+  if (!dragging.value) return
+  dragging.value = false
   if (wasPlaying) play()
 }
 
@@ -124,7 +128,7 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
     <!-- Шкала времени с отметками ходов -->
     <div
       ref="bar"
-      class="relative h-6 cursor-pointer touch-none"
+      class="group relative h-9 cursor-pointer touch-none select-none"
       role="slider"
       :aria-valuemin="0"
       :aria-valuemax="end"
@@ -148,7 +152,8 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
         :style="{ left: `${(t / end) * 100}%` }"
       />
       <div
-        class="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-elevated bg-primary shadow"
+        class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-elevated bg-primary shadow transition-[width,height] duration-150"
+        :class="dragging ? 'size-6' : 'size-4 group-hover:size-5'"
         :style="{ left: `${(time / end) * 100}%` }"
       />
     </div>

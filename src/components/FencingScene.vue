@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { useIntersectionObserver, useMediaQuery } from '@vueuse/core'
+import { sceneAutoplay } from '@/stores/settings'
 import { Activity, ChevronLeft, ChevronRight, Pause, Play, Snail, Spline } from 'lucide-vue-next'
 import { segmentsOf } from '@/fencing/timeline'
 import { frontWeight } from '@/fencing/mistakes'
@@ -8,6 +9,7 @@ import { CHAIN_LABEL, CHAIN_PARTS, chainAt } from '@/fencing/chain'
 import type { Scene } from '@/fencing/types'
 import { samplePose } from '@/fencing/timeline'
 import SceneView from '@/components/SceneView.vue'
+import { feedback } from '@/composables/useFeedback'
 import { timeOfFrame } from '@/fencing/timeline'
 
 const props = withDefaults(
@@ -42,7 +44,22 @@ const touch = useMediaQuery('(hover: none)')
 const hovered = ref(false)
 const tapped = ref(props.autoplay)
 const slow = ref(false)
-const playing = computed(() => props.active ?? (hovered.value || tapped.value))
+/** Сцена видна на экране — при включённом автопроигрывании она играет сама */
+const box = ref<HTMLElement>()
+const visible = ref(false)
+useIntersectionObserver(
+  () => (props.active === undefined ? box.value : undefined),
+  ([e]) => (visible.value = (e?.intersectionRatio ?? 0) >= 0.5),
+  { threshold: [0, 0.5, 1] }
+)
+/** Пауза, поставленная пользователем: держится и при наведении, и при автопроигрывании */
+const paused = ref(false)
+const playing = computed(
+  () => props.active ?? (!paused.value && (hovered.value || tapped.value || (sceneAutoplay.value && visible.value)))
+)
+watch(tapped, (on) => on && (paused.value = false))
+/** Кадр удерживается пальцем на шкале времени (или оставлен там после перемотки) */
+const held = ref(false)
 
 const posterTime = computed(() => timeOfFrame(props.scene, props.scene.poster ?? 0))
 /** Конец однократного проигрывания: последний кадр плюс его выдержка */
@@ -57,6 +74,7 @@ let raf = 0
 let keepTime = false
 let last = 0
 const tick = (now: number) => {
+  if (held.value) return
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
   time.value += dt * (slow.value ? 0.4 : 1)
@@ -78,7 +96,7 @@ const tick = (now: number) => {
 const stepEnd = ref<number | null>(null)
 const stepMode = computed(() => stepEnd.value !== null)
 /** Показывать анимацию, а не постер */
-const shown = computed(() => playing.value || stepMode.value)
+const shown = computed(() => playing.value || stepMode.value || held.value)
 
 function startRaf() {
   cancelAnimationFrame(raf)
@@ -95,6 +113,15 @@ function playStep(i: number) {
 }
 /** Играть / пауза; из режима действия — продолжить весь цикл с текущего места */
 function togglePlay() {
+  // После перемотки — продолжить с выбранного места
+  if (held.value) {
+    held.value = false
+    stepEnd.value = null
+    if (playing.value) return startRaf()
+    keepTime = true
+    tapped.value = true
+    return
+  }
   if (stepMode.value) {
     stepEnd.value = null
     keepTime = true
@@ -102,7 +129,13 @@ function togglePlay() {
     startRaf()
     return
   }
-  tapped.value = !tapped.value
+  if (playing.value) {
+    tapped.value = false
+    paused.value = true
+  } else {
+    paused.value = false
+    tapped.value = true
+  }
 }
 
 watch(
@@ -178,12 +211,52 @@ function stepBy(d: number) {
   playStep(steps.value[n].i)
 }
 
+// ── Шкала времени: перемотка пальцем или мышью ──
+const total = computed(() => onceEnd.value)
+const progress = computed(() => {
+  const t = ((time.value % total.value) + total.value) % total.value
+  return props.once ? Math.min(1, time.value / total.value) : t / total.value
+})
+/** Отметки шагов с подписями */
+const ticks = computed(() => steps.value.map((s) => timeOfFrame(props.scene, s.i) / total.value))
+const scrubBar = ref<HTMLElement | null>(null)
+const scrubbing = ref(false)
+function scrubTo(e: PointerEvent) {
+  const r = scrubBar.value!.getBoundingClientRect()
+  const k = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+  const before = samplePose(props.scene, time.value).frame
+  time.value = k * total.value
+  // Лёгкий щелчок вибрации при переходе через кадр
+  if (samplePose(props.scene, time.value).frame !== before) feedback('tap')
+}
+function onScrubDown(e: PointerEvent) {
+  scrubbing.value = true
+  held.value = true
+  stepEnd.value = null
+  cancelAnimationFrame(raf)
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  scrubTo(e)
+}
+function onScrubMove(e: PointerEvent) {
+  if (scrubbing.value) scrubTo(e)
+}
+function onScrubUp() {
+  if (!scrubbing.value) return
+  scrubbing.value = false
+  // Сцена, которая и так играет (эмулятор, наведение), продолжает с выбранного места; остальные ждут «Играть»
+  if (playing.value) {
+    held.value = false
+    startRaf()
+  }
+}
+
 defineExpose({ slow })
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
     <div
+      ref="box"
       class="relative cursor-pointer select-none"
       :class="compact ? 'h-full' : 'aspect-[16/9]'"
       @mouseenter="hovered = true"
@@ -225,6 +298,37 @@ defineExpose({ slow })
       >
         <Play class="size-3" /> {{ touch ? 'нажмите' : compact ? 'наведите' : 'наведите или нажмите' }}
       </div>
+    </div>
+
+    <!-- Шкала времени: ведите пальцем, чтобы перемотать -->
+    <div
+      v-if="!compact"
+      ref="scrubBar"
+      class="group relative -my-1 h-7 cursor-pointer touch-none select-none"
+      role="slider"
+      aria-label="Перемотка анимации"
+      :aria-valuemin="0"
+      :aria-valuemax="100"
+      :aria-valuenow="Math.round(progress * 100)"
+      title="Ведите, чтобы перемотать"
+      @pointerdown="onScrubDown"
+      @pointermove="onScrubMove"
+      @pointerup="onScrubUp"
+      @pointercancel="onScrubUp"
+    >
+      <div class="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-surface-muted" />
+      <div class="absolute top-1/2 left-0 h-1 -translate-y-1/2 rounded-full bg-primary/70" :style="{ width: `${progress * 100}%` }" />
+      <div
+        v-for="(k, i) in ticks"
+        :key="i"
+        class="absolute top-1/2 h-2.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-content-tertiary/60"
+        :style="{ left: `${k * 100}%` }"
+      />
+      <div
+        class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-elevated bg-primary shadow transition-[width,height] duration-150"
+        :class="scrubbing ? 'size-5' : 'size-3.5 group-hover:size-4'"
+        :style="{ left: `${progress * 100}%` }"
+      />
     </div>
 
     <!-- Распределение веса между ногами -->
@@ -279,9 +383,9 @@ defineExpose({ slow })
           </button>
         </div>
         <button class="btn-ghost border border-border-default px-3 py-1.5 text-sm" @click="togglePlay">
-          <Pause v-if="tapped && !stepMode" class="size-4" />
+          <Pause v-if="playing && !stepMode && !held" class="size-4" />
           <Play v-else class="size-4" />
-          {{ tapped && !stepMode ? 'Пауза' : 'Играть' }}
+          {{ playing && !stepMode && !held ? 'Пауза' : 'Играть' }}
         </button>
         <button
           class="btn border border-border-default px-3 py-1.5 text-sm"

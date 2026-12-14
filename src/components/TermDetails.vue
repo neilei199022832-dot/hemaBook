@@ -7,6 +7,9 @@ import type { HemaTerm } from '@/models/hema'
 import { useHemaStore } from '@/stores/hema'
 import { traditionLabels } from '@/utils/labels'
 import TermChip from '@/components/TermChip.vue'
+import { feedback } from '@/composables/useFeedback'
+import { useSwipeNav } from '@/composables/useSwipeNav'
+import TermPager from '@/components/TermPager.vue'
 import GripChip from '@/components/GripChip.vue'
 import FencingScene from '@/components/FencingScene.vue'
 import { GUARD_POSE, detectOppGuard, guardChoice, sceneFor, withOppGuard } from '@/fencing/variants'
@@ -120,16 +123,26 @@ function showChain() {
   sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
+// Свайп по статье — к соседней стойке или приёму
+const articleEl = ref<HTMLElement>()
+const pager = ref<InstanceType<typeof TermPager>>()
+useSwipeNav(
+  articleEl,
+  () => pager.value?.go('prev'),
+  () => pager.value?.go('next')
+)
+
 /** Отметка «Изучено» с отпечатком: ключ перезапускает анимацию при каждой новой отметке */
 const stampKey = ref(0)
 function toggleLearned() {
   store.toggleLearned(props.term.id)
   stampKey.value = store.isLearned(props.term.id) ? stampKey.value + 1 : 0
+  if (stampKey.value) feedback('stamp')
 }
 </script>
 
 <template>
-  <article class="flex flex-col gap-8">
+  <article ref="articleEl" class="flex flex-col gap-8">
     <header class="flex flex-col gap-3">
       <div class="text-sm font-medium uppercase tracking-wider text-primary">{{ label }}</div>
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -239,17 +252,24 @@ function toggleLearned() {
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="text-hint mr-1 text-sm">Вариант:</span>
               <button
-                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
-                :class="!mistake ? 'border-transparent bg-emerald-600 text-white' : 'border-border-default hover:border-border-focus'"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm"
+                :class="!mistake ? 'border-emerald-600 bg-emerald-600 !text-white' : 'border-border-default hover:border-border-focus'"
+                :aria-pressed="!mistake"
                 @click="pickMistake(null)"
               >
                 <CircleCheck class="size-3.5" /> Правильно
               </button>
+              <!-- Без анимации цвета текста: иначе, пока перестраивается сцена, кнопка на миг становится красной без текста -->
               <button
                 v-for="m in term.biomech.mistakes"
                 :key="m.label"
-                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm transition-colors"
-                :class="mistake?.label === m.label ? 'border-transparent bg-red-600 text-white' : 'border-border-default hover:border-red-500/60 hover:text-red-600'"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm"
+                :class="
+                  mistake?.label === m.label
+                    ? 'border-red-600 bg-red-600 !text-white'
+                    : 'border-border-default hover:border-red-500/70 hover:bg-red-500/10'
+                "
+                :aria-pressed="mistake?.label === m.label"
                 @click="pickMistake(m)"
               >
                 <CircleX class="size-3.5" /> {{ m.label }}
@@ -409,5 +429,6 @@ function toggleLearned() {
         </section>
       </aside>
     </div>
+    <TermPager ref="pager" :term="term" />
   </article>
 </template>

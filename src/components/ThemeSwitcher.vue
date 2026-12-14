@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { Moon, Sun, Palette as PaletteIcon } from 'lucide-vue-next'
+import { Moon, Sun, Palette as PaletteIcon, PlayCircle, Vibrate, Volume2 } from 'lucide-vue-next'
+import { sceneAutoplay } from '@/stores/settings'
+import { canVibrate, feedback, soundOn, vibrationOn } from '@/composables/useFeedback'
 import {
   isDark,
   paletteOptions,
@@ -33,7 +35,7 @@ const themeStyle = useThemeStyle()
 
     <Popover>
       <template #trigger>
-        <button class="btn-ghost rounded-full p-1.5 sm:p-2 " title="Палитра" aria-label="Палитра">
+        <button class="btn-ghost rounded-full p-1.5 sm:p-2 " title="Оформление и звук" aria-label="Оформление и звук">
           <PaletteIcon class="size-5" />
         </button>
       </template>
@@ -78,6 +80,24 @@ const themeStyle = useThemeStyle()
               @click="layer === 'content' ? setContentPalette(p.value) : setSurfacePalette(p.value)"
             />
           </div>
+        </div>
+        <div class="flex flex-col gap-1 border-t border-border-default pt-2">
+          <div class="text-hint px-1 text-xs">Анимация и отклик</div>
+          <label class="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1 text-sm hover:bg-surface-hover">
+            <span class="flex items-center gap-2"><PlayCircle class="size-4 text-primary" /> Автопроигрывание</span>
+            <input v-model="sceneAutoplay" type="checkbox" class="size-4 cursor-pointer accent-[var(--color-primary)]" />
+          </label>
+          <label class="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1 text-sm hover:bg-surface-hover">
+            <span class="flex items-center gap-2"><Volume2 class="size-4 text-primary" /> Звуки</span>
+            <input v-model="soundOn" type="checkbox" class="size-4 cursor-pointer accent-[var(--color-primary)]" @change="soundOn && feedback('command')" />
+          </label>
+          <label
+            v-if="canVibrate"
+            class="flex cursor-pointer items-center justify-between gap-2 rounded-md px-1 py-1 text-sm hover:bg-surface-hover"
+          >
+            <span class="flex items-center gap-2"><Vibrate class="size-4 text-primary" /> Вибрация</span>
+            <input v-model="vibrationOn" type="checkbox" class="size-4 cursor-pointer accent-[var(--color-primary)]" @change="vibrationOn && feedback('right', { sound: false })" />
+          </label>
         </div>
       </div>
     </Popover>
