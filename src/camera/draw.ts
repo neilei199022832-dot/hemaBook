@@ -1,17 +1,19 @@
 import { BONES, P, jointAngle, type Lm } from './analyze'
+import { gripPoint, type Blade } from './blade'
 
 /** Цвет угла в локте: зелёный — прямая рука, жёлтый — почти, красный — согнута */
 export const angleColor = (deg: number) => (deg >= 155 ? '#22c55e' : deg >= 140 ? '#eab308' : '#ef4444')
 
 /**
  * Скелет поверх кадра. img — точки в долях кадра, world — в метрах (для углов).
- * Холст уже нужного размера. angles — готовые углы локтей (иначе считаются по точкам).
+ * Холст уже нужного размера. angles — готовые углы локтей (не заданы — считаются по точкам, null — не показывать).
+ * blade — найденный клинок.
  */
 export function drawSkeleton(
   ctx: CanvasRenderingContext2D,
   img: Lm[],
   world: Lm[] | null,
-  opts: { dim?: boolean; mirror?: boolean; angles?: { l: number; r: number } } = {}
+  opts: { dim?: boolean; mirror?: boolean; angles?: { l: number; r: number } | null; blade?: Blade | null } = {}
 ) {
   const { width: w, height: h } = ctx.canvas
   const s = Math.max(2, Math.min(w, h) / 160)
@@ -40,13 +42,25 @@ export function drawSkeleton(
     ctx.stroke()
     ctx.shadowBlur = 0
   }
+  if (opts.blade) {
+    const g = gripPoint(img)
+    const [x, y] = pt({ x: g.x, y: g.y, z: 0 })
+    const rad = (opts.blade.angle * Math.PI) / 180
+    const long = Math.abs(img[P.lAnkle].y - img[P.lShoulder].y) * h * 0.66
+    ctx.strokeStyle = 'rgba(251,191,36,0.9)'
+    ctx.lineWidth = s * 1.3
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + Math.cos(rad) * long * (opts.mirror ? -1 : 1), y - Math.sin(rad) * long)
+    ctx.stroke()
+  }
   // Локти — с цветом по углу
   const elbows: [number, number, number][] = [
     [P.lShoulder, P.lElbow, P.lWrist],
     [P.rShoulder, P.rElbow, P.rWrist]
   ]
   elbows.forEach(([a, b, c], k) => {
-    if (!img[b] || !seen(img[b])) return
+    if (opts.angles === null || !img[b] || !seen(img[b])) return
     const deg = opts.angles ? (k ? opts.angles.r : opts.angles.l) : jointAngle((world ?? img)[a], (world ?? img)[b], (world ?? img)[c])
     const [x, y] = pt(img[b])
     ctx.fillStyle = angleColor(deg)

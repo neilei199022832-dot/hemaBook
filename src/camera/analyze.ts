@@ -82,34 +82,10 @@ export interface FrameMetrics {
   lean: number
   /** Вытянутость рук: расстояние плечи → кисти / длина руки (1 — прямая рука) */
   reach: number
-  /**
-   * Вынос кистей вперёд от плеч по направлению взгляда, в длинах руки (по 3D-точкам,
-   * поэтому не зависит от того, где стоит камера). В Vom Tag ≈0,1, в Pflug ≈0,4,
-   * в конце укола или удара ≈0,8–0,9; позади корпуса — отрицательный.
-   * В отличие от reach, растёт и при уколе из Pflug: там кисти уже далеко от плеч, но внизу.
-   */
-  ext: number
   /** Кисти (середина между запястьями) в кадре, «квадратные» единицы */
   hands: [number, number]
   /** Рост в кадре (плечи → лодыжки) в тех же единицах — масштаб для скоростей и шага */
   scale: number
-  /** Кисти относительно тела, в единицах роста: */
-  /** выше плеч (+) или ниже (−) */
-  up: number
-  /** выше носа (+) или ниже (−) */
-  headUp: number
-  /** впереди плеч (+) или позади (−), по направлению взгляда */
-  fwd: number
-  /** выше середины таза (+) или ниже (−) */
-  hipUp: number
-  /**
-   * Направление рукояти по кистям, градусы: от левой кисти (у навершия) к правой (у крестовины)
-   * для правши. 0 — вперёд, 90 — вверх, −90 — вниз. Меча камера не видит, но обе руки
-   * держат рукоять, и линия между ними идёт вдоль клинка.
-   */
-  blade: number
-  /** Расстояние между кистями в единицах роста: если кисти слились, направление ненадёжно */
-  handsGap: number
   /** Таз по горизонтали в кадре — для шага (делить на scale) */
   hipX: number
   /** Ширина стойки в единицах роста */
@@ -155,29 +131,7 @@ export function frameMetrics(f: PoseFrame): FrameMetrics | null {
   const A = avg2(sq(im[P.lAnkle], a), sq(im[P.rAnkle], a))
   const Hp = avg2(sq(im[P.lHip], a), sq(im[P.rHip], a))
   const W = avg2(sq(im[P.lWrist], a), sq(im[P.rWrist], a))
-  const N = sq(im[P.nose], a)
-  const L = sq(im[P.lWrist], a)
-  const R = sq(im[P.rWrist], a)
   const H = Math.hypot(S[0] - A[0], S[1] - A[1]) || 1
-  // Куда смотрит человек: нос впереди ушей
-  const ears = avg2(sq(im[P.lEar], a), sq(im[P.rEar], a))
-  const facing = N[0] - ears[0] >= 0 ? 1 : -1
-  // Вперёд в 3D: от середины ушей к носу по горизонтали (оси мировых точек — как у кадра, y вниз).
-  // Если голова повёрнута так, что направление не понять, — вдоль кадра, как по картинке
-  const earsW = mid(v(w[P.lEar]), v(w[P.rEar]))
-  let fx = w[P.nose].x - earsW[0]
-  let fz = w[P.nose].z - earsW[2]
-  const fl = Math.hypot(fx, fz)
-  if (fl < 0.02) {
-    fx = facing
-    fz = 0
-  } else {
-    fx /= fl
-    fz /= fl
-  }
-  const toHands = sub(wrists, shoulders)
-  const ext = arm ? (toHands[0] * fx + toHands[2] * fz) / arm : 0
-
   // Сбоку плечи почти накладываются: тогда угол по картинке точнее, чем 3D-оценка модели
   const torsoLen = Math.hypot(S[0] - Hp[0], S[1] - Hp[1]) || 1
   const side = Math.abs(sq(im[P.lShoulder], a)[0] - sq(im[P.rShoulder], a)[0]) < torsoLen * 0.45
@@ -193,15 +147,8 @@ export function frameMetrics(f: PoseFrame): FrameMetrics | null {
     side,
     lean,
     reach,
-    ext,
     hands: [W[0], W[1]],
     scale: H,
-    up: (S[1] - W[1]) / H,
-    headUp: (N[1] - W[1]) / H,
-    fwd: (facing * (W[0] - S[0])) / H,
-    hipUp: (Hp[1] - W[1]) / H,
-    blade: Math.atan2(-(R[1] - L[1]), facing * (R[0] - L[0])) * DEG,
-    handsGap: Math.hypot(R[0] - L[0], R[1] - L[1]) / H,
     hipX: Hp[0],
     stance: Math.abs(sq(im[P.lAnkle], a)[0] - sq(im[P.rAnkle], a)[0]) / H,
     leftFootRight: im[P.lAnkle].x > im[P.rAnkle].x
@@ -230,27 +177,13 @@ export interface StrikeAnalysis {
   checks: Check[]
 }
 
-/**
- * Наименьшая пиковая скорость кистей для удара, ростов в секунду (по сглаженным кадрам).
- * Укол короче удара: кисти проходят ~0,4 м, а не дугу в метр, поэтому порог невысокий.
- */
-export const STRIKE_SPEED = 0.85
-/** Насколько далеко вперёд должны уйти кисти в момент удара, в длинах руки */
-export const STRIKE_EXT = 0.55
-
-/** Скользящее среднее по 3 кадрам */
-const smooth = (xs: number[]) => xs.map((_, i) => (xs[Math.max(0, i - 1)] + xs[i] + xs[Math.min(xs.length - 1, i + 1)]) / 3)
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b)
   return s.length ? s[Math.floor(s.length / 2)] : 0
 }
 
-/**
- * Разбор записи одного удара.
- * Момент удара — наибольшая вытянутость рук рядом с пиком скорости кистей.
- */
 /** Сглаживание точек по трём соседним кадрам: модель слегка «дрожит» от кадра к кадру */
-export function smoothFrames(frames: PoseFrame[]): PoseFrame[] {
+function smoothFrames(frames: PoseFrame[]): PoseFrame[] {
   const avg = (ls: Lm[][], k: number): Lm => {
     const n = ls.length
     return {
@@ -270,7 +203,11 @@ export function smoothFrames(frames: PoseFrame[]): PoseFrame[] {
   })
 }
 
-export function analyzeStrike(frames: PoseFrame[]): StrikeAnalysis {
+/**
+ * Разбор записи одного удара: локти, шаг, наклон в момент, когда руки дошли.
+ * moment — начало и конец движения рук, их находит MoveTracker.
+ */
+export function analyzeStrike(frames: PoseFrame[], moment: { start: number; end: number } | null): StrikeAnalysis {
   const metrics = smoothFrames(frames)
     .map(frameMetrics)
     .filter((m): m is FrameMetrics => !!m)
@@ -279,68 +216,33 @@ export function analyzeStrike(frames: PoseFrame[]): StrikeAnalysis {
 
   // Один масштаб на всю запись: если делить каждый кадр на свой рост, координаты «дрожат»
   const scale = median(metrics.map((m) => m.scale)) || 1
-  // Скорость кистей, роста в секунду
-  const speed = smooth(
-    metrics.map((m, i) => {
-      if (!i) return 0
-      const p = metrics[i - 1]
-      const dt = m.t - p.t || 1 / 30
-      return Math.hypot(m.hands[0] - p.hands[0], m.hands[1] - p.hands[1]) / dt / scale
-    })
-  )
-  let peak = 0
-  speed.forEach((s, i) => (s > speed[peak] ? (peak = i) : 0))
-  if (speed[peak] < STRIKE_SPEED) return none('Не нашёл удара: руки двигались слишком медленно. Ударьте в полную силу.')
-
-  // Удар и укол посылают кисти вперёд от плеч. Момент удара — самый дальний вынос,
-  // к которому кисти быстро пришли из позиции ближе к телу.
-  // Смотрим именно вынос вперёд, а не расстояние от плеч: в Pflug кисти у пояса уже далеко
-  // от плеч, и при уколе из него это расстояние почти не меняется.
-  // Смена стойки (Vom Tag → Pflug, Ochs → Pflug) кисти вперёд не выносит — её не считаем.
-  const ext = smooth(metrics.map((m) => m.ext))
-  const rise = (i: number) => {
-    let low = ext[i]
-    for (let k = i; k >= 0 && metrics[i].t - metrics[k].t <= 0.7; k--) low = Math.min(low, ext[k])
-    return ext[i] - low
-  }
-  let best = -1
-  metrics.forEach((_, i) => {
-    if (ext[i] >= STRIKE_EXT && rise(i) >= 0.22 && (best < 0 || ext[i] > ext[best])) best = i
-  })
-  if (best < 0)
-    return none('Не нашёл удара: кисти не ушли вперёд. Начните из стойки и ударьте или уколите до конца, на прямых руках.')
-  // Момент удара — первый кадр после начала выноса, где вынос почти максимален: руки «дошли».
-  // Максимум из-за дрожания точек может оказаться в любом месте фиксации, поэтому идём
-  // не назад от него, а вперёд от нижней точки перед выносом
-  let lo = best
-  for (let k = best; k >= 0 && metrics[best].t - metrics[k].t <= 0.7; k--) if (ext[k] < ext[lo]) lo = k
-  let hit = best
-  for (let i = lo; i <= best; i++) {
-    if (ext[i] >= ext[best] - 0.04) {
-      hit = i
-      break
-    }
-  }
-  peak = metrics.reduce((pk, m, i) => (m.t <= metrics[hit].t && speed[i] > speed[pk] ? i : pk), 0)
-  // Начало движения: идём назад от удара, пока руки двигались
-  let onset = hit
-  const moving = Math.max(0.3, speed[peak] * 0.2)
-  // кисти в момент удара уже почти стоят — сначала доходим до движения…
-  while (onset > 0 && speed[onset] <= moving && metrics[hit].t - metrics[onset].t < 0.25) onset--
-  // …и дальше назад, пока оно продолжается
-  while (onset > 0 && speed[onset - 1] > moving) onset--
+  if (!moment) return none('Не нашёл удара. Начните из стойки, ударьте или уколите до конца и на мгновение замрите.')
+  const at0 = (t: number) => metrics.reduce((k, m, i) => (Math.abs(m.t - t) < Math.abs(metrics[k].t - t) ? i : k), 0)
+  const hit = at0(moment.end)
+  const onset = at0(moment.start)
   const around = metrics.slice(Math.max(0, hit - 1), hit + 2)
   const avg = (f: (m: FrameMetrics) => number) => around.reduce((s, m) => s + f(m), 0) / around.length
   const at = metrics[hit]
 
   const checks: Check[] = []
 
+  // Сбоку видно длину рук, спереди — нет: вытянутые к камере руки выглядят согнутыми
+  const side = metrics.filter((m) => m.side).length > metrics.length * 0.8
+
   // Локти: учитываем только хорошо видимые руки
   const arms: { side: string; angle: number }[] = []
   if (avg((m) => m.visL) > 0.5) arms.push({ side: 'левый', angle: avg((m) => m.elbowL) })
   if (avg((m) => m.visR) > 0.5) arms.push({ side: 'правый', angle: avg((m) => m.elbowR) })
-  if (!arms.length) {
-    checks.push({ id: 'elbows', title: 'Локти', value: '—', status: 'unknown', text: 'Руки плохо видны. Встаньте боком к камере и включите свет.' })
+  if (!side || !arms.length) {
+    checks.push({
+      id: 'elbows',
+      title: 'Локти',
+      value: '—',
+      status: 'unknown',
+      text: side
+        ? 'Руки плохо видны: добавьте света.'
+        : 'Лицом к камере не видно, выпрямлены ли руки. Чтобы проверить локти, встаньте боком.'
+    })
   } else {
     // Оценка по ведущей (более прямой) руке: рука на навершии в конце удара может быть чуть согнута
     const lead = arms.reduce((a, b) => (a.angle > b.angle ? a : b))
@@ -364,45 +266,53 @@ export function analyzeStrike(frames: PoseFrame[]): StrikeAnalysis {
     })
   }
 
-  const reachStatus: Status = at.reach >= 0.84 ? 'good' : at.reach >= 0.74 ? 'warn' : 'bad'
-  checks.push({
-    id: 'reach',
-    title: 'Вытянутость рук',
-    value: `${Math.round(at.reach * 100)}%`,
-    status: reachStatus,
-    text:
-      reachStatus === 'good'
-        ? 'Кисти ушли далеко от плеч.'
-        : 'Кисти остались близко к корпусу — меч не посылается вперёд.'
-  })
+  if (side) {
+    const reachStatus: Status = at.reach >= 0.84 ? 'good' : at.reach >= 0.74 ? 'warn' : 'bad'
+    checks.push({
+      id: 'reach',
+      title: 'Вытянутость рук',
+      value: `${Math.round(at.reach * 100)}%`,
+      status: reachStatus,
+      text:
+        reachStatus === 'good'
+          ? 'Кисти ушли далеко от плеч.'
+          : 'Кисти остались близко к корпусу — меч не посылается вперёд.'
+    })
+  }
 
-  // Шаг: насколько сместился таз и поменялись ли ноги
-  const before = metrics.filter((m) => m.t < metrics[peak].t - 0.25)
-  const base = before.length ? before : metrics.slice(0, 3)
+  // Шаг вдоль кадра сдвигает таз, шаг к камере — увеличивает человека в кадре
+  const before = metrics.filter((m) => m.t < metrics[onset].t)
+  const base = before.length > 2 ? before : metrics.slice(0, 3)
   const hip0 = median(base.map((m) => m.hipX))
+  const scale0 = median(base.map((m) => m.scale)) || 1
   const endIdx = metrics.findIndex((m) => m.t > at.t + 0.3)
   const end = metrics[endIdx === -1 ? metrics.length - 1 : endIdx]
-  const shift = Math.abs(end.hipX - hip0) / scale
-  const swapped = base[0].leftFootRight !== end.leftFootRight && end.stance > 0.12
-  const stepped = shift > 0.1
+  const after = metrics.filter((m) => m.t >= at.t && m.t <= end.t)
+  const shift = (median(after.map((m) => m.hipX)) - hip0) / scale
+  const growth = median(after.map((m) => m.scale)) / scale0 - 1
+  const aside = Math.abs(shift) > 0.1
+  const stepped = aside || growth > 0.05
+  const progress = (m: FrameMetrics) => (aside ? (m.hipX - hip0) / scale / shift : (m.scale / scale0 - 1) / growth)
+  const swapped = side && base[0].leftFootRight !== end.leftFootRight && end.stance > 0.12
   checks.push({
     id: 'step',
     title: 'Шаг',
-    value: stepped ? `${Math.round(shift * 100)}% роста${swapped ? ', с переменой ноги' : ''}` : 'нет',
+    value: !stepped ? 'нет' : side ? `${Math.round(Math.abs(shift) * 100)}% роста${swapped ? ', с переменой ноги' : ''}` : 'есть',
     status: stepped ? 'good' : 'warn',
     text: stepped
       ? swapped
         ? 'Шаг с переменой ноги, как в трактатах.'
-        : 'Шаг без смены ноги — приставной.'
+        : side
+          ? 'Шаг без смены ноги — приставной.'
+          : 'Вы шагнули вперёд.'
       : 'Удар с места. Для удара на дистанции нужен шаг — иначе не достанете.'
   })
 
   // Совпали ли удар и конец шага
   if (stepped) {
-    const total = end.hipX - hip0
-    const stepEnd = metrics.find((m) => m.t >= base[base.length - 1].t && (m.hipX - hip0) / total >= 0.85)
+    const stepEnd = metrics.find((m) => m.t >= base[base.length - 1].t && progress(m) >= 0.85)
     const dt = stepEnd ? stepEnd.t - at.t : 0
-    const status: Status = Math.abs(dt) <= 0.15 ? 'good' : 'warn'
+    const status: Status = Math.abs(dt) <= 0.22 ? 'good' : 'warn'
     checks.push({
       id: 'timing',
       title: 'Шаг и удар вместе',

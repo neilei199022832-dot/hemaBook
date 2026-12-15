@@ -93,14 +93,14 @@ const offlineSw = (): Plugin => {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, isPreview }) => ({
   /**
    * Сайт на GitHub Pages живёт по адресу https://<user>.github.io/<repo>/,
    * поэтому при сборке нужен префикс /<repo>/. В GitHub Actions он берётся из имени
    * репозитория (BASE_PATH), локально по умолчанию — /hemaBook/.
    * Для репозитория <user>.github.io укажите BASE_PATH=/
    */
-  base: command === 'build' ? (process.env.BASE_PATH ?? '/hemaBook/') : '/',
+  base: command === 'build' || isPreview ? (process.env.BASE_PATH ?? '/hemaBook/') : '/',
   server: {
     port: 5173
   },

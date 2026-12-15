@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
   Check,
@@ -18,6 +18,7 @@ import { isGuard, type Guard, type HemaTerm, type Technique } from '@/models/hem
 import { RouteName } from '@/models/RouteName'
 import { scenes } from '@/fencing/scenes'
 import { traditionLabels } from '@/utils/labels'
+import { useMasteryStore } from '@/stores/mastery'
 import { useQuizStatsStore, type KindScore, type TermScore } from '@/stores/quizStats'
 import FencingScene from '@/components/FencingScene.vue'
 import { feedback } from '@/composables/useFeedback'
@@ -48,6 +49,9 @@ const TYPE_LABEL: Record<QType, string> = {
 
 const store = useHemaStore()
 const stats = useQuizStatsStore()
+const mastery = useMasteryStore()
+const route = useRoute()
+const router = useRouter()
 /** Варианты длины теста */
 const COUNTS = [5, 10, 15, 20, 30]
 
@@ -60,6 +64,10 @@ const shuffle = <T,>(a: T[]) => {
   return r
 }
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
+
+/** Тест по выбранным темам: о чём спрашиваем сейчас; null — обо всём */
+let focus: string | null = null
+const inFocus = (t: HemaTerm) => focus === null || t.id === focus
 
 /** Термины выбранной школы */
 const pool = computed<HemaTerm[]>(() => [...store.visibleGuards, ...store.visibleTechniques])
@@ -89,7 +97,7 @@ const MULTI_SHOW = 6
 const MULTI_MAX_RIGHT = 4
 
 function fromGuardQuestion(): Question | null {
-  const g = pick(store.visibleGuards.filter((x) => techniquesFrom(x).length > 0))
+  const g = pick(store.visibleGuards.filter((x) => inFocus(x) && techniquesFrom(x).length > 0))
   if (!g) return null
   const all = techniquesFrom(g)
   // Верных в списке от одного до четырёх — чтобы нельзя было угадать по количеству
@@ -122,7 +130,7 @@ function fromGuardQuestion(): Question | null {
 }
 
 function makeQuestion(type: QType): Question | null {
-  const terms = pool.value
+  const terms = pool.value.filter(inFocus)
   if (type === 'fromGuard') return fromGuardQuestion()
   if (type === 'animation') {
     const t = pick(terms.filter((x) => scenes[x.id]))
@@ -137,7 +145,7 @@ function makeQuestion(type: QType): Question | null {
     }
   }
   if (type === 'brokenBy') {
-    const g = pick(store.visibleGuards.filter((x) => x.brokenBy.some((id) => store.getTerm(id))))
+    const g = pick(store.visibleGuards.filter((x) => inFocus(x) && x.brokenBy.some((id) => store.getTerm(id))))
     if (!g) return null
     const answer = store.getTerm(pick(g.brokenBy.filter((id) => store.getTerm(id))))!
     return {
@@ -150,7 +158,7 @@ function makeQuestion(type: QType): Question | null {
     }
   }
   if (type === 'counters') {
-    const t = pick(store.visibleTechniques.filter((x) => x.counters.some((id) => store.getTerm(id))))
+    const t = pick(store.visibleTechniques.filter((x) => inFocus(x) && x.counters.some((id) => store.getTerm(id))))
     if (!t) return null
     const answer = store.getTerm(pick(t.counters.filter((id) => store.getTerm(id))))!
     return {
@@ -194,12 +202,57 @@ function start() {
     used.add(q.type + q.subject.id)
     qs.push(q)
   }
+  run(qs)
+}
+
+function run(qs: Question[]) {
   questions.value = qs
   answers.value = qs.map(() => null)
   index.value = 0
   selection.value = []
   started.value = true
 }
+
+// ── Тест по темам: повторение (?review=1) и одна статья (?t=zornhau) ──
+/** Не больше стольких тем за одно повторение — чтобы не превращалось в обязаловку */
+const REVIEW_MAX = 15
+const ALL_TYPES = Object.keys(TYPE_LABEL) as QType[]
+
+/** До perTerm вопросов разного вида о каждой теме */
+function questionsAbout(ids: string[], perTerm: number): Question[] {
+  const qs: Question[] = []
+  for (const id of ids) {
+    focus = id
+    const own = shuffle(ALL_TYPES)
+      .map((type) => makeQuestion(type))
+      .filter((x): x is Question => !!x)
+    qs.push(...own.slice(0, perTerm))
+  }
+  focus = null
+  return qs
+}
+const dueVisible = computed(() => mastery.dueIds.filter((id) => pool.value.some((t) => t.id === id)))
+function startReview() {
+  const qs = questionsAbout(dueVisible.value.slice(0, REVIEW_MAX), 1)
+  if (qs.length) run(shuffle(qs))
+}
+watch(
+  () => route.query,
+  (query) => {
+    // При уходе со страницы адрес уже чужой (у камеры тоже есть ?t=)
+    if (route.name !== RouteName.QuizPage) return
+    const id = typeof query.t === 'string' ? query.t : null
+    if (id && store.getTerm(id)) {
+      // Тема может быть не из выбранной школы — тогда показываем все школы
+      if (!pool.value.some((t) => t.id === id)) store.tradition = null
+      run(questionsAbout([id], ALL_TYPES.length))
+    } else if (query.review) startReview()
+    else return
+    // Адрес чистим, чтобы «Ещё раз» и перезагрузка не запускали тест заново
+    void router.replace({ query: {} })
+  },
+  { immediate: true }
+)
 
 const q = computed(() => questions.value[index.value])
 const answered = computed(() => answers.value[index.value] !== null)
@@ -412,6 +465,15 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
           В остальных видах заданий ошибок пока нет.
         </p>
       </div>
+    </section>
+
+    <!-- Повторение по срокам -->
+    <section v-if="!started && dueVisible.length" class="card flex flex-wrap items-center justify-between gap-3 p-5">
+      <div>
+        <h2 class="font-semibold">Пора повторить: {{ dueVisible.length }}</h2>
+        <p class="text-muted text-sm">Верный ответ поднимет процент изучения и отодвинет следующее повторение.</p>
+      </div>
+      <button class="btn btn-primary" @click="startReview">Повторить <ArrowRight class="size-4" /></button>
     </section>
 
     <!-- Старт -->

@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { StorageSerializers, useStorage } from '@vueuse/core'
 import { useHemaStore } from '@/stores/hema'
 import { useQuizStatsStore } from '@/stores/quizStats'
+import { useMasteryStore } from '@/stores/mastery'
 import { useToday, dateOfKey } from '@/composables/useToday'
 import { buildLesson, LESSON_VERSION, todayKey, type DailyLesson, type LearnerModel } from '@/lesson/daily'
 
@@ -25,6 +26,7 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse
 export const useLessonStore = defineStore('lesson', () => {
   const hema = useHemaStore()
   const quiz = useQuizStatsStore()
+  const mastery = useMasteryStore()
   /** Сегодня по местному времени; меняется в полночь без перезагрузки */
   const today = useToday()
 
@@ -77,7 +79,8 @@ export const useLessonStore = defineStore('lesson', () => {
       guards: hema.visibleGuards,
       techniques: hema.visibleTechniques,
       getTerm: hema.getTerm,
-      learned: new Set(hema.learned),
+      score: mastery.scoreOf,
+      due: mastery.isDue,
       answers,
       recent: recent.value
     }

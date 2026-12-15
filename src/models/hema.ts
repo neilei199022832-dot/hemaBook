@@ -105,6 +105,8 @@ export interface Guard extends HemaEntity {
   techniques: string[]
   /** id мастерских ударов/техник, которые «ломают» стойку */
   brokenBy: string[]
+  /** Что говорит трактат, если приём против стойки в нём прямо не назван */
+  brokenNote?: string
 }
 
 export interface Technique extends HemaEntity {

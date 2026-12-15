@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Activity, BookOpen, Camera, CircleCheck, Circle, CircleX, Dumbbell, ExternalLink, Hand, Repeat, TriangleAlert, Zap } from 'lucide-vue-next'
+import { Activity, BookOpen, Camera, CircleCheck, CircleX, Dumbbell, ExternalLink, Hand, Repeat, TriangleAlert, Zap } from 'lucide-vue-next'
 import type { MistakeDemo } from '@/models/hema'
 import { mistakeScene } from '@/fencing/mistakes'
 import type { HemaTerm } from '@/models/hema'
 import { useHemaStore } from '@/stores/hema'
 import { traditionLabels } from '@/utils/labels'
 import TermChip from '@/components/TermChip.vue'
-import { feedback } from '@/composables/useFeedback'
+import MasteryPanel from '@/components/MasteryPanel.vue'
 import { useSwipeNav } from '@/composables/useSwipeNav'
 import TermPager from '@/components/TermPager.vue'
 import GripChip from '@/components/GripChip.vue'
@@ -27,7 +27,7 @@ const props = defineProps<{
   /** Подпись над названием: «Стойка», «Мастерский удар» и т.п. */
   label: string
   /** Блоки связей: заголовок + список id */
-  relations: { title: string; ids: string[]; query?: Record<string, string> }[]
+  relations: { title: string; ids: string[]; query?: Record<string, string>; note?: string }[]
 }>()
 
 const choice = computed(() =>
@@ -131,14 +131,6 @@ useSwipeNav(
   () => pager.value?.go('prev'),
   () => pager.value?.go('next')
 )
-
-/** Отметка «Изучено» с отпечатком: ключ перезапускает анимацию при каждой новой отметке */
-const stampKey = ref(0)
-function toggleLearned() {
-  store.toggleLearned(props.term.id)
-  stampKey.value = store.isLearned(props.term.id) ? stampKey.value + 1 : 0
-  if (stampKey.value) feedback('stamp')
-}
 </script>
 
 <template>
@@ -155,16 +147,7 @@ function toggleLearned() {
             </span>
           </div>
         </div>
-        <button
-          class="learned-btn btn relative border border-border-default"
-          :class="store.isLearned(term.id) ? 'is-learned bg-primary-muted text-primary' : 'hover:bg-surface-hover'"
-          @click="toggleLearned"
-        >
-          <span v-if="stampKey" :key="`burst-${stampKey}`" class="burst" />
-          <CircleCheck v-if="store.isLearned(term.id)" :key="stampKey" class="size-4" :class="stampKey ? 'stamp-in' : ''" />
-          <Circle v-else class="size-4" />
-          {{ store.isLearned(term.id) ? 'Изучено' : 'Отметить изученным' }}
-        </button>
+        <MasteryPanel :id="term.id" />
       </div>
       <a
         v-if="term.sources[0]?.url"
@@ -390,9 +373,10 @@ function toggleLearned() {
 
       <aside class="grid content-start gap-4 sm:grid-cols-2 lg:flex lg:flex-col lg:gap-5">
         <template v-for="r in relations" :key="r.title">
-          <section v-if="r.ids.length" class="card flex flex-col gap-3 p-4">
+          <section v-if="r.ids.length || r.note" class="card flex flex-col gap-3 p-4">
             <h3 class="text-hint text-xs font-medium uppercase tracking-wider">{{ r.title }}</h3>
-            <div class="flex flex-wrap gap-2">
+            <p v-if="r.note" class="text-muted text-sm leading-relaxed">{{ r.note }}</p>
+            <div v-if="r.ids.length" class="flex flex-wrap gap-2">
               <TermChip v-for="id in r.ids" :key="id" :id="id" :query="r.query" />
             </div>
           </section>

@@ -2,17 +2,17 @@
 import { computed, ref } from 'vue'
 import { useIntersectionObserver, useMediaQuery } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
-import { CircleCheck } from 'lucide-vue-next'
 import { isGuard, type HemaTerm } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
-import { useHemaStore } from '@/stores/hema'
+import { useMasteryStore } from '@/stores/mastery'
 import { heightLabels } from '@/utils/labels'
 import { scenes } from '@/fencing/scenes'
 import FencingScene from '@/components/FencingScene.vue'
+import MasteryRing from '@/components/MasteryRing.vue'
 
 const props = defineProps<{ term: HemaTerm }>()
 
-const store = useHemaStore()
+const mastery = useMasteryStore()
 
 const to = computed(() => ({
   name: isGuard(props.term) ? RouteName.GuardPage : RouteName.TechniquePage,
@@ -60,7 +60,7 @@ const height = computed(() => (props.term.height ? heightLabels[props.term.heigh
         </div>
         <div class="text-muted text-sm">{{ term.name.ru }}</div>
       </div>
-      <CircleCheck v-if="store.isLearned(term.id)" class="size-5 shrink-0 text-primary" />
+      <MasteryRing v-if="mastery.scoreOf(term.id)" :score="mastery.scoreOf(term.id)" :due="mastery.isDue(term.id)" :size="36" />
     </div>
     <p class="text-muted text-sm leading-relaxed">{{ term.summary }}</p>
     <div v-if="height" class="text-hint mt-auto pt-1 text-xs">{{ height }}</div>

@@ -9,7 +9,9 @@ const PRECACHE = self.__PRECACHE__
 const CACHE = `hema-${VERSION}`
 /** Модель и библиотека камеры: тяжёлые и редко меняются — живут в своём кэше между версиями */
 const LAZY_CACHE = 'hema-lazy'
-const isLazy = (url) => /\/(models|mediapipe)\//.test(url.pathname)
+/** Шрифты книжного оформления: сохраняются, когда страница впервые загрузит их под управлением воркера */
+const isFont = (url) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com'
+const isLazy = (url) => isFont(url) || /\/(models|mediapipe)\//.test(url.pathname)
 const scoped = (path) => new URL(path, self.registration.scope).href
 
 self.addEventListener('install', (event) => {
@@ -38,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   if (req.method !== 'GET') return
   const url = new URL(req.url)
-  if (url.origin !== self.location.origin) return
+  if (url.origin !== self.location.origin && !isFont(url)) return
 
   // Любой адрес учебника открывает index.html — маршрут разберёт vue-router
   if (req.mode === 'navigate') {

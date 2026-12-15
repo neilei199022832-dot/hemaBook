@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
 import { useStorage } from '@vueuse/core'
+import { useMasteryStore } from '@/stores/mastery'
 
 /** Один пройденный тест */
 export interface QuizRun {
@@ -41,6 +42,7 @@ const rateOf = (t: Tally) => (t.total ? t.right / t.total : 0)
 
 /** Статистика самопроверки — хранится в браузере (localStorage) */
 export const useQuizStatsStore = defineStore('quizStats', () => {
+  const mastery = useMasteryStore()
   const runs = useStorage<QuizRun[]>('hema-quiz-runs', [])
   /** Вид заданий → стойка или приём → счёт */
   const kinds = useStorage<Record<string, Record<string, Tally>>>('hema-quiz-kinds', {})
@@ -54,8 +56,9 @@ export const useQuizStatsStore = defineStore('quizStats', () => {
     /* хранилище недоступно */
   }
 
-  /** Ответ на задание вида kind о стойке или приёме id */
+  /** Ответ на задание вида kind о стойке или приёме id: в статистику и в очки изучения */
   function record(kind: string, id: string, ok: boolean) {
+    mastery.answer(id, ok)
     const byTerm = kinds.value[kind] ?? {}
     const t = byTerm[id] ?? { right: 0, total: 0, last: 0 }
     kinds.value = {

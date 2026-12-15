@@ -14,7 +14,8 @@ const relations = computed(() => {
   const t = technique.value
   if (!t) return []
   return [
-    { title: 'Из стоек', ids: t.fromGuards },
+    // Связь бывает записана только у стойки — показываем с обеих сторон
+    { title: 'Из стоек', ids: [...new Set([...t.fromGuards, ...store.allGuards.filter((g) => g.techniques.includes(t.id)).map((g) => g.id)])] },
     { title: 'Приходит в', ids: t.toGuards ?? [] },
     { title: 'Работает против', ids: t.counters },
     { title: 'Против него работает', ids: store.getCounteredBy(t.id).map((x) => x.id) },

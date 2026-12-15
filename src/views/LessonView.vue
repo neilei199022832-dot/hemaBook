@@ -4,12 +4,14 @@ import { RouterLink } from 'vue-router'
 import { ArrowRight, BookOpen, Check, CircleCheck, Flame, GraduationCap, ScrollText, Shield, Swords, Trophy, Zap } from 'lucide-vue-next'
 import { useHemaStore } from '@/stores/hema'
 import { LESSON_STEPS, useLessonStore } from '@/stores/lesson'
+import { useMasteryStore } from '@/stores/mastery'
 import { isGuard, type HemaTerm } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { scenes } from '@/fencing/scenes'
 import { plural, type LessonQuestion as Q } from '@/lesson/daily'
 import FencingScene from '@/components/FencingScene.vue'
 import TermCard from '@/components/TermCard.vue'
+import MasteryRing from '@/components/MasteryRing.vue'
 import LessonQuestion from '@/components/LessonQuestion.vue'
 import { feedback } from '@/composables/useFeedback'
 import { timeZoneLabel } from '@/composables/useToday'
@@ -17,6 +19,7 @@ import { timeZoneLabel } from '@/composables/useToday'
 const hema = useHemaStore()
 const tz = timeZoneLabel()
 const ls = useLessonStore()
+const mastery = useMasteryStore()
 // Урок строится при открытии страницы, если на сегодня его ещё нет
 ls.ensureToday()
 const lesson = computed(() => ls.lesson)
@@ -43,6 +46,7 @@ const reached = computed(() => ls.step)
 const open = ref(ls.step)
 watch(reached, (n) => (open.value = n))
 const go = (n: number) => {
+  creditReading(open.value)
   ls.setStep(n)
   open.value = n
   document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
@@ -102,9 +106,10 @@ const mistakes = computed(() => {
   return all.filter((x) => x.given && !isRight(x.q, x.given)).map((x) => x.q)
 })
 const lessonTerms = computed(() => [guard.value, ...attacks.value, counterAttack.value, counterGuard.value].filter((t): t is HemaTerm => !!t))
-const allLearned = computed(() => lessonTerms.value.every((t) => hema.isLearned(t.id)))
-function markAllLearned() {
-  for (const t of lessonTerms.value) if (!hema.isLearned(t.id)) hema.toggleLearned(t.id)
+/** Пройденный шаг с теорией засчитывается как чтение его тем */
+function creditReading(step: number) {
+  const byStep = [[guard.value], attacks.value, [counterAttack.value, counterGuard.value]]
+  for (const t of byStep[step] ?? []) if (t) mastery.read(t.id)
 }
 const todayScore = computed(() => ls.todayScore)
 </script>
@@ -115,7 +120,7 @@ const todayScore = computed(() => ls.todayScore)
       <h1 class="font-serif text-3xl font-semibold sm:text-4xl">Урок дня</h1>
       <p class="text-muted max-w-3xl text-sm sm:text-base">
         Каждый день — новая стойка: атаки из неё, чем её ломают, биомеханика и ошибки, затем самопроверка. Темы
-        подбираются по вашим слабым местам: ошибкам в ответах и неизученным приёмам.
+        подбираются по вашим слабым местам: ошибкам в ответах и темам с низким процентом изучения.
         <template v-if="lesson"> {{ lesson.reason }}</template>
       </p>
     </header>
@@ -247,7 +252,9 @@ const todayScore = computed(() => ls.todayScore)
             <FencingScene v-if="scenes[counterAttack.id]" :scene="scenes[counterAttack.id]" />
             <p>{{ counterAttack.summary }}</p>
             <p v-if="counterAnswers" class="text-muted text-sm leading-relaxed">
-              Что ломает саму {{ guard.name.original }}, в трактате не сказано, зато известно, как встречают её атаку
+              <template v-if="isGuard(guard) && guard.brokenNote">{{ guard.brokenNote }} Зато известно, как встречают её атаку</template>
+              <template v-else>Что ломает саму {{ guard.name.original }}, в учебнике не указано, зато известно, как встречают её атаку</template>
+              {{ ' ' }}
               <RouterLink :to="link(counterAnswers)" class="text-primary hover:underline">{{ counterAnswers.name.original }}</RouterLink>.
               <template v-if="counterGuard">
                 Противник ждёт её в стойке
@@ -361,13 +368,19 @@ const todayScore = computed(() => ls.todayScore)
             </ul>
           </div>
 
+          <div class="card flex flex-col gap-3 p-4">
+            <h3 class="text-sm font-semibold">Изучение тем урока</h3>
+            <ul class="grid gap-2 sm:grid-cols-2">
+              <li v-for="t in lessonTerms" :key="t.id">
+                <RouterLink :to="link(t)" class="flex items-center gap-3 rounded-md p-1 hover:text-primary">
+                  <MasteryRing :score="mastery.scoreOf(t.id)" :due="mastery.isDue(t.id)" :size="36" />
+                  <span class="truncate font-medium">{{ t.name.original }}</span>
+                </RouterLink>
+              </li>
+            </ul>
+          </div>
+
           <div class="flex flex-wrap gap-2">
-            <button v-if="!allLearned" class="btn btn-primary" @click="markAllLearned">
-              <CircleCheck class="size-4" /> Отметить темы урока изученными
-            </button>
-            <span v-else class="btn pointer-events-none border border-border-default text-primary">
-              <CircleCheck class="size-4" /> Темы урока изучены
-            </span>
             <RouterLink :to="{ name: RouteName.QuizPage }" class="btn btn-ghost border border-border-default">
               <GraduationCap class="size-4" /> Большая самопроверка
             </RouterLink>

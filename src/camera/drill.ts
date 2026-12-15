@@ -51,4 +51,4 @@ export const DRILL_ALL = [...DRILL_GUARDS, ...DRILL_STRIKES]
 /** Сколько держать стойку, чтобы её засчитать, мс */
 export const HOLD_MS = 700
 /** Сколько держать «не ту» стойку, прежде чем подсказать, мс */
-export const WRONG_MS = 1400
+export const WRONG_MS = 2000

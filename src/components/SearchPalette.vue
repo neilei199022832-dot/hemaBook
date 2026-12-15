@@ -49,6 +49,7 @@ const PAGES: Item[] = [
   ['Стратегия', 'Против защитника, агрессора, финтёра…', RouteName.StrategyPage],
   ['Эмулятор боя', 'Пошаговый поединок', RouteName.SimulatorPage],
   ['Урок дня', 'Стойка дня, атаки, ошибки и серия', RouteName.LessonPage],
+  ['Карта мастерства', 'Что освоено, а что пора повторить', RouteName.MasteryPage],
   ['Самопроверка', 'Квиз по анимациям и связям', RouteName.QuizPage],
   ['Сравнение школ', 'Лихтенауэр и Мейер против Фиоре', RouteName.ComparePage],
   ['Фазы и дистанция', 'Zufechten, Krieg, zogho largo и stretto; зоны дистанции', RouteName.DistancePage],

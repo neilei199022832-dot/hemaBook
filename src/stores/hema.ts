@@ -11,8 +11,6 @@ export const useHemaStore = defineStore('hema', () => {
   const allTechniques = ref<Technique[]>(techniques)
   /** Выбранная традиция: null — показывать все */
   const tradition = useStorage<Tradition | null>('hema-tradition', null)
-  /** Изученные термины (id) — прогресс ученика */
-  const learned = useStorage<string[]>('hema-learned', [])
 
   // Getters
   const termsById = computed(() => {
@@ -39,25 +37,16 @@ export const useHemaStore = defineStore('hema', () => {
   const getCounteredBy = (id: string) =>
     allTechniques.value.filter((t) => t.counters.includes(id))
 
-  // Actions
-  const isLearned = (id: string) => learned.value.includes(id)
-  const toggleLearned = (id: string) => {
-    learned.value = isLearned(id) ? learned.value.filter((x) => x !== id) : [...learned.value, id]
-  }
-
   return {
     allGuards,
     allTechniques,
     tradition,
-    learned,
     visibleGuards,
     visibleTechniques,
     getTerm,
     getGuard,
     getTechnique,
     techniquesByKind,
-    getCounteredBy,
-    isLearned,
-    toggleLearned
+    getCounteredBy
   }
 })

@@ -121,7 +121,7 @@ export const styleOptions: { value: ThemeStyle; label: string; hint: string }[] 
   { value: 'classic', label: 'Классика', hint: 'Строгий интерфейс, палитры на выбор' }
 ]
 
-/** Шрифты KCD-темы с кириллицей; без сети остаётся Georgia */
+/** Шрифты KCD-темы с кириллицей; сохраняются сервис-воркером, до этого без сети — Georgia */
 const KCD_FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700;800&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap'
 
@@ -130,6 +130,8 @@ function ensureKcdFonts() {
   const link = document.createElement('link')
   link.id = 'kcd-fonts'
   link.rel = 'stylesheet'
+  // Без CORS сервис-воркер не увидит ответ и не сохранит шрифты для работы без сети
+  link.crossOrigin = 'anonymous'
   link.href = KCD_FONTS_HREF
   document.head.appendChild(link)
 }

@@ -15,5 +15,6 @@ export enum RouteName {
   TrainerPage = 'TrainerPage',
   CameraPage = 'CameraPage',
   LessonPage = 'LessonPage',
+  MasteryPage = 'MasteryPage',
   NotFound = 'NotFound'
 }

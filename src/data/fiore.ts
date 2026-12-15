@@ -24,8 +24,10 @@ export const fioreGuards: Guard[] = [
     ],
     keyPoints: ['Плечи развёрнуты, меч на плече, а не за спиной', 'Удар начинается с шага, а не с замаха руками'],
     mistakes: ['Опускать меч за спину — удар становится длинным и читаемым'],
-    techniques: ['fendente', 'mezzano', 'rompere-di-punta'],
+    techniques: ['fendente', 'sottano', 'mezzano', 'punta', 'scambiar-di-punta', 'rompere-di-punta'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Наоборот: он пишет, что сама она ломает другие стойки сильными ударами.',
     sources: [fioreBase]
   },
   {
@@ -40,8 +42,10 @@ export const fioreGuards: Guard[] = [
       'Из неё идут удары слева (роверсо) и защиты от ударов в правую сторону.'
     ],
     keyPoints: ['Руки перед левым плечом, локти не задираются'],
-    techniques: ['fendente', 'mezzano'],
+    techniques: ['fendente', 'mezzano', 'rompere-di-punta'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Уколом её взять трудно: по его словам, она легко сбивает укол к земле.',
     sources: [fioreBase]
   },
   {
@@ -56,8 +60,10 @@ export const fioreGuards: Guard[] = [
       'Из «окна» легко колоть и легко перейти в другие стойки. Похожа на Ochs немецкой школы.'
     ],
     keyPoints: ['Остриё на лице противника', 'Кисти у головы, а не перед лицом'],
-    techniques: ['punta', 'scambiar-di-punta'],
+    techniques: ['punta', 'scambiar-di-punta', 'rompere-di-punta'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Он пишет, что она спорит со всеми стойками, верхними и нижними, и часто меняется, чтобы обмануть.',
     sources: [fioreBase]
   },
   {
@@ -88,8 +94,10 @@ export const fioreGuards: Guard[] = [
       'Из «ворот» хорошо встречать удар серединой клинка (incrosare), выполнять обмен уколами и бить снизу.'
     ],
     keyPoints: ['Остриё прикрывает линию', 'Защита идёт вверх вместе с шагом'],
-    techniques: ['sottano', 'scambiar-di-punta', 'incrosare'],
+    techniques: ['sottano', 'scambiar-di-punta', 'rompere-di-punta', 'incrosare'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. По его словам, она закрывается от всех ударов и сбивает уколы к земле.',
     sources: [fioreBase]
   },
   {
@@ -104,8 +112,10 @@ export const fioreGuards: Guard[] = [
       'Из неё колют снизу и закрываются от ударов с обеих сторон. Близка к Alber немецкой школы.'
     ],
     keyPoints: ['Остриё на линии, чтобы защита шла кратчайшим путём'],
-    techniques: ['punta', 'colpo-di-villano', 'sottano'],
+    techniques: ['punta', 'colpo-di-villano', 'sottano', 'fendente'],
     brokenBy: [],
+    brokenNote:
+      'Приёма Фиоре не называет, но говорит об условии: сломать её трудно, без опасности и без сближения до тесной игры не выйдет.',
     sources: [fioreBase]
   },
   {
@@ -122,6 +132,8 @@ export const fioreGuards: Guard[] = [
     keyPoints: ['Укол идёт вверх с шагом', 'После укола меч сразу поднимается для удара'],
     techniques: ['punta', 'fendente'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Он отмечает, что от тесной игры она защищается хорошо.',
     sources: [fioreBase]
   },
   {
@@ -151,8 +163,10 @@ export const fioreGuards: Guard[] = [
       'Меч опущен назад к земле, как длинный хвост. Корпус открыт и приглашает противника.',
       'Из неё бьют снизу и уходят в другие стойки. Близка к Nebenhut немецкой школы.'
     ],
-    techniques: ['sottano', 'mezzano'],
+    techniques: ['sottano', 'mezzano', 'punta', 'fendente'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Он советует в ней ждать: из неё быстро переходят в другие стойки.',
     sources: [fioreBase]
   },
   {
@@ -168,6 +182,8 @@ export const fioreGuards: Guard[] = [
     ],
     techniques: ['punta'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Он подчёркивает, что её остриё всегда остаётся на середине линии.',
     sources: [fioreBase]
   },
   {
@@ -181,8 +197,10 @@ export const fioreGuards: Guard[] = [
       'Рукоять перед лицом, клинок поднят вертикально. Некоторые учителя называли её «короной».',
       'По Фиоре, это хорошая стойка для скрещивания мечей: из неё встречают удар и колют.'
     ],
-    techniques: ['incrosare', 'fendente'],
+    techniques: ['incrosare', 'fendente', 'punta', 'rompere-di-punta'],
     brokenBy: [],
+    brokenNote:
+      'Фиоре не называет приёма против неё. Против уколов она хороша: верхний встречает скрещиванием, нижний сбивает к земле.',
     sources: [fioreBase]
   }
 ]

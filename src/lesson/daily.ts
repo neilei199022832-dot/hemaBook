@@ -79,7 +79,10 @@ export interface LearnerModel {
   guards: Guard[]
   techniques: Technique[]
   getTerm: (id: string) => HemaTerm | undefined
-  learned: Set<string>
+  /** Очки изучения, 0…100 */
+  score: (id: string) => number
+  /** Пора повторить */
+  due: (id: string) => boolean
   /** Ответы по стойкам и приёмам: сколько всего и сколько неверных, время последнего */
   answers: Map<string, { total: number; wrong: number; last: number }>
   /** Темы уроков последних дней: дата → id стоек и приёмов */
@@ -137,7 +140,8 @@ export function weakness(id: string, m: LearnerModel, today: string): number {
   } else {
     w += 1
   }
-  if (!m.learned.has(id)) w += 1.5
+  w += 1.5 * (1 - m.score(id) / 100)
+  if (m.due(id)) w += 1
   for (const [date, ids] of Object.entries(m.recent)) {
     if (date === today || !ids.includes(id)) continue
     const days = (Date.parse(today) - Date.parse(date)) / DAY
@@ -246,13 +250,13 @@ export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): Dail
   const check = qb.check(guard, attacks, counter, lessonTerms, w, date)
 
   const weakCount = lessonTerms.filter((t) => (m.answers.get(t.id)?.wrong ?? 0) > 0).length
-  const newCount = lessonTerms.filter((t) => !m.learned.has(t.id)).length
+  const newCount = lessonTerms.filter((t) => m.score(t.id) < 80).length
   const reason =
     weakCount > 0
-      ? `В уроке ${weakCount} ${plural(weakCount, 'тема', 'темы', 'тем')}, где были ошибки, и ${newCount} ещё не отмеченных изученными.`
+      ? `В уроке ${weakCount} ${plural(weakCount, 'тема', 'темы', 'тем')}, где были ошибки; ещё не освоено: ${newCount}.`
       : newCount > 0
-        ? `${newCount} ${plural(newCount, 'тема', 'темы', 'тем')} урока ещё не отмечены изученными.`
-        : 'Все темы урока уже изучены — это повторение.'
+        ? `Ещё не освоено тем урока: ${newCount}.`
+        : 'Все темы урока уже освоены — это повторение.'
 
   return { v: LESSON_VERSION, date, guard: guard.id, attacks: attacks.map((t) => t.id), counter, theory, check, reason }
 }
