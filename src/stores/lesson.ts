@@ -3,6 +3,7 @@ import { computed, watch } from 'vue'
 import { StorageSerializers, useStorage } from '@vueuse/core'
 import { useHemaStore } from '@/stores/hema'
 import { useQuizStatsStore } from '@/stores/quizStats'
+import { useToday, dateOfKey } from '@/composables/useToday'
 import { buildLesson, LESSON_VERSION, todayKey, type DailyLesson, type LearnerModel } from '@/lesson/daily'
 
 /** Шаги урока: стойка → атаки → противодействие → биомеханика → самопроверка → итог */
@@ -24,6 +25,8 @@ const dayDiff = (a: string, b: string) => Math.round((Date.parse(a) - Date.parse
 export const useLessonStore = defineStore('lesson', () => {
   const hema = useHemaStore()
   const quiz = useQuizStatsStore()
+  /** Сегодня по местному времени; меняется в полночь без перезагрузки */
+  const today = useToday()
 
   /**
    * Урок на сегодня — свой для каждой школы (фильтр в шапке): строится один раз в день и не меняется до полуночи.
@@ -43,7 +46,7 @@ export const useLessonStore = defineStore('lesson', () => {
   const school = computed(() => hema.tradition ?? 'all')
   const lesson = computed<DailyLesson | null>(() => {
     const l = lessons.value[school.value]
-    return l?.date === todayKey() ? l : null
+    return l?.date === today.value ? l : null
   })
   const progress = computed<LessonProgress | null>(() => {
     const p = progresses.value[school.value]
@@ -82,29 +85,31 @@ export const useLessonStore = defineStore('lesson', () => {
 
   /** Урок на сегодня есть — или строим его (раз в сутки) */
   function ensureToday() {
-    const today = todayKey()
+    const day = today.value
     // Урок прежней версии генератора, где «Противодействие» ещё впереди, собираем заново
     const outdated = lesson.value && lesson.value.v !== LESSON_VERSION && step.value <= LESSON_STEPS.indexOf('counter')
     if (lesson.value && !outdated) return lesson.value
     // Вчерашние уроки других школ не храним
-    const fresh = Object.fromEntries(Object.entries(lessons.value).filter(([, l]) => l.date === today))
-    const built = buildLesson(learnerModel(), today, school.value === 'all' ? '' : school.value)
+    const fresh = Object.fromEntries(Object.entries(lessons.value).filter(([, l]) => l.date === day))
+    const built = buildLesson(learnerModel(), day, school.value === 'all' ? '' : school.value)
     lessons.value = built ? { ...fresh, [school.value]: built } : fresh
-    progresses.value = Object.fromEntries(Object.entries(progresses.value).filter(([, p]) => p.date === today))
-    setProgress(built ? { date: today, step: 0, answers: {} } : null)
+    progresses.value = Object.fromEntries(Object.entries(progresses.value).filter(([, p]) => p.date === day))
+    setProgress(built ? { date: day, step: 0, answers: {} } : null)
     if (built) {
       const ids = [built.guard, ...built.attacks, built.counter?.attack, built.counter?.guard].filter(Boolean) as string[]
-      const kept = Object.fromEntries(Object.entries(recent.value).filter(([d]) => dayDiff(today, d) < RECENT_DAYS))
-      recent.value = { ...kept, [today]: [...new Set([...(kept[today] ?? []), ...ids])] }
+      const kept = Object.fromEntries(Object.entries(recent.value).filter(([d]) => dayDiff(day, d) < RECENT_DAYS))
+      recent.value = { ...kept, [day]: [...new Set([...(kept[day] ?? []), ...ids])] }
     }
     return built
   }
   // Сменили школу в шапке — сразу урок этой школы
   watch(school, () => ensureToday())
+  // Наступила полночь — новый урок (если страница урока или главная открыты)
+  watch(today, () => ensureToday())
 
   const step = computed(() => (progress.value?.date === lesson.value?.date ? (progress.value?.step ?? 0) : 0))
   /** Сегодня пройден урок хоть одной школы — для серии */
-  const doneToday = computed(() => doneDays.value.includes(todayKey()))
+  const doneToday = computed(() => doneDays.value.includes(today.value))
   /** Пройден именно этот урок (выбранной школы) */
   const lessonDone = computed(() => step.value >= LESSON_STEPS.indexOf('done'))
   const scoreKey = (date: string) => (school.value === 'all' ? date : `${date}:${school.value}`)
@@ -125,18 +130,17 @@ export const useLessonStore = defineStore('lesson', () => {
   }
 
   function finish(right: number, total: number) {
-    const today = todayKey()
-    if (!doneDays.value.includes(today)) doneDays.value = [...doneDays.value, today].slice(-400)
-    scores.value = { ...scores.value, [scoreKey(today)]: { right, total } }
+    const day = today.value
+    if (!doneDays.value.includes(day)) doneDays.value = [...doneDays.value, day].slice(-400)
+    scores.value = { ...scores.value, [scoreKey(day)]: { right, total } }
     setStep(LESSON_STEPS.indexOf('done'))
   }
 
   /** Серия: дни подряд по сегодня (или по вчера, если сегодня урок ещё впереди) */
   const streak = computed(() => {
     const set = new Set(doneDays.value)
-    const today = todayKey()
-    const d = new Date()
-    if (!set.has(today)) d.setDate(d.getDate() - 1)
+    const d = dateOfKey(today.value)
+    if (!set.has(today.value)) d.setDate(d.getDate() - 1)
     let n = 0
     while (set.has(todayKey(d))) {
       n++
@@ -158,7 +162,7 @@ export const useLessonStore = defineStore('lesson', () => {
   const week = computed(() => {
     const set = new Set(doneDays.value)
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date()
+      const d = dateOfKey(today.value)
       d.setDate(d.getDate() - (6 - i))
       const key = todayKey(d)
       return { key, day: d.toLocaleDateString('ru-RU', { weekday: 'short' }), done: set.has(key), today: i === 6 }

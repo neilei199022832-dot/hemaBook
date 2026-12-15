@@ -12,8 +12,10 @@ import FencingScene from '@/components/FencingScene.vue'
 import TermCard from '@/components/TermCard.vue'
 import LessonQuestion from '@/components/LessonQuestion.vue'
 import { feedback } from '@/composables/useFeedback'
+import { timeZoneLabel } from '@/composables/useToday'
 
 const hema = useHemaStore()
+const tz = timeZoneLabel()
 const ls = useLessonStore()
 // Урок строится при открытии страницы, если на сегодня его ещё нет
 ls.ensureToday()
@@ -137,7 +139,11 @@ const todayScore = computed(() => ls.todayScore)
           </div>
         </div>
       </div>
-      <div class="ml-auto flex gap-1.5" aria-label="Последние 7 дней">
+      <div
+        class="ml-auto flex gap-1.5"
+        aria-label="Последние 7 дней"
+        :title="`Новый день начинается в полночь по времени устройства (${tz})`"
+      >
         <div v-for="d in ls.week" :key="d.key" class="flex flex-col items-center gap-1">
           <span
             class="flex size-7 items-center justify-center rounded-full border text-[11px]"
@@ -151,6 +157,7 @@ const todayScore = computed(() => ls.todayScore)
           <span class="text-hint text-[10px]">{{ d.day }}</span>
         </div>
       </div>
+      <p class="text-hint w-full text-[11px]">Новый день — в полночь по вашему времени ({{ tz }}).</p>
     </section>
 
     <div v-if="!lesson || !guard" class="card text-hint p-5 text-sm">
