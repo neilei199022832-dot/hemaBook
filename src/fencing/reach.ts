@@ -1,4 +1,4 @@
-import type { Frame, Pose, Vec3 } from './types'
+import type { Pose, Vec3 } from './types'
 import { solveSkeleton } from './rig'
 import { DEG, dot, len, sub } from './math'
 
@@ -68,12 +68,17 @@ export function extendArms(p: Pose): Pose {
   return shiftBack(p, lo)
 }
 
-/** Кадры сцены с вытянутыми руками в моменты попадания */
-export function withExtendedStrikes(frames: Frame[]): Frame[] {
-  return frames.map((f) => {
-    if (!f.hit || f.noReach) return f
-    const me = f.hit === 'me' || f.hit === 'both' ? extendArms(f.me) : f.me
-    const opp = f.opp && (f.hit === 'opp' || f.hit === 'both') ? extendArms(f.opp) : f.opp
-    return me === f.me && opp === f.opp ? f : { ...f, me, opp }
-  })
+/**
+ * Отодвигает корпус назад не больше чем на max, пока руки достают до меча: клинок остаётся
+ * на месте, локти разгибаются. Нужно в связке перед ударом.
+ */
+export function pullBack(p: Pose, max: number): Pose {
+  let best = p
+  for (let d = STEP; d < max + STEP; d += STEP) {
+    const next = shiftBack(p, Math.min(d, max))
+    const r = reaches(next)
+    if (!r.ok || r.left > LEFT_LIMIT || r.right > RIGHT_TARGET) break
+    best = next
+  }
+  return best
 }

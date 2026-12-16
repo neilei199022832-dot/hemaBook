@@ -9,8 +9,8 @@ const ringeck = {
   url: 'https://wiktenauer.com/wiki/Sigmund_ain_Ringeck'
 }
 const danzig = {
-  treatise: 'Peter von Danzig (Cod. 44 A 8)',
-  url: 'https://wiktenauer.com/wiki/Peter_von_Danzig_zum_Ingolstadt'
+  treatise: 'Псевдо-Петер фон Данциг (Cod. 44 A 8)',
+  url: 'https://wiktenauer.com/wiki/Pseudo-Peter_von_Danzig'
 }
 const meyer = {
   treatise: 'Joachim Meyer, Gründtliche Beschreibung, 1570',
@@ -153,7 +153,7 @@ const raw: Guard[] = [
     ],
     techniques: ['unterhau', 'mittelhau'],
     brokenBy: [],
-    sources: [danzig, meyer]
+    sources: [meyer]
   },
   {
     id: 'wechsel',

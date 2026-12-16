@@ -118,3 +118,25 @@ export function millPhases(x = 0, advance = false) {
     upR: pose({ leg: 'left', x: x + 2 * step, hilt: [0.14, 1.62, 0.2], pitch: -610, yaw: -40, roll: 30, lean: 2, torsoYaw: 22 })
   }
 }
+
+/**
+ * Связка после Zornhau — общие позы сцен, эмулятора и конструктора связок (дистанция 2,3 м).
+ * Удар идёт с правого плеча, поэтому клинок бойца касается чужого справа и остаётся с этой стороны.
+ * Углы подобраны расчётом: клинки касаются, а не пересекаются. Менять позы — только парами.
+ */
+export const BIND = {
+  /** Тот, кто ударил навстречу */
+  striker: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.02], pitch: 18, yaw: -1, roll: 20, lean: 10, torsoYaw: -8 }),
+  /** Тот, чей удар сбит */
+  bound: pose({ leg: 'right', x: 0.2, hilt: [0.5, 1.42, 0.02], pitch: 22, yaw: -2, lean: 8, torsoYaw: -6 }),
+  /** Он же, но сильно давит в связке */
+  strong: pose({ leg: 'right', x: 0.25, hilt: [0.56, 1.42, 0.04], pitch: 18, yaw: -6, lean: 14, torsoYaw: -6 }),
+  /** Укол из мягкой связки: остриё в лицо, клинок прикрывает от чужого */
+  zornort: pose({ leg: 'right', x: 0.36, hilt: [0.55, 1.52, -0.02], pitch: 2, yaw: 1, lean: 14, torsoYaw: -8 }),
+  /** Мягкий клинок уступил и отведён в сторону */
+  deflected: pose({ leg: 'right', x: 0.2, hilt: [0.45, 1.46, 0.02], pitch: 22, yaw: 8, lean: 6, torsoYaw: -6 }),
+  /** Навивание: рукоять поднята, клинок остаётся на чужом */
+  wind: pose({ leg: 'right', x: 0.32, hilt: [0.45, 1.7, 0.02], pitch: -14, yaw: -1, roll: 90, lean: 10, torsoYaw: -4 }),
+  /** Укол из навивания в лицо, контакт сохраняется */
+  windHit: pose({ leg: 'right', x: 0.38, hilt: [0.55, 1.66, 0.02], pitch: -6, yaw: -2, roll: 90, lean: 14, torsoYaw: -4 })
+}

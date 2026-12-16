@@ -15,6 +15,8 @@ export const FE = {
   windRight: pose({ hilt: [0.06, 1.74, 0.3], pitch: 6, yaw: 150, roll: 90, lean: 2, torsoYaw: 30 }),
   showRight: pose({ leg: 'right', x: 0.22, hilt: [0.32, 1.78, 0.16], pitch: -2, yaw: 70, roll: 90, lean: 6, torsoYaw: 4 }),
   windLeft: pose({ leg: 'right', x: 0.28, hilt: [0.12, 1.76, -0.26], pitch: 6, yaw: -150, roll: -90, lean: 4, torsoYaw: -24 }),
+  // Клинок возвращается направо уже после шага: правая нога остаётся впереди
+  windRightAgain: pose({ leg: 'right', x: 0.28, hilt: [0.06, 1.74, 0.3], pitch: 6, yaw: 150, roll: 90, lean: 2, torsoYaw: 24 }),
   hitRight: pose({ leg: 'right', x: 0.45, z: 0.18, hilt: [0.42, 1.78, 0.12], pitch: -6, yaw: -24, roll: 90, lean: 8, torsoYaw: -16 }),
   // Противник закрывает то левую, то правую сторону головы
   oppCoverLeft: pose({ x: 0.06, hilt: [0.36, 1.62, -0.16], pitch: 80, yaw: -20, lean: 2, torsoYaw: -10 }),

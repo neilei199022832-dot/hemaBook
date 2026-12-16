@@ -1,16 +1,8 @@
 import type { Scene } from '../types'
-import { inGuard, oppIdle, pose } from '../poses'
+import { BIND, inGuard, oppIdle, pose } from '../poses'
 
 const D = 2.3
 
-/** Связка после встречных ударов сверху (как в Zornhau) */
-const bindMe = () =>
-  pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.02], pitch: 22, yaw: -8, roll: 20, lean: 10, torsoYaw: -8 })
-const bindOpp = () =>
-  pose({ leg: 'right', x: 0.2, hilt: [0.5, 1.42, 0.02], pitch: 22, yaw: -4, lean: 8, torsoYaw: -6 })
-/** Противник сильно давит в связке */
-const bindOppStrong = () =>
-  pose({ leg: 'right', x: 0.25, hilt: [0.56, 1.42, 0.06], pitch: 18, yaw: -10, lean: 14, torsoYaw: -6 })
 /** Противник близко, меч в средней позиции */
 const oppClose = (extra = {}) => oppIdle({ leg: 'right', x: 0.3, ...extra })
 
@@ -69,17 +61,17 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: bindMe(), opp: bindOpp(), hold: 0.6, bind: true, caption: 'Близкая дистанция, связка' },
+      { me: BIND.striker, opp: BIND.bound, hold: 0.6, bind: true, caption: 'Близкая дистанция, связка' },
       {
-        me: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.6, 0.0], pitch: -14, yaw: -14, lean: 12, torsoYaw: -8 }),
+        me: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.62, 0], pitch: -18, yaw: 2, lean: 12, torsoYaw: -8 }),
         opp: pose({ leg: 'right', x: 0.2, hilt: [0.48, 1.42, 0.02], pitch: 22, lean: 8, torsoYaw: -6 }),
         dur: 0.45,
         hold: 0.6,
         caption: 'Лезвие ложится на руки противника…'
       },
       {
-        me: pose({ leg: 'right', x: 0.48, hilt: [0.6, 1.35, 0.0], pitch: -24, yaw: -14, lean: 16, torsoYaw: -8 }),
-        opp: pose({ leg: 'right', x: 0.2, hilt: [0.35, 1.15, 0.02], pitch: 6, lean: 6, torsoYaw: -6 }),
+        me: pose({ leg: 'right', x: 0.48, hilt: [0.6, 1.36, 0], pitch: -14, yaw: 9, lean: 16, torsoYaw: -8 }),
+        opp: pose({ leg: 'right', x: 0.2, hilt: [0.35, 1.15, 0.02], pitch: 6, yaw: 30, lean: 6, torsoYaw: -6 }),
         dur: 0.45,
         hold: 1,
         caption: '…и режет, продавливая их вниз (верхний срез)'
@@ -113,16 +105,16 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: bindMe(), opp: bindOpp(), hold: 0.5, bind: true, caption: 'Связка на близкой дистанции' },
+      { me: BIND.striker, opp: BIND.bound, hold: 0.5, bind: true, caption: 'Связка на близкой дистанции' },
       {
-        me: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.5, 0.0], pitch: -6, yaw: -16, roll: 90, lean: 12, torsoYaw: -8 }),
-        opp: bindOpp(),
+        me: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.5, 0], pitch: -18, yaw: 10, roll: 90, lean: 12, torsoYaw: -8 }),
+        opp: BIND.bound,
         dur: 0.4,
         hold: 0.4,
-        caption: 'Лезвие — на его предплечья'
+        caption: 'Лезвие — на предплечье у кисти'
       },
       {
-        me: pose({ leg: 'right', x: 0.55, hilt: [0.6, 1.3, 0.0], pitch: -12, yaw: -16, roll: 90, lean: 18, torsoYaw: -8 }),
+        me: pose({ leg: 'right', x: 0.55, hilt: [0.6, 1.3, 0], pitch: -12, yaw: 8, roll: 90, lean: 18, torsoYaw: -8 }),
         opp: pose({ leg: 'right', x: 0.12, hilt: [0.28, 1.12, 0.04], pitch: 18, yaw: 10, lean: -6, torsoYaw: -6 }),
         dur: 0.5,
         hold: 1,
@@ -203,12 +195,13 @@ export const actionScenes: Record<string, Scene> = {
   },
 
   ueberlaufen: {
-    distance: D,
+    // Ближе обычного: противник приходит сам, а боец отставляет ногу назад
+    distance: D - 0.32,
     poster: 1,
     frames: [
       { me: inGuard('vomTag'), opp: inGuard('wechsel'), hold: 0.6, caption: 'Противник целит в нижние зоны' },
       {
-        me: pose({ x: 0.12, hilt: [0.75, 1.5, 0.0], pitch: 2, lean: 18, wide: 0.6, torsoYaw: 4 }),
+        me: pose({ x: -0.2, hilt: [0.75, 1.5, 0.0], pitch: 2, lean: 18, wide: 0.6, torsoYaw: 4 }),
         opp: pose({ leg: 'right', x: 0.42, hilt: [0.45, 0.92, 0.05], pitch: -26, yaw: -6, lean: 14, torsoYaw: -6 }),
         dur: 0.4,
         hold: 1,
@@ -223,18 +216,18 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: bindMe(), opp: bindOpp(), hold: 0.7, bind: true, caption: 'Связка после встречных ударов' },
+      { me: BIND.striker, opp: BIND.bound, hold: 0.7, bind: true, caption: 'Связка после встречных ударов' },
       {
-        me: pose({ leg: 'right', x: 0.32, hilt: [0.45, 1.7, -0.04], pitch: -10, yaw: -10, roll: 90, lean: 10, torsoYaw: -4 }),
-        opp: bindOpp(),
+        me: BIND.wind,
+        opp: BIND.bound,
         dur: 0.5,
         hold: 0.5,
         bind: true,
         caption: 'Навивание: рукоять поднимается, клинок не теряет контакт'
       },
       {
-        me: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.72, -0.04], pitch: -12, yaw: -6, roll: 90, lean: 14, torsoYaw: -4 }),
-        opp: pose({ leg: 'right', x: 0.2, hilt: [0.48, 1.36, 0.02], pitch: 16, yaw: 12, lean: 8, torsoYaw: -6 }),
+        me: BIND.windHit,
+        opp: BIND.bound,
         dur: 0.3,
         hold: 1,
         hit: 'me',
@@ -247,10 +240,10 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: bindMe(), opp: bindOpp(), hold: 0.6, bind: true, caption: 'Связка' },
+      { me: BIND.striker, opp: BIND.bound, hold: 0.6, bind: true, caption: 'Связка' },
       {
         me: pose({ leg: 'right', x: 0.32, hilt: [0.42, 1.78, 0.1], pitch: -26, yaw: -8, roll: 90, lean: 8, torsoYaw: -4 }),
-        opp: bindOpp(),
+        opp: BIND.bound,
         dur: 0.5,
         hold: 1,
         bind: true,
@@ -294,7 +287,7 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: bindMe(), opp: bindOppStrong(), hold: 0.7, bind: true, caption: 'Противник сильно давит в связке' },
+      { me: BIND.striker, opp: BIND.strong, hold: 0.7, bind: true, caption: 'Противник сильно давит в связке' },
       {
         me: pose({ leg: 'right', x: 0.1, hilt: [0.16, 1.32, 0.18], pitch: 32, yaw: 12, lean: 0, torsoYaw: 6 }),
         opp: pose({ leg: 'right', x: 0.3, hilt: [0.58, 1.3, 0.04], pitch: 2, yaw: -10, lean: 16, torsoYaw: -6 }),
@@ -317,10 +310,10 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: bindMe(), opp: bindOppStrong(), hold: 0.7, bind: true, caption: 'Противник твёрд в связке' },
+      { me: BIND.striker, opp: BIND.strong, hold: 0.7, bind: true, caption: 'Противник твёрд в связке' },
       {
-        me: pose({ leg: 'right', x: 0.3, hilt: [0.3, 1.8, -0.08], pitch: 95, yaw: -10, lean: 6, torsoYaw: -10 }),
-        opp: pose({ leg: 'right', x: 0.3, hilt: [0.58, 1.32, 0.04], pitch: 4, yaw: -10, lean: 16, torsoYaw: -6 }),
+        me: pose({ leg: 'right', x: 0.3, hilt: [0.2, 1.8, 0.08], pitch: 80, lean: 6, torsoYaw: -10 }),
+        opp: BIND.strong,
         dur: 0.35,
         hold: 0.05,
         caption: 'Клинок снимается вверх со связки…'
@@ -340,10 +333,10 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: bindMe(), opp: bindOppStrong(), hold: 0.8, bind: true, caption: 'Противник жёстко держит связку' },
+      { me: BIND.striker, opp: BIND.strong, hold: 0.8, bind: true, caption: 'Противник жёстко держит связку' },
       {
-        me: pose({ leg: 'right', x: 0.42, hilt: [0.62, 1.55, 0.04], pitch: -6, yaw: 24, roll: 180, lean: 14, torsoYaw: -6 }),
-        opp: bindOppStrong(),
+        me: pose({ leg: 'right', x: 0.48, hilt: [0.58, 1.55, 0.22], pitch: 6, yaw: -16, roll: 180, lean: 14, torsoYaw: -6 }),
+        opp: BIND.strong,
         dur: 0.35,
         hold: 1,
         hit: 'me',
@@ -356,10 +349,10 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: bindMe(), opp: bindOppStrong(), hold: 0.7, bind: true, caption: 'Противник жёстко держит связку' },
+      { me: BIND.striker, opp: BIND.strong, hold: 0.7, bind: true, caption: 'Противник жёстко держит связку' },
       {
         me: pose({ leg: 'right', x: 0.35, hilt: [0.45, 1.75, 0.04], pitch: -28, yaw: -4, roll: 90, lean: 10, torsoYaw: -4 }),
-        opp: bindOppStrong(),
+        opp: BIND.strong,
         dur: 0.4,
         hold: 0.3,
         bind: true,
@@ -367,7 +360,7 @@ export const actionScenes: Record<string, Scene> = {
       },
       {
         me: pose({ leg: 'right', x: 0.5, hilt: [0.6, 1.55, 0.0], pitch: -34, yaw: -2, roll: 90, lean: 16, torsoYaw: -4 }),
-        opp: bindOppStrong(),
+        opp: BIND.strong,
         dur: 0.35,
         hold: 1,
         hit: 'me',
@@ -380,17 +373,17 @@ export const actionScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: bindMe(), opp: bindOpp(), hold: 0.5, bind: true, caption: 'Связка' },
+      { me: BIND.striker, opp: BIND.bound, hold: 0.5, bind: true, caption: 'Связка' },
       {
-        me: pose({ leg: 'right', x: 0.32, hilt: [0.62, 1.45, 0.02], pitch: 12, yaw: -6, lean: 12, torsoYaw: -4 }),
-        opp: bindOpp(),
+        me: pose({ leg: 'right', x: 0.32, hilt: [0.62, 1.45, 0.02], pitch: 12, yaw: -2, lean: 12, torsoYaw: -4 }),
+        opp: BIND.bound,
         dur: 0.5,
         hold: 1.2,
         bind: true,
         caption: 'Руки вытянуты, клинки в контакте — чувствуем, что он сделает'
       },
       {
-        me: pose({ leg: 'right', x: 0.46, hilt: [0.64, 1.55, 0.02], pitch: 2, yaw: -4, lean: 14, torsoYaw: -4 }),
+        me: pose({ leg: 'right', x: 0.38, hilt: [0.64, 1.55, 0], pitch: 2, yaw: -1, lean: 14, torsoYaw: -4 }),
         opp: pose({ leg: 'right', x: 0.2, hilt: [0.2, 1.62, 0.12], pitch: 75, yaw: 8, lean: 4, torsoYaw: -6 }),
         dur: 0.3,
         hold: 1,

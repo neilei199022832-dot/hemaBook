@@ -98,7 +98,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
         frames.push(k === part.length - 1 ? { ...f, hold: Math.max(f.hold ?? 0.45, 0.6) } : f)
       )
     })
-    const scene: Scene = { distance: DISTANCE, poster: 0, frames }
+    const scene: Scene = { distance: DISTANCE, fixed: true, poster: 0, frames }
     return { scene, marks }
   })
 
@@ -120,6 +120,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
     const p = poses.value
     scene.value = {
       distance: DISTANCE,
+      fixed: true,
       poster: 0,
       frames: [toFrame(p.A, p.B, { caption: 'Бойцы на дистанции в своих стойках' })]
     }
@@ -144,7 +145,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
   /** Сцена для предпросмотра варианта — ничего не меняет в состоянии боя */
   function previewScene(option: FightOption): Scene {
     const { frames } = buildFrames(option)
-    return { distance: DISTANCE, poster: frames.length - 1, frames }
+    return { distance: DISTANCE, fixed: true, poster: frames.length - 1, frames }
   }
 
   // Actions
@@ -177,7 +178,7 @@ export const useSimulatorStore = defineStore('simulator', () => {
 
     history.value.push({ state: st.id, side: actor, option, best, frames })
 
-    scene.value = { distance: DISTANCE, poster: frames.length - 1, frames }
+    scene.value = { distance: DISTANCE, fixed: true, poster: frames.length - 1, frames }
     sceneKey.value++
     animating.value = true
     poses.value = { A, B }

@@ -1,6 +1,7 @@
 import type { Drawable, Joint, Paint, RenderOpts, Scene, Vec2, Vec3 } from './types'
 import { BODY, TORSO, solveSkeleton, type Skeleton } from './rig'
 import { DEG, add, mul, norm, sub } from './math'
+import { distanceOf } from './layout'
 import { samplePose } from './timeline'
 import { chainAt } from './chain'
 import { pathProgress, scenePaths } from './paths'
@@ -16,8 +17,6 @@ export function setCamera(yawDeg: number, pitchDeg: number) {
 }
 /** Пикселей на метр */
 export const SCALE = 160
-
-const DEFAULT_DISTANCE = 2.2
 
 /** Мировые координаты → экран. Возвращает [x, y] в пикселях и глубину (больше — ближе к зрителю) */
 function project(p: Vec3): { s: Vec2; d: number } {
@@ -35,7 +34,7 @@ const toWorld = (p: Vec3, isOpp: boolean, distance: number): Vec3 =>
 
 /** span — дистанция, под которую строится кадр (чтобы камера не прыгала при её изменении) */
 export function sceneBounds(scene: Scene, span?: number) {
-  const distance = span ?? (scene.frames[0].opp ? (scene.distance ?? DEFAULT_DISTANCE) : 0)
+  const distance = span ?? distanceOf(scene)
   const pad = 1.05
   const a = project([-pad, 0, 0]).s
   const b = project([distance + pad, 0, 0]).s
@@ -313,8 +312,7 @@ export interface RenderResult {
 
 /** Полный кадр сцены в момент time (секунды). trail — рисовать след острия */
 export function renderScene(scene: Scene, time: number, trail = true, opts: RenderOpts = {}): RenderResult {
-  const hasOpp = !!scene.frames[0].opp
-  const distance = hasOpp ? (scene.distance ?? DEFAULT_DISTANCE) : 0
+  const distance = distanceOf(scene)
   const s = samplePose(scene, time)
   const out: Drawable[] = []
 

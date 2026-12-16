@@ -7,6 +7,7 @@ import { Knight, clothMaterial, createKnightGeometries, createKnightMaterials } 
 import { ModelKnight, createModelMaterials, loadKnightModel } from './knightModel'
 import { pathProgress, scenePaths } from '../paths'
 import { solveSkeleton, type Skeleton } from '../rig'
+import { distanceOf } from '../layout'
 import { samplePose } from '../timeline'
 import { chainAt, type ChainPart } from '../chain'
 import { add, mul } from '../math'
@@ -17,7 +18,6 @@ import { add, mul } from '../math'
  * Система координат совпадает с three.js: x — к противнику, y — вверх, z — вправо.
  */
 
-const DEFAULT_DISTANCE = 2.2
 const UP = new THREE.Vector3(0, 1, 0)
 
 // ── Материалы служебных слоёв (следы, отметки, подсветки) ──────────
@@ -211,7 +211,7 @@ export function createStage(
   /** Камера на заданном азимуте (градусы, 0 — сбоку со стороны зрителя) и расстоянии */
   function setView(yawDeg: number, radius?: number, height = 1.55, targetY = 1.0) {
     const target = new THREE.Vector3(distance / 2, targetY, 0)
-    const R = radius ?? (distance > 0 ? 5.4 : 4.2)
+    const R = radius ?? (distance > 0 ? 5.4 + Math.max(0, distance - 2.3) * 1.6 : 4.2)
     const yaw = (yawDeg * Math.PI) / 180
     camera.position.set(target.x + R * Math.sin(yaw), height, target.z + R * Math.cos(yaw))
     controls.target.copy(target)
@@ -221,11 +221,18 @@ export function createStage(
 
   function setScene(scene: Scene) {
     const changedLayout = !current || !!current.frames[0].opp !== !!scene.frames[0].opp
+    const was = distance
     current = scene
-    distance = scene.frames[0].opp ? (scene.distance ?? DEFAULT_DISTANCE) : 0
+    distance = distanceOf(scene)
     opp.root.visible = !!scene.frames[0].opp
     sun.target.position.set(distance / 2, 0, 0)
     if (changedLayout) resetView()
+    else {
+      // Дистанция другая — ведём камеру за серединой, не сбрасывая выбранный ракурс
+      const dx = (distance - was) / 2
+      camera.position.x += dx
+      controls.target.x += dx
+    }
   }
 
   function updateTrail(

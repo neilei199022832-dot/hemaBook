@@ -1,5 +1,5 @@
 import type { Scene } from '../types'
-import { inGuard, oppIdle, pose } from '../poses'
+import { BIND, inGuard, oppIdle, pose } from '../poses'
 
 const D = 2.3
 
@@ -81,16 +81,16 @@ export const strikeScenes: Record<string, Scene> = {
         caption: 'Противник бьёт сверху…'
       },
       {
-        me: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.02], pitch: 22, yaw: -8, roll: 20, lean: 10, torsoYaw: -8 }),
-        opp: pose({ leg: 'right', x: 0.2, hilt: [0.5, 1.42, 0.02], pitch: 22, yaw: -4, lean: 8, torsoYaw: -6 }),
+        me: BIND.striker,
+        opp: BIND.bound,
         dur: 0.35,
         hold: 0.9,
         bind: true,
         caption: '…Zornhau навстречу: удар сбивает его клинок, связка'
       },
       {
-        me: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.52, -0.02], pitch: 2, yaw: -6, lean: 14, torsoYaw: -8 }),
-        opp: pose({ leg: 'right', x: 0.2, hilt: [0.45, 1.36, 0.02], pitch: 12, yaw: 30, lean: 6, torsoYaw: -6 }),
+        me: BIND.zornort,
+        opp: BIND.deflected,
         dur: 0.35,
         hold: 1,
         hit: 'me',

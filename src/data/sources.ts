@@ -12,7 +12,8 @@ import type { SourceRef } from '@/models/hema'
 
 const RINGECK_PAGE = 'https://wiktenauer.com/wiki/Sigmund_ain_Ringeck/Christian_Trosclair_2022'
 const MEYER_PAGE = 'https://wiktenauer.com/wiki/Joachim_Meyer'
-const DANZIG_PAGE = 'https://wiktenauer.com/wiki/Peter_von_Danzig_zum_Ingolstadt'
+/** Глоссы из Cod. 44 A 8. Страница самого Петера фон Данцига — другая: там только бой в доспехах */
+const DANZIG_PAGE = 'https://wiktenauer.com/wiki/Pseudo-Peter_von_Danzig'
 
 /** Кодирование для текстового фрагмента: дефис, запятая и амперсанд — служебные символы */
 const fragment = (text: string) =>
@@ -52,7 +53,7 @@ const meyer1561: SourceRef = {
 }
 
 const danzig: SourceRef = {
-  treatise: 'Peter von Danzig (Cod. 44 A 8)',
+  treatise: 'Псевдо-Петер фон Данциг (Cod. 44 A 8)',
   url: DANZIG_PAGE
 }
 
@@ -133,7 +134,7 @@ export const SOURCES: Record<string, SourceRef[]> = {
   langort: [meyer('stances'), MEYER_GARBER, ringeck('The cockeyed cut with its plays', 58)],
   zornhut: [meyer('stances'), MEYER_GARBER],
   schrankhut: [meyer('stances')],
-  nebenhut: [meyer('stances'), danzig],
+  nebenhut: [meyer('stances')],
   wechsel: [meyer('stances')],
 
   // Удары

@@ -1,6 +1,7 @@
-import { withExtendedStrikes } from './reach'
-import type { Pose, Scene, Vec2 } from './types'
-import { easeInOut, lerp, lerp3 } from './math'
+import { layoutScene } from './layout'
+import type { Frame, Pose, Scene, Vec2 } from './types'
+import { settle, stepAt, stepTime } from './steps'
+import { add, easeInOut, lerp, lerp3, sub } from './math'
 
 const DEFAULT_DUR = 0.6
 const DEFAULT_HOLD = 0.45
@@ -27,24 +28,27 @@ interface Segment {
 }
 
 function buildSegments(scene: Scene) {
-  const f = scene.frames
+  // Шаги и вытянутые руки в ударах расставляет layout.ts
+  const f = layoutScene(scene).frames
   const segs: Segment[] = [{ from: 0, to: 0, start: 0, move: 0, hold: f[0].hold ?? DEFAULT_HOLD }]
   let time = segs[0].hold
+  /** Переход не короче, чем нужно ногам */
+  const moveTime = (a: Frame, b: Frame, dur: number) =>
+    scene.seamless ? dur : Math.max(dur, stepTime(a.me, b.me), stepTime(a.opp, b.opp))
   for (let i = 1; i < f.length; i++) {
-    const move = f[i].dur ?? DEFAULT_DUR
+    const move = moveTime(f[i - 1], f[i], f[i].dur ?? DEFAULT_DUR)
     const hold = f[i].hold ?? DEFAULT_HOLD
     segs.push({ from: i - 1, to: i, start: time, move, hold })
     time += move + hold
   }
   if (f.length > 1) {
     // Бесшовный цикл (мельница): последний кадр плавно переходит в первый без паузы
-    const move = scene.seamless ? (f[0].dur ?? DEFAULT_DUR) : RETURN_DUR
+    const move = scene.seamless ? (f[0].dur ?? DEFAULT_DUR) : moveTime(f[f.length - 1], f[0], RETURN_DUR)
     const hold = scene.seamless ? 0 : END_PAUSE
     segs.push({ from: f.length - 1, to: 0, start: time, move, hold })
     time += move + hold
   }
-  // Удары доводятся на вытянутых руках (см. reach.ts)
-  return { segs, total: time, frames: withExtendedStrikes(f) }
+  return { segs, total: time, frames: f }
 }
 
 const cache = new WeakMap<Scene, ReturnType<typeof buildSegments>>()
@@ -86,12 +90,6 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   }
 }
 
-/** Подъём стопы при шаге: дуга, если стопа перемещается заметно */
-function lift(a: Vec2, b: Vec2, t: number) {
-  const d = Math.hypot(a[0] - b[0], a[1] - b[1])
-  return d > 0.06 ? Math.sin(Math.PI * t) * Math.min(0.12, d * 0.3) : 0
-}
-
 export function samplePose(scene: Scene, time: number): Sample {
   const { segs, total, frames: f } = segmentsOf(scene)
   const t = ((time % total) + total) % total
@@ -105,14 +103,20 @@ export function samplePose(scene: Scene, time: number): Sample {
   const A = f[seg.from]
   const B = f[seg.to]
 
-  const me = lerpPose(A.me, B.me, e)
-  const opp = A.opp && B.opp ? lerpPose(A.opp, B.opp, e) : B.opp
+  const step = (a: Pose, b: Pose) => {
+    const { lift, body, ...f } = stepAt(a, b, raw)
+    // Тело идёт за стопами, а меч относительно тела — по своей, более резкой кривой
+    const pelvis = lerp3(a.pelvis, b.pelvis, body)
+    const hilt = add(pelvis, lerp3(sub(a.hilt, a.pelvis), sub(b.hilt, b.pelvis), e))
+    return { pose: settle({ ...lerpPose(a, b, e), ...f, pelvis, hilt }), lift }
+  }
+  const me = step(A.me, B.me)
+  const opp = A.opp && B.opp ? step(A.opp, B.opp) : undefined
   return {
-    me,
-    opp,
-    meLift: [lift(A.me.lf, B.me.lf, raw), lift(A.me.rf, B.me.rf, raw)],
-    oppLift:
-      A.opp && B.opp ? [lift(A.opp.lf, B.opp.lf, raw), lift(A.opp.rf, B.opp.rf, raw)] : [0, 0],
+    me: me.pose,
+    opp: opp?.pose ?? B.opp,
+    meLift: me.lift,
+    oppLift: opp?.lift ?? [0, 0],
     frame: seg.to,
     sinceArrival: raw >= 1 ? local - seg.move : -1
   }

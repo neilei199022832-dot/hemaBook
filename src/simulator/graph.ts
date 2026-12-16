@@ -1,4 +1,4 @@
-import { inGuard, millPhases, pose, type GuardName } from '../fencing/poses'
+import { BIND, inGuard, millPhases, pose, type GuardName } from '../fencing/poses'
 import type { FightOption, FightState, Rating, RoleFrame, StateId } from './types'
 
 /**
@@ -35,29 +35,29 @@ export const P = {
   unterHit: pose({ leg: 'right', x: 0.55, hilt: [0.5, 1.05, 0.06], pitch: 6, yaw: -6, lean: 12, torsoYaw: -6 }),
 
   // Связка после Zornhau: striker — тот, кто ударил навстречу, bound — чей удар сбит
-  bindStriker: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.02], pitch: 22, yaw: -8, roll: 20, lean: 10, torsoYaw: -8 }),
-  bindBound: pose({ leg: 'right', x: 0.2, hilt: [0.5, 1.42, 0.02], pitch: 22, yaw: -4, lean: 8, torsoYaw: -6 }),
-  zornort: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.52, -0.02], pitch: 2, yaw: -6, lean: 14, torsoYaw: -8 }),
-  boundDeflected: pose({ leg: 'right', x: 0.2, hilt: [0.45, 1.36, 0.02], pitch: 12, yaw: 30, lean: 6, torsoYaw: -6 }),
+  bindStriker: BIND.striker,
+  bindBound: BIND.bound,
+  zornort: BIND.zornort,
+  boundDeflected: BIND.deflected,
   boundRetreat: pose({ x: -0.3, hilt: [0.35, 1.3, 0.1], pitch: 35, yaw: 10, lean: 2, torsoYaw: 10 }),
 
-  strongPress: pose({ leg: 'right', x: 0.25, hilt: [0.56, 1.42, 0.06], pitch: 18, yaw: -10, lean: 14, torsoYaw: -6 }),
-  pressedAside: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.06], pitch: 18, yaw: 14, lean: 10, torsoYaw: -8 }),
+  strongPress: BIND.strong,
+  pressedAside: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.04], pitch: 20, yaw: 2, lean: 10, torsoYaw: -8 }),
   strongFalls: pose({ leg: 'right', x: 0.3, hilt: [0.58, 1.2, 0.04], pitch: -12, yaw: -10, lean: 16, torsoYaw: -6 }),
   clinch: pose({ leg: 'right', x: 0.35, hilt: [0.5, 1.45, 0.04], pitch: 26, yaw: -4, lean: 16, torsoYaw: -6 }),
 
   zuckBack: pose({ leg: 'right', x: 0.1, hilt: [0.16, 1.32, 0.18], pitch: 32, yaw: 12, lean: 0, torsoYaw: 6 }),
   zuckHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.55, -0.12], pitch: 2, yaw: -4, lean: 14, torsoYaw: -6 }),
-  abnUp: pose({ leg: 'right', x: 0.3, hilt: [0.3, 1.8, -0.08], pitch: 95, yaw: -10, lean: 6, torsoYaw: -10 }),
+  abnUp: pose({ leg: 'right', x: 0.3, hilt: [0.2, 1.8, 0.08], pitch: 80, lean: 6, torsoYaw: -10 }),
   abnHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.5, -0.14], pitch: 0, yaw: 6, roll: -30, lean: 14, torsoYaw: -10 }),
-  duplHit: pose({ leg: 'right', x: 0.42, hilt: [0.62, 1.55, 0.04], pitch: -6, yaw: 24, roll: 180, lean: 14, torsoYaw: -6 }),
+  duplHit: pose({ leg: 'right', x: 0.48, hilt: [0.58, 1.55, 0.22], pitch: 6, yaw: -16, roll: 180, lean: 14, torsoYaw: -6 }),
   duplHitLong: pose({ leg: 'right', x: 0.62, hilt: [0.62, 1.62, 0.04], pitch: -4, yaw: 24, roll: 180, lean: 14, torsoYaw: -6 }),
   mutWind: pose({ leg: 'right', x: 0.35, hilt: [0.45, 1.75, 0.04], pitch: -28, yaw: -4, roll: 90, lean: 10, torsoYaw: -4 }),
   mutHit: pose({ leg: 'right', x: 0.5, hilt: [0.6, 1.55, 0], pitch: -34, yaw: -2, roll: 90, lean: 16, torsoYaw: -4 }),
 
-  windHigh: pose({ leg: 'right', x: 0.25, hilt: [0.45, 1.72, -0.04], pitch: -10, yaw: -8, roll: 90, lean: 10, torsoYaw: -4 }),
-  windHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.72, -0.04], pitch: -12, yaw: -6, roll: 90, lean: 14, torsoYaw: -4 }),
-  windCounter: pose({ leg: 'right', x: 0.3, hilt: [0.42, 1.74, 0.06], pitch: -12, yaw: -10, roll: 90, lean: 8, torsoYaw: -4 }),
+  windHigh: pose({ leg: 'right', x: 0.25, hilt: [0.45, 1.62, 0.02], pitch: -15, yaw: -2, roll: 90, lean: 10, torsoYaw: -4 }),
+  windHit: pose({ leg: 'right', x: 0.34, hilt: [0.55, 1.6, 0.06], pitch: -9, yaw: -6, roll: 90, lean: 14, torsoYaw: -4 }),
+  windCounter: pose({ leg: 'right', x: 0.3, hilt: [0.36, 1.77, 0], pitch: -9, roll: 90, lean: 8, torsoYaw: -4 }),
 
   zwerchWind: pose({ hilt: [0.06, 1.74, 0.3], pitch: 6, yaw: 150, roll: 90, lean: 2, torsoYaw: 30 }),
   zwerchHit: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, 0.12], pitch: -6, yaw: -24, roll: 90, lean: 8, torsoYaw: -16 }),
@@ -69,7 +69,9 @@ export const P = {
 
   absetzenBind: pose({ x: 0.22, hilt: [0.42, 1.42, -0.08], pitch: 5, yaw: 6, roll: 60, lean: 8, torsoYaw: 0 }),
   absetzenHit: pose({ x: 0.42, hilt: [0.56, 1.52, -0.04], pitch: 0, roll: 60, lean: 12, torsoYaw: 0 }),
-  ueberlaufen: pose({ x: 0.12, hilt: [0.75, 1.5, 0], pitch: 2, lean: 18, wide: 0.6, torsoYaw: 4 }),
+  /** Глубокий удар снизу: противник подходит сам, поэтому верхний удар достаёт с отставленной ногой */
+  unterDeep: pose({ leg: 'right', x: 0.74, hilt: [0.45, 0.92, 0.05], pitch: -26, yaw: -6, lean: 14, torsoYaw: -6 }),
+  ueberlaufen: pose({ x: -0.2, hilt: [0.75, 1.5, 0], pitch: 2, lean: 18, wide: 0.6, torsoYaw: 4 }),
   nachreisen: pose({ leg: 'right', x: 0.5, hilt: [0.55, 1.5, 0], pitch: 2, lean: 14, torsoYaw: -8 }),
   ansetzen: pose({ x: 0.48, hilt: [0.62, 1.2, 0.06], pitch: 9, yaw: -4, lean: 14, torsoYaw: 10 }),
 
@@ -320,7 +322,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'best',
         why: 'Удар сверху на полной длине приходит раньше, чем удар снизу дотянется до цели.',
         next: 'hitB',
-        frames: [{ A: P.unterLow, B: P.ueberlaufen, caption: '{B} убирает переднюю ногу и бьёт сверху в голову', dur: 0.4, hold: 0.6, hit: 'B' }]
+        frames: [{ A: P.unterDeep, B: P.ueberlaufen, caption: '{B} убирает переднюю ногу и бьёт сверху в голову', dur: 0.4, hold: 0.6, hit: 'B' }]
       },
       {
         id: 'versetzen',
@@ -456,7 +458,7 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Клинок снимается вверх со связки и рубит в голову с открытой стороны.',
         next: 'hitB',
         frames: [
-          { A: P.strongFalls, B: P.abnUp, caption: '{B} снимает клинок вверх…', dur: 0.3, hold: 0.05 },
+          { A: P.strongPress, B: P.abnUp, caption: '{B} снимает клинок вверх…', dur: 0.3, hold: 0.05 },
           { A: P.strongFalls, B: P.abnHit, caption: '…и рубит в голову с другой стороны', dur: 0.3, hold: 0.6, hit: 'B' }
         ]
       },

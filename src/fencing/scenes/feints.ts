@@ -25,7 +25,7 @@ export const feintScenes: Record<string, Scene> = {
       { me: FE.windRight, opp: oppIdle(), dur: 0.3, hold: 0, caption: 'Руки над головой, как для Zwerchhau справа' },
       { me: FE.showRight, opp: FE.oppCoverLeft, dur: 0.28, hold: 0.05, caption: 'Первый показ справа — противник закрывает эту сторону' },
       { me: FE.windLeft, opp: FE.oppCoverRight, dur: 0.3, hold: 0.05, caption: 'Второй показ слева — он переносит защиту' },
-      { me: FE.windRight, opp: FE.oppCoverRight, dur: 0.25, hold: 0, caption: 'Клинок снова уходит направо…' },
+      { me: FE.windRightAgain, opp: FE.oppCoverRight, dur: 0.25, hold: 0, caption: 'Клинок снова уходит направо…' },
       { me: FE.hitRight, opp: FE.oppCoverRight, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и удар туда, откуда он только что ушёл' }
     ]
   },

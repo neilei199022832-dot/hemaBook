@@ -1,5 +1,5 @@
 import type { Frame, Pose, Scene } from '../fencing/types'
-import { inGuard, millPhases, oppIdle, pose } from '../fencing/poses'
+import { BIND, inGuard, millPhases, oppIdle, pose } from '../fencing/poses'
 import { GUARD_POSE } from '../fencing/variants'
 import { P } from '../simulator/graph'
 import { F } from '../fencing/fiorePoses'
@@ -71,8 +71,8 @@ const Q = {
   zwerchHitL: pose({ leg: 'left', x: 0.55, z: -0.15, hilt: [0.42, 1.78, -0.12], pitch: -6, yaw: 24, roll: -90, lean: 8, torsoYaw: 16 }),
   oppBlockLow: pose({ x: 0.3, hilt: [0.3, 1.7, -0.05], pitch: 10, yaw: 70, roll: 90, lean: 2, torsoYaw: -8 }),
   oberWind: pose({ leg: 'left', x: 0.05, hilt: [0.02, 1.78, 0.06], pitch: 98, lean: 2 }),
-  cutOnArms: pose({ leg: 'right', x: 0.48, hilt: [0.6, 1.35, 0], pitch: -24, yaw: -14, lean: 16, torsoYaw: -8 }),
-  armsPressed: pose({ leg: 'right', x: 0.2, hilt: [0.35, 1.15, 0.02], pitch: 6, lean: 6, torsoYaw: -6 }),
+  cutOnArms: pose({ leg: 'right', x: 0.48, hilt: [0.6, 1.36, 0], pitch: -14, yaw: 9, lean: 16, torsoYaw: -8 }),
+  armsPressed: pose({ leg: 'right', x: 0.2, hilt: [0.35, 1.15, 0.02], pitch: 6, yaw: 30, lean: 6, torsoYaw: -6 }),
   millThrust: pose({ x: 0.75, hilt: [0.62, 1.42, 0.02], pitch: -4, lean: 16, torsoYaw: 4 }),
   oppSchielTarget: inGuard('langort'),
   schielHit: pose({ leg: 'right', x: 0.6, hilt: [0.55, 1.62, 0.04], pitch: -22, yaw: 6, roll: 180, lean: 12, torsoYaw: -6 }),
@@ -258,7 +258,7 @@ export const STEPS: ComboStep[] = [
     from: ['bind', 'bindStrong'],
     to: 'wound',
     hint: 'Рукоять вверх, клинок не теряет контакт, остриё сверху к лицу.',
-    frames: [{ me: P.windHigh, bind: true, caption: 'Навивание: рукоять поднимается в Ochs' }]
+    frames: [{ me: BIND.wind, opp: BIND.bound, bind: true, caption: 'Навивание: рукоять поднимается в Ochs' }]
   },
   {
     id: 'windStich',
@@ -269,7 +269,7 @@ export const STEPS: ComboStep[] = [
     from: ['wound'],
     to: 'close',
     hint: 'Из навивания остриё идёт сверху в лицо.',
-    frames: [{ me: P.windHit, hit: true, caption: 'Укол сверху в лицо' }]
+    frames: [{ me: BIND.windHit, hit: true, caption: 'Укол сверху в лицо' }]
   },
   {
     id: 'duplieren',
@@ -320,8 +320,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Снять клинок вверх и рубить с другой стороны.',
     frames: [
-      { me: P.abnUp, opp: P.strongFalls, caption: 'Клинок снимается вверх…', dur: 0.3, hold: 0.05 },
-      { me: P.abnHit, hit: true, caption: '…удар в голову с другой стороны' }
+      { me: P.abnUp, caption: 'Клинок снимается вверх…', dur: 0.3, hold: 0.05 },
+      { me: P.abnHit, opp: P.strongFalls, hit: true, caption: '…удар в голову с другой стороны' }
     ]
   },
   {

@@ -34,7 +34,7 @@ export const F = {
   oppIncrosa: pose({ leg: 'right', x: 0.22, hilt: [0.5, 1.44, 0.02], pitch: 24, yaw: -4, lean: 8, torsoYaw: -6 }),
   /** Клинок скользит по рукам, шаг с линии и укол в грудь */
   incrosaArms: pose({ leg: 'right', x: 0.4, z: 0.12, hilt: [0.55, 1.3, 0.0], pitch: -10, yaw: -8, lean: 12, torsoYaw: -8 }),
-  incrosaPetto: pose({ leg: 'left', x: 0.62, z: 0.28, hilt: [0.6, 1.26, -0.02], pitch: 6, yaw: -12, lean: 16, torsoYaw: 6 }),
+  incrosaPetto: pose({ leg: 'right', x: 0.62, z: 0.28, hilt: [0.6, 1.26, -0.02], pitch: 6, yaw: -12, lean: 16, torsoYaw: 6 }),
   /** Удар навершием в лицо в тесной игре */
   pomo: pose({ leg: 'left', x: 0.82, z: -0.06, hilt: [0.6, 1.58, -0.02], pitch: 162, yaw: 6, lean: 16, torsoYaw: 10 }),
   oppPomoHit: pose({ leg: 'right', x: 0.0, hilt: [0.42, 1.36, 0.06], pitch: 30, yaw: 12, lean: -2, torsoYaw: 4 })

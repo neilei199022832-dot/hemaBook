@@ -1,5 +1,6 @@
 import type { Frame, Joint, MistakeKind, Pose, Scene } from './types'
-import { extendArms } from './reach'
+import { layoutScene } from './layout'
+import { reachGap } from './render'
 
 /** Где показать ошибку: в стойке (кадр 1 сцены стойки) или в силовом кадре удара */
 export type MistakeAt = 'guard' | 'power'
@@ -22,8 +23,15 @@ const shift = (p: Pose, dx: number, dz = 0): Pose => ({
   hilt: [p.hilt[0] + dx, p.hilt[1], p.hilt[2] + dz]
 })
 
-/** Искажает позу по типу ошибки; prev — поза предыдущего кадра */
-function distort(kind: MistakeKind, me: Pose, prev: Pose): Pose {
+/** Меч придвигается к телу, пока руки не достанут до рукояти */
+function withinReach(p: Pose): Pose {
+  let q = p
+  for (let d = 0.01; d <= 0.2 && reachGap(q) > 0.01; d += 0.01) q = shift(p, -d)
+  return q
+}
+
+/** Искажает позу по типу ошибки; prev — поза предыдущего кадра, reach — запас на вытянутые руки */
+function distort(kind: MistakeKind, me: Pose, prev: Pose, reach: number): Pose {
   const dx = me.pelvis[0] - prev.pelvis[0]
   const dz = me.pelvis[2] - prev.pelvis[2]
   const stay = (p: Pose): Pose => ({
@@ -32,12 +40,14 @@ function distort(kind: MistakeKind, me: Pose, prev: Pose): Pose {
     lf: prev.lf,
     rf: prev.rf
   })
+  // Насколько меч не доходит без шага: вытянутые руки добавить почти ничего не могут
+  const behind = (share: number, max: number) => -dx + Math.max(-max, Math.min(max, dx * share))
   switch (kind) {
     case 'noStep':
       // Ноги и таз остались на месте, руки тянутся сами — удар не достаёт
-      return { ...shift(stay(me), -dx * 0.8, -dz), torsoYaw: (me.torsoYaw + prev.torsoYaw) / 2 }
+      return withinReach({ ...shift(stay(me), behind(0.2, 0.03), -dz), torsoYaw: (me.torsoYaw + prev.torsoYaw) / 2 })
     case 'leanNoStep':
-      return { ...shift(stay(me), -dx * 0.4, -dz), lean: me.lean + 18 }
+      return withinReach({ ...shift(stay(me), behind(0.6, 0.15), -dz), lean: me.lean + 18 })
     case 'brokenWrist':
       return { ...me, pitch: me.pitch - 32 }
     case 'waistBend':
@@ -52,13 +62,10 @@ function distort(kind: MistakeKind, me: Pose, prev: Pose): Pose {
       return { ...me, pelvis: [me.pelvis[0] - 0.12, me.pelvis[1], me.pelvis[2]], lean: me.lean - 12 }
     case 'shoulderMill':
       return { ...me, hilt: [me.hilt[0] - 0.06, me.hilt[1] + 0.22, me.hilt[2]] }
-    case 'bentArms': {
+    case 'bentArms':
       // Стоим там же, где правильный удар на вытянутых руках, но руки согнуты:
       // меч ближе к телу на ту же величину — и не достаёт
-      const ext = extendArms(me)
-      const d = me.pelvis[0] - ext.pelvis[0]
-      return { ...ext, hilt: [ext.hilt[0] - d, ext.hilt[1], ext.hilt[2]] }
-    }
+      return shift(me, -reach)
   }
 }
 
@@ -75,18 +82,39 @@ function targets(scene: Scene, kind: MistakeKind, at: MistakeAt): number[] {
 }
 
 /** Та же сцена, но с показанной ошибкой и подсветкой перегруженных суставов */
-export function mistakeScene(scene: Scene, kind: MistakeKind, at: MistakeAt, label: string): Scene {
+export function mistakeScene(source: Scene, kind: MistakeKind, at: MistakeAt, label: string): Scene {
+  // Ошибка накладывается на уже расставленные шаги: так видно отличие от правильного приёма
+  const scene = layoutScene(source)
   const idx = new Set(targets(scene, kind, at))
+  // Без шага: если сам удар стоит на месте, ошибка показывается с того кадра, где шаг был сделан
+  const stepless = kind === 'noStep' || kind === 'leanNoStep'
+  const start = new Map<number, number>()
+  if (stepless) {
+    const steps = (i: number) => {
+      const [a, b] = [scene.frames[i - 1].me, scene.frames[i].me]
+      return Math.max(Math.abs(a.lf[0] - b.lf[0]), Math.abs(a.rf[0] - b.rf[0])) > 0.2
+    }
+    for (const i of [...idx]) {
+      let s = i
+      while (s > 1 && !steps(s)) s--
+      if (s < 1 || !steps(s)) continue
+      for (let k = s; k <= i; k++) {
+        idx.add(k)
+        start.set(k, s)
+      }
+    }
+  }
   const frames: Frame[] = scene.frames.map((f, i) => {
     if (!idx.has(i)) return f
-    const prev = scene.frames[Math.max(0, i - 1)].me
+    const prev = scene.frames[Math.max(0, (start.get(i) ?? i) - 1)].me
     // Без шага или на согнутых руках удар не достаёт — попадания нет
-    const short = kind === 'noStep' || kind === 'leanNoStep' || kind === 'bentArms'
+    const short = stepless || kind === 'bentArms'
     return {
       ...f,
-      me: distort(kind, f.me, prev),
+      me: distort(kind, f.me, prev, f.reach ?? 0),
       strain: STRAIN[kind],
       hit: short && f.hit === 'me' ? undefined : f.hit,
+      bind: stepless ? undefined : f.bind,
       noReach: kind === 'bentArms' || f.noReach,
       caption: `Ошибка: ${label}`
     }
