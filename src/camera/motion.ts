@@ -21,6 +21,13 @@ export interface HandSample {
   arm: number
   /** Правая кисть выше левой (+) или ниже (−) */
   tilt: number
+  /**
+   * Рукоять у правого плеча (+) или у левого (−), в долях роста. По картинке этого не понять:
+   * лицом к камере правое плечо слева, спиной — справа. Поэтому считаем от плеч самого человека
+   */
+  side: number
+  /** Можно ли верить side, 0…1: только когда плечи развёрнуты к камере, а не уходят вглубь */
+  sure: number
   /** Рост в кадре: при шаге к камере растёт */
   size: number
   /** Клинок, если виден: 0 — вперёд, 90 — вверх, 180 — назад */
@@ -28,6 +35,9 @@ export interface HandSample {
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+/** Числовые признаки, которые сглаживаем и усредняем */
+export const FEATURES = ['up', 'dx', 'fwd', 'front', 'arm', 'tilt', 'side', 'sure', 'size'] as const
+
 export const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b)
   return s.length ? s[s.length >> 1] : 0
@@ -56,6 +66,19 @@ export function handSample(f: PoseFrame, blade: Blade | null): HandSample | null
   const front = clamp01(Math.abs(p(P.lShoulder)[0] - p(P.rShoulder)[0]) / size / SHOULDERS)
   const dx = (g.x * a - sh[0]) / size
   const arms = (arm(P.lShoulder, P.lWrist) + arm(P.rShoulder, P.rWrist)) / 2
+  // Левое плечо правее правого — человек стоит лицом к камере
+  const facing = img[P.lShoulder].x >= img[P.rShoulder].x ? 1 : -1
+  // Насколько линия плеч уходит вглубь, по 3D-точкам: вполоборота и боком сторону по картинке не определить
+  const w = f.world
+  const deep =
+    w.length > 12
+      ? (Math.atan2(
+          Math.abs(w[P.lShoulder].z - w[P.rShoulder].z),
+          Math.abs(w[P.lShoulder].x - w[P.rShoulder].x)
+        ) *
+          180) /
+        Math.PI
+      : 90
   // Руки длиннее тела — модель ещё не нашла человека и выдумывает точки
   if (arms > 0.6) return null
   return {
@@ -66,6 +89,8 @@ export function handSample(f: PoseFrame, blade: Blade | null): HandSample | null
     front,
     arm: arms,
     tilt: (p(P.lWrist)[1] - p(P.rWrist)[1]) / size,
+    side: -facing * dx,
+    sure: clamp01((35 - deep) / 20),
     size,
     blade: blade && (face > 0 ? blade.angle : (540 - blade.angle) % 360)
   }
@@ -77,18 +102,9 @@ export function smoothSamples(xs: HandSample[], sigma = 0.035): HandSample[] {
     const near = xs.filter((y) => Math.abs(y.t - x.t) <= sigma * 2.5)
     const w = near.map((y) => Math.exp(-((y.t - x.t) ** 2) / (2 * sigma * sigma)))
     const total = w.reduce((s, v) => s + v, 0)
-    const avg = (k: 'up' | 'dx' | 'fwd' | 'front' | 'arm' | 'tilt' | 'size') =>
-      near.reduce((s, y, i) => s + y[k] * w[i], 0) / total
-    return {
-      ...x,
-      up: avg('up'),
-      dx: avg('dx'),
-      fwd: avg('fwd'),
-      front: avg('front'),
-      arm: avg('arm'),
-      tilt: avg('tilt'),
-      size: avg('size')
-    }
+    const out = { ...x }
+    for (const k of FEATURES) out[k] = near.reduce((s, y, i) => s + y[k] * w[i], 0) / total
+    return out
   })
 }
 
@@ -107,19 +123,10 @@ export function handSpeed(xs: HandSample[]): number[] {
 /** Поза до или после движения: медианы за короткое окно */
 export type Still = Omit<HandSample, 't'>
 
-function still(xs: HandSample[]): Still {
-  const m = (k: 'up' | 'dx' | 'fwd' | 'front' | 'arm' | 'tilt' | 'size') =>
-    median(xs.map((x) => x[k]))
-  return {
-    up: m('up'),
-    dx: m('dx'),
-    fwd: m('fwd'),
-    front: m('front'),
-    arm: m('arm'),
-    tilt: m('tilt'),
-    size: m('size'),
-    blade: bladeOf(xs)
-  }
+export function still(xs: HandSample[], blade = bladeOf(xs)): Still {
+  const s = { blade } as Still
+  for (const k of FEATURES) s[k] = median(xs.map((x) => x[k]))
+  return s
 }
 
 /** Направление клинка по нескольким кадрам: в половине кадров его может быть не видно */

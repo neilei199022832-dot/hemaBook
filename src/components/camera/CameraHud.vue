@@ -17,7 +17,14 @@ const props = defineProps<{
   countdown: number
   /** Итог разбора, когда его пора показать */
   verdict: StrikeAnalysis | null
+  /** Справа сверху миниатюра: надписи её обходят */
+  thumb?: boolean
 }>()
+
+/** Отступ под миниатюру (ширина в --thumb). В узком видео надпись сдвигается влево, в широком остаётся по центру */
+const aroundThumb = computed(() =>
+  props.thumb ? 'pl-3 pr-[calc(var(--thumb)+2rem)] @xl:px-[calc(var(--thumb)+2rem)]' : ''
+)
 
 /** Подсказку под табло прячем, пока крупно показано упражнение */
 const showHint = computed(
@@ -67,7 +74,11 @@ const CORNERS = [
     class="hud-flash pointer-events-none absolute inset-0"
   />
   <!-- Табло состояния: плавающая «пилюля» -->
-  <div class="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-2 px-16" aria-live="assertive">
+  <div
+    class="pointer-events-none absolute inset-x-0 top-4 flex flex-col items-center gap-2"
+    :class="aroundThumb || 'px-16'"
+    aria-live="assertive"
+  >
     <div
       class="flex items-center gap-3 rounded-full bg-slate-950/60 text-white shadow-[0_12px_36px_-12px_rgb(0_0_0/0.8)] ring-1 ring-white/15 backdrop-blur-md"
       :class="immersive ? 'px-6 py-3 text-2xl font-semibold sm:text-3xl' : 'px-3.5 py-1.5 text-sm font-medium'"
@@ -93,8 +104,8 @@ const CORNERS = [
   <!-- Тренировка: крупно, что делать -->
   <div
     v-if="mode === 'drill' && drillItem && drillActive"
-    class="pointer-events-none absolute inset-x-0 flex flex-col items-center gap-1 px-4 text-center text-white"
-    :class="immersive ? 'top-28 sm:top-32' : 'top-14'"
+    class="pointer-events-none absolute inset-x-0 flex flex-col items-center gap-1 text-center text-white"
+    :class="[immersive ? 'top-28 sm:top-32' : 'top-14', aroundThumb || 'px-4']"
   >
     <span class="text-white/60" :class="immersive ? 'text-lg' : 'text-xs'">
       {{ drill.index + 1 }} / {{ drill.queue.length }} · {{ drillItem.kind === 'guard' ? 'стойка' : 'удар' }}

@@ -21,6 +21,7 @@ import DrillSettings from '@/components/camera/DrillSettings.vue'
 import HowItWorks from '@/components/camera/HowItWorks.vue'
 import LivePanel from '@/components/camera/LivePanel.vue'
 import StrikeResult from '@/components/camera/StrikeResult.vue'
+import TargetThumb from '@/components/camera/TargetThumb.vue'
 
 const hema = useHemaStore()
 const route = useRoute()
@@ -129,6 +130,15 @@ const refLink = computed(() =>
     ? { name: isGuard(refTerm.value) ? RouteName.GuardPage : RouteName.TechniquePage, params: { id: refTerm.value.id } }
     : undefined
 )
+/** Миниатюра в углу видео: что сейчас выполнить */
+const target = computed(() => {
+  if (mode.value === 'drill') {
+    const d = drillItem.value
+    return drillActive.value && d && scenes[d.id] ? { id: d.id, kind: d.kind, name: d.name } : null
+  }
+  const t = hema.getTechnique(strikeId.value)
+  return t && scenes[t.id] ? { id: t.id, kind: 'strike' as const, name: t.name.original } : null
+})
 const MODES: { id: Mode; label: string }[] = [
   { id: 'drill', label: 'Тренировка по командам' },
   { id: 'analyze', label: 'Разбор удара' }
@@ -191,13 +201,14 @@ const MODES: { id: Mode; label: string }[] = [
       <div class="card flex min-w-0 flex-col gap-3 p-3">
         <div
           ref="stage"
-          class="relative overflow-hidden bg-slate-950"
+          class="@container overflow-hidden bg-slate-950"
+          :style="{ '--thumb': immersive ? 'clamp(7rem, 17cqw, 14rem)' : 'clamp(5.5rem, 21cqw, 9rem)' }"
           :class="
             isFullscreen
-              ? 'h-full w-full'
+              ? 'relative h-full w-full'
               : fallbackFull
                 ? 'fixed inset-0 z-[60] h-[100dvh] w-screen'
-                : 'aspect-video w-full rounded-xl'
+                : 'relative aspect-video w-full rounded-xl'
           "
         >
           <template v-if="state === 'on'">
@@ -220,24 +231,28 @@ const MODES: { id: Mode; label: string }[] = [
               :drill-active="drillActive"
               :countdown="countdown"
               :verdict="mode === 'analyze' && showVerdict ? result : null"
+              :thumb="!!target"
             />
 
-            <!-- Управление в полноэкранном режиме -->
-            <div v-if="immersive" class="absolute top-4 right-4 flex flex-col gap-2">
-              <button class="rounded-full bg-slate-950/55 p-3 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-slate-900/70" aria-label="Выйти из полноэкранного режима" @click="setImmersive(false)">
-                <Minimize class="size-6" />
-              </button>
-              <button class="rounded-full bg-slate-950/55 p-3 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-slate-900/70" aria-label="Другая камера" @click="flip">
-                <SwitchCamera class="size-6" />
-              </button>
-              <button
-                class="rounded-full bg-slate-950/55 p-3 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-slate-900/70"
-                :aria-label="gestureOn ? 'Выключить запуск жестом' : 'Включить запуск жестом'"
-                :class="gestureOn ? '' : 'opacity-50'"
-                @click="gestureOn = !gestureOn"
-              >
-                <Hand class="size-6" />
-              </button>
+            <!-- Справа сверху: что выполнить, под ним — управление в полноэкранном режиме -->
+            <div class="absolute flex flex-col items-end gap-2" :class="immersive ? 'top-4 right-4' : 'top-5 right-5'">
+              <TargetThumb v-if="target" v-bind="target" :immersive="immersive" />
+              <div v-if="immersive" class="flex flex-col gap-2">
+                <button class="rounded-full bg-slate-950/55 p-3 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-slate-900/70" aria-label="Выйти из полноэкранного режима" @click="setImmersive(false)">
+                  <Minimize class="size-6" />
+                </button>
+                <button class="rounded-full bg-slate-950/55 p-3 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-slate-900/70" aria-label="Другая камера" @click="flip">
+                  <SwitchCamera class="size-6" />
+                </button>
+                <button
+                  class="rounded-full bg-slate-950/55 p-3 text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md transition-colors hover:bg-slate-900/70"
+                  :aria-label="gestureOn ? 'Выключить запуск жестом' : 'Включить запуск жестом'"
+                  :class="gestureOn ? '' : 'opacity-50'"
+                  @click="gestureOn = !gestureOn"
+                >
+                  <Hand class="size-6" />
+                </button>
+              </div>
             </div>
             <div v-if="immersive" class="absolute bottom-4 left-4 flex gap-2">
               <button

@@ -1,5 +1,5 @@
 import type { GuardKey, StrikeKind } from './classify'
-import { bladeOf, handSpeed, median, type HandSample, type Move, type Still } from './motion'
+import { bladeOf, handSpeed, median, still, type HandSample, type Move, type Still } from './motion'
 
 /**
  * Узнаём стойки и удары по положению рукояти (motion.ts) и направлению клинка (blade.ts).
@@ -28,6 +28,8 @@ interface Proto {
   up: number
   /** Рукоять в сторону от середины тела (вид спереди) и длина рук на картинке */
   side: number
+  /** У какого плеча рукоять: 1 — у правого, −1 — у левого; не задано — всё равно */
+  hand?: 1 | -1
   arm: number
   /** Рукоять вперёд от плеч (вид сбоку) */
   fwd: number
@@ -38,24 +40,44 @@ interface Proto {
   rare?: number
 }
 
-/** Стойка → как она выглядит. Vom Tag бывает над головой и у плеча */
+/**
+ * Стойка → как она выглядит. Vom Tag бывает над головой и у плеча.
+ * Ochs, Pflug и Nebenhut бывают справа и слева. Левая — не зеркало правой: правая кисть
+ * по-прежнему у крестовины, руки скрещены, поэтому рукоять дальше от середины и руки длиннее.
+ * Без стороны тела левый Pflug спереди не отличить от правого Nebenhut. Сторону сверяем и с зеркалом:
+ * у левши всё наоборот, а левый Ochs правши спереди всё равно похож на Zornhut
+ */
 const PROTOS: Proto[] = [
   { key: 'vomTag', up: 0.16, side: 0.06, arm: 0.2, fwd: 0.12, blade: 100 },
   { key: 'vomTag', up: 0.01, side: 0.16, arm: 0.17, fwd: 0.12, blade: 100 },
-  { key: 'ochs', up: 0.08, side: 0.08, arm: 0.12, fwd: 0.1, blade: -8 },
+  { key: 'ochs', up: 0.08, side: 0.08, hand: 1, arm: 0.12, fwd: 0.1, blade: -8 },
+  { key: 'ochs', up: 0.11, side: 0.2, hand: -1, arm: 0.23, fwd: 0.19, blade: -8, rare: 1 },
   { key: 'zornhut', up: 0.11, side: 0.15, arm: 0.2, fwd: 0.08, blade: 205, rare: 2 },
   { key: 'langort', up: -0.06, side: 0.01, arm: 0.1, fwd: 0.22, blade: -4 },
-  { key: 'pflug', up: -0.2, side: 0.12, arm: 0.24, fwd: 0.06, blade: 25, tilt: -0.04 },
+  { key: 'pflug', up: -0.2, side: 0.12, hand: 1, arm: 0.24, fwd: 0.06, blade: 25, tilt: -0.04 },
+  { key: 'pflug', up: -0.28, side: 0.15, hand: -1, arm: 0.3, fwd: 0.14, blade: 25, tilt: 0.06 },
   { key: 'alber', up: -0.3, side: 0.04, arm: 0.31, fwd: 0.15, blade: -45 },
   {
     key: 'nebenhut',
     up: -0.22,
     side: 0.16,
+    hand: 1,
     arm: 0.26,
     fwd: 0.04,
     blade: 210,
     tilt: 0.06,
     rare: 0.7
+  },
+  {
+    key: 'nebenhut',
+    up: -0.2,
+    side: 0.07,
+    hand: -1,
+    arm: 0.22,
+    fwd: 0.06,
+    blade: 215,
+    tilt: 0.1,
+    rare: 1.2
   }
 ]
 
@@ -63,10 +85,14 @@ const PROTOS: Proto[] = [
 function mismatch(p: Proto, s: Still): number {
   const sq = (d: number, tol: number) => (d / tol) ** 2
   const body = sq(s.up - p.up, 0.065)
+  // Сторону тела проверяем, только когда плечи развёрнуты к камере; иначе — лишь насколько рукоять в стороне
+  const aside = sq(Math.abs(s.dx) - p.side, 0.06)
+  const lateralSide =
+    p.hand === undefined
+      ? aside
+      : (1 - s.sure) * aside + s.sure * sq(p.hand * s.side - p.side, 0.06)
   const frontal =
-    sq(Math.abs(s.dx) - p.side, 0.06) +
-    sq(s.arm - p.arm, 0.07) +
-    (p.tilt === undefined ? 0 : sq(s.tilt - p.tilt, 0.08))
+    lateralSide + sq(s.arm - p.arm, 0.07) + (p.tilt === undefined ? 0 : sq(s.tilt - p.tilt, 0.08))
   const lateral = sq(s.fwd - p.fwd, 0.08)
   const front = across(s) ? 0 : s.front
   // Плечи развёрнуты к камере, а меч чуть вбок: вытянутые руки уходят в сторону взгляда, а не к середине
@@ -112,20 +138,12 @@ export function readStance(xs: HandSample[]): GuardRead | null {
   const span = (k: 'up' | 'dx') =>
     Math.max(...near.map((x) => x[k])) - Math.min(...near.map((x) => x[k]))
   if (Math.hypot(span('up'), span('dx')) > 0.1) return null
-  const m = (k: 'up' | 'dx' | 'fwd' | 'front' | 'arm' | 'tilt' | 'size') =>
-    median(near.map((x) => x[k]))
-  const s: Still = {
-    up: m('up'),
-    dx: m('dx'),
-    fwd: m('fwd'),
-    front: m('front'),
-    arm: m('arm'),
-    tilt: m('tilt'),
-    size: m('size'),
-    blade: bladeOf(xs.filter((x) => last.t - x.t <= 0.6))
-  }
+  const s = still(near, bladeOf(xs.filter((x) => last.t - x.t <= 0.6)))
+  // Левша — зеркало правши: у него та же стойка, но у другого плеча
+  const flipped: Still = { ...s, side: -s.side, tilt: -s.tilt }
   const cost = {} as Record<GuardKey, number>
-  for (const p of PROTOS) cost[p.key] = Math.min(cost[p.key] ?? Infinity, mismatch(p, s))
+  for (const p of PROTOS)
+    cost[p.key] = Math.min(cost[p.key] ?? Infinity, mismatch(p, s), mismatch(p, flipped))
   const [a, b] = (Object.keys(cost) as GuardKey[]).sort((x, y) => cost[x] - cost[y])
   return { cost, best: cost[a] < 6 && cost[b] - cost[a] > 0.8 ? a : null }
 }
