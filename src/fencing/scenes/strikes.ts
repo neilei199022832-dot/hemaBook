@@ -50,7 +50,7 @@ export const strikeScenes: Record<string, Scene> = {
     poster: 2,
     frames: [
       { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
-      { me: inGuard('wechsel'), opp: oppIdle(), dur: 0.6, hold: 0.4, caption: 'Меч опущен назад-вниз' },
+      { me: inGuard('wechsel', { x: 0.35 }), opp: oppIdle(), dur: 0.6, hold: 0.4, caption: 'Меч опущен в Wechsel' },
       {
         me: pose({ leg: 'right', x: 0.55, hilt: [0.5, 1.05, 0.06], pitch: 6, yaw: -6, lean: 12, torsoYaw: -6 }),
         opp: oppIdle(),

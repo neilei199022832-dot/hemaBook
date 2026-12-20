@@ -423,7 +423,7 @@ const BY_ID: Record<string, Archetype> = {
   zornhut: 'guardBack',
   schrankhut: 'guardLow',
   nebenhut: 'guardBack',
-  wechsel: 'guardBack',
+  wechsel: 'guardLow',
   'posta-di-donna': 'guardHigh',
   'posta-di-donna-sinistra': 'guardHigh',
   'posta-di-finestra': 'guardPoint',
@@ -659,6 +659,10 @@ const CUSTOM: Record<string, Partial<Biomech>> = {
   },
   muehle: { note: 'Если устали руки — вы крутите неправильно. Это главный индикатор техники мельницы.' },
   durchlaufen: { note: 'Нырок делается ногами, а не наклоном: спина остаётся прямой, голова не опускается.' },
+  wechsel: {
+    wrist: 'Руки почти вытянуты, клинок висит по их линии, остриё у самой земли: кистям почти нечего держать. Запястья продолжают линию предплечий.',
+    note: 'Это конец удара сверху. Задерживаться здесь нельзя: голова открыта, а клинок нужно ещё поднять.'
+  },
   zornhut: { note: 'Самый длинный разгон из всех стоек. Хорош против медленного противника, но опасен против укола.' }
 }
 

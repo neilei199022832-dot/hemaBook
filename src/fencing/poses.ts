@@ -58,8 +58,10 @@ export const GUARD = {
   langort: { hilt: [0.62, 1.34, 0.02] as Vec3, pitch: -4, yaw: 0, lean: 12, torsoYaw: 4 },
   zornhut: { hilt: [-0.02, 1.52, 0.24] as Vec3, pitch: 205, yaw: 8, torsoYaw: 30, lean: 0 },
   schrankhut: { hilt: [0.28, 1.12, 0.26] as Vec3, pitch: -42, yaw: -52, torsoYaw: 10, roll: 0 },
-  nebenhut: { hilt: [-0.02, 0.98, 0.28] as Vec3, pitch: -152, yaw: -4, torsoYaw: 28, lean: 2 },
-  wechsel: { hilt: [0.06, 0.92, 0.22] as Vec3, pitch: -138, yaw: -10, torsoYaw: 20, lean: 4 },
+  /** Nebenhut (Мейер, 1570): левая нога впереди, меч у правого бока, остриё к земле и назад, навершие вверх */
+  nebenhut: { hilt: [-0.02, 0.92, 0.28] as Vec3, pitch: -110, yaw: -4, torsoYaw: 28, lean: 2 },
+  /** Wechsel (Мейер, 1570): правая нога впереди, руки вытянуты, остриё у земли сбоку (здесь справа) — так кончается удар сверху */
+  wechsel: { leg: 'right', hilt: [0.52, 0.84, 0.3] as Vec3, pitch: -63, yaw: 20, lean: 6 },
 
   // ── Стойки Фиоре (poste) ──
   /** Posta di Donna: меч на правом плече, остриё назад-вверх */
@@ -84,7 +86,7 @@ export const GUARD = {
   bicorno: { hilt: [0.3, 1.36, 0.0] as Vec3, pitch: 6, yaw: 0, roll: 90, lean: 8, torsoYaw: 2 },
   /** Posta Frontale (Corona): клинок вертикально перед лицом */
   frontale: { hilt: [0.36, 1.58, 0.02] as Vec3, pitch: 76, yaw: 0, roll: 90, lean: 6, torsoYaw: 4 }
-} satisfies Record<string, Omit<PoseInput, 'leg'>>
+} satisfies Record<string, PoseInput>
 
 export type GuardName = keyof typeof GUARD
 

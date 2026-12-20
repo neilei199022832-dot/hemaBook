@@ -82,7 +82,7 @@ export const COMPARE: CompareGroup[] = [
         fiore: 'dente-di-zenghiaro',
         similarity: 'partial',
         common: 'Низкая стойка, из которой удар или укол идёт снизу вверх.',
-        diff: 'Wechsel держит меч справа и сзади, Dente di Zenghiaro — слева, в неё приходит фенденте.'
+        diff: 'Wechsel у Мейера бывает с обеих сторон, Dente di Zenghiaro у Фиоре — слева. В обе приходит удар сверху: Zornhau с правого плеча кончается в левом Wechsel, фенденте — в Dente di Zenghiaro.'
       }
     ]
   },

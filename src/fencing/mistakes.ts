@@ -1,6 +1,8 @@
 import type { Frame, Joint, MistakeKind, Pose, Scene } from './types'
 import { layoutScene } from './layout'
 import { reachGap } from './render'
+import { BODY } from './rig'
+import { DEG } from './math'
 
 /** Где показать ошибку: в стойке (кадр 1 сцены стойки) или в силовом кадре удара */
 export type MistakeAt = 'guard' | 'power'
@@ -50,8 +52,12 @@ function distort(kind: MistakeKind, me: Pose, prev: Pose, reach: number): Pose {
       return withinReach({ ...shift(stay(me), behind(0.6, 0.15), -dz), lean: me.lean + 18 })
     case 'brokenWrist':
       return { ...me, pitch: me.pitch - 32 }
-    case 'waistBend':
-      return { ...me, lean: me.lean + 24, hilt: [me.hilt[0] + 0.05, me.hilt[1] - 0.12, me.hilt[2]] }
+    case 'waistBend': {
+      const y = me.hilt[1] - 0.12
+      // Остриё, опущенное к земле, не уходит под пол: клинок поднимается на столько, на сколько опустились руки
+      const low = Math.asin(Math.max(-1, (0.02 - y) / BODY.blade)) / DEG
+      return { ...me, lean: me.lean + 24, hilt: [me.hilt[0] + 0.05, y, me.hilt[2]], pitch: Math.max(me.pitch, low) }
+    }
     case 'straightArms':
       return shift(me, 0.17)
     case 'swordBehind':

@@ -164,7 +164,7 @@ export const guardScenes: Record<string, Scene> = {
     poster: 1,
     frames: [
       { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
-      { me: inGuard('nebenhut'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Nebenhut: клинок сбоку-сзади, длина скрыта' },
+      { me: inGuard('nebenhut'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Nebenhut: меч у правого бока, остриё к земле назад' },
       {
         me: underHit(),
         opp: oppIdle(),
@@ -181,7 +181,7 @@ export const guardScenes: Record<string, Scene> = {
     poster: 1,
     frames: [
       { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
-      { me: inGuard('wechsel'), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Wechsel: остриё у земли сзади' },
+      { me: inGuard('wechsel', { x: 0.35 }), opp: oppIdle(), dur: 0.7, hold: 0.9, caption: 'Wechsel: шаг правой, остриё у земли сбоку' },
       {
         me: underHit(),
         opp: oppIdle(),
