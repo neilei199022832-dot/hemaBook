@@ -151,7 +151,7 @@ export function weakness(id: string, m: LearnerModel, today: string): number {
 }
 
 /** Приём проводится с атакой — то, что ученик сам наносит из стойки */
-const ATTACK_KINDS: TechniqueKind[] = ['strike', 'masterStrike', 'thrust', 'feint', 'cut']
+export const ATTACK_KINDS: TechniqueKind[] = ['strike', 'masterStrike', 'thrust', 'feint', 'cut']
 
 const sameSchool = (a: HemaTerm, b: HemaTerm) => a.tradition.some((x) => b.tradition.includes(x))
 
@@ -177,7 +177,7 @@ export function techniquesFrom(g: Guard, techniques: Technique[]) {
 
 /** salt — школа: у каждой школы в один день свой случайный выбор */
 /** Версия генератора: урок старой версии пересобирается, если его шаг «Противодействие» ещё не пройден */
-export const LESSON_VERSION = 2
+export const LESSON_VERSION = 3
 
 export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): DailyLesson | null {
   const rng = makeRng(hashString(`hema-lesson:${date}${salt ? ':' + salt : ''}`))
@@ -193,7 +193,7 @@ export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): Dail
       const answerable = !threats.length && answersTo(g, attacks.map((t) => t.id), m).length > 0
       const atkW = attacks.map((t) => w(t.id)).sort((a, b) => b - a)
       const top = atkW.slice(0, 4)
-      // В уроке четыре атаки: стойки, из которых их меньше, берутся только если они намного слабее остальных
+      // В уроке до четырёх атак: стойки, из которых их меньше, берутся только если они намного слабее остальных
       const short = 4 - Math.min(attacks.length, 4)
       const score = w(g.id) + top.reduce((s, x) => s + x, 0) / top.length + (threats.length ? 0.8 : answerable ? 0.5 : 0) - short * 1.5
       return { g, score }
@@ -206,11 +206,12 @@ export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): Dail
   const roll = rng()
   const guard = (roll < 0.6 ? top3[0] : roll < 0.85 ? (top3[1] ?? top3[0]) : (top3[2] ?? top3[0])).g
 
-  // 2. Четыре атаки из неё: сначала слабые
+  // 2. До четырёх атак из неё: сначала слабые
   const fromG = techniquesFrom(guard, m.techniques)
   const ranked = (list: Technique[]) => list.map((t) => ({ t, s: w(t.id) })).sort((a, b) => b.s - a.s).map((x) => x.t)
-  let attacks = ranked(fromG.filter((t) => ATTACK_KINDS.includes(t.kind))).slice(0, 4)
-  if (attacks.length < 4) attacks = [...attacks, ...ranked(fromG.filter((t) => !attacks.includes(t)))].slice(0, 4)
+  // Только удары, уколы и финты: защиты и ответы из стойки не атаки, их урок перечисляет отдельно.
+  // Если атак меньше четырёх, урок короче, а не добирается защитами
+  const attacks = ranked(fromG.filter((t) => ATTACK_KINDS.includes(t.kind))).slice(0, 4)
 
   // 3. Что противостоит стойке: атака, которая её ломает, и стойка, из которой её проводят
   const breakers = uniq([...guard.brokenBy, ...m.techniques.filter((t) => t.counters.includes(guard.id)).map((t) => t.id)])
@@ -485,7 +486,13 @@ class QuestionBuilder {
         options: shuffle(this.rng, [...attacks, ...wrong]).map((t) => termOption(t)),
         correct: attacks.map((t) => t.id),
         multi: true,
-        explain: `Из ${guard.name.original}: ${attacks.map((t) => t.name.original).join(', ')}.`
+        explain: [
+          ['атаки', all.filter((t) => ATTACK_KINDS.includes(t.kind))],
+          ['защиты и ответы', all.filter((t) => !ATTACK_KINDS.includes(t.kind))]
+        ]
+          .filter(([, list]) => list.length)
+          .map(([label, list]) => `${label}: ${(list as Technique[]).map((t) => t.name.original).join(', ')}`)
+          .reduce((s, x, i) => (i ? `${s}; ${x}` : `Из ${guard.name.original} — ${x}`), '') + '.'
       })
     }
 

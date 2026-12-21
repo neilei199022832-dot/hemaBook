@@ -8,9 +8,10 @@ import { useMasteryStore } from '@/stores/mastery'
 import { isGuard, type HemaTerm } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { scenes } from '@/fencing/scenes'
-import { plural, type LessonQuestion as Q } from '@/lesson/daily'
+import { ATTACK_KINDS, plural, techniquesFrom, type LessonQuestion as Q } from '@/lesson/daily'
 import FencingScene from '@/components/FencingScene.vue'
 import TermCard from '@/components/TermCard.vue'
+import TermChip from '@/components/TermChip.vue'
 import MasteryRing from '@/components/MasteryRing.vue'
 import LessonQuestion from '@/components/LessonQuestion.vue'
 import { feedback } from '@/composables/useFeedback'
@@ -27,6 +28,19 @@ const lesson = computed(() => ls.lesson)
 const term = (id?: string) => (id ? hema.getTerm(id) : undefined)
 const guard = computed(() => term(lesson.value?.guard))
 const attacks = computed(() => (lesson.value?.attacks ?? []).map((id) => term(id)).filter((t): t is HemaTerm => !!t))
+/** Остальные приёмы из стойки: в уроке разбираются четыре, но из неё выполняют и эти */
+const moreFromGuard = computed(() => {
+  const g = guard.value
+  if (!g || !isGuard(g)) return []
+  const inLesson = new Set(lesson.value?.attacks ?? [])
+  const rest = techniquesFrom(g, hema.allTechniques).filter((t) => !inLesson.has(t.id))
+  // Удары и уколы — отдельно от защит и положений в связке: те не атаки, а ответы из стойки
+  return [
+    { title: 'Ещё атаки из этой стойки', list: rest.filter((t) => ATTACK_KINDS.includes(t.kind)) },
+    { title: 'Защиты и ответы из этой стойки', list: rest.filter((t) => !ATTACK_KINDS.includes(t.kind)) }
+  ].filter((x) => x.list.length)
+})
+const moreCount = computed(() => moreFromGuard.value.reduce((n, x) => n + x.list.length, 0))
 const counterAttack = computed(() => term(lesson.value?.counter?.attack))
 const counterGuard = computed(() => term(lesson.value?.counter?.guard))
 /** Атака стойки урока, на которую отвечает приём (когда ломающий приём неизвестен) */
@@ -228,12 +242,25 @@ const todayScore = computed(() => ls.todayScore)
         <!-- 2. Четыре атаки -->
         <section v-else-if="open === 1" key="attacks" class="flex flex-col gap-4">
           <p class="text-muted text-sm">
-            Из {{ guard.name.original }} естественно выполнять эти {{ attacks.length }}
-            {{ plural(attacks.length, 'приём', 'приёма', 'приёмов') }}. Наведите на карточку или пролистайте до неё на
-            телефоне, чтобы увидеть движение.
+            <template v-if="moreFromGuard.length">
+              Из {{ guard.name.original }} выполняют {{ attacks.length + moreCount }}
+              {{ plural(attacks.length + moreCount, 'приём', 'приёма', 'приёмов') }}. Сегодня подробно — эти
+              {{ attacks.length }}, где у вас больше пробелов; остальные перечислены ниже.
+            </template>
+            <template v-else>
+              Из {{ guard.name.original }} естественно выполнять эти {{ attacks.length }}
+              {{ plural(attacks.length, 'приём', 'приёма', 'приёмов') }}.
+            </template>
+            Наведите на карточку или пролистайте до неё на телефоне, чтобы увидеть движение.
           </p>
           <div class="grid gap-4 sm:grid-cols-2">
             <TermCard v-for="t in attacks" :key="t.id" :term="t" />
+          </div>
+          <div v-for="grp in moreFromGuard" :key="grp.title" class="flex flex-col gap-2">
+            <h3 class="text-sm font-semibold">{{ grp.title }}</h3>
+            <div class="flex flex-wrap gap-2">
+              <TermChip v-for="t in grp.list" :key="t.id" :id="t.id" :query="{ start: guard.id }" />
+            </div>
           </div>
           <button class="btn btn-primary self-start" @click="go(2)">Что противостоит стойке <ArrowRight class="size-4" /></button>
         </section>
