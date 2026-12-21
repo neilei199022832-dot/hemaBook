@@ -119,6 +119,19 @@ const router = createRouter({
       meta: { layout: AppLayoutsEnum.default, title: 'Эмулятор боя' }
     },
     {
+      path: '/opponents',
+      name: RouteName.OpponentsPage,
+      component: () => import('@/views/OpponentsView.vue'),
+      meta: { layout: AppLayoutsEnum.default, title: 'Противники' }
+    },
+    {
+      path: '/opponents/:id',
+      name: RouteName.OpponentPage,
+      component: () => import('@/views/OpponentPage.vue'),
+      props: true,
+      meta: { layout: AppLayoutsEnum.default, title: 'Противники' }
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: RouteName.NotFound,
       component: () => import('@/views/NotFoundView.vue'),

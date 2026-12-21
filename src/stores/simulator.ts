@@ -18,21 +18,24 @@ export interface Move {
   frames: Frame[]
 }
 
-
 const SIDE_NAME: Record<Side, string> = { red: 'красный', blue: 'синий' }
 const DISTANCE = 2.3
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-export const useSimulatorStore = defineStore('simulator', () => {
+/**
+ * Логика поединка. Один и тот же код у эмулятора и у боя с противником (урок дня, страница противников):
+ * у каждого свой экземпляр и свои настройки в localStorage (префикс ключей).
+ */
+function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean }) {
   // Settings
-  const redStarts = useStorage('sim-red-starts', true)
-  const showHints = useStorage('sim-hints', true)
-  const autoBlue = useStorage('sim-auto-blue', false)
+  const redStarts = useStorage(`${prefix}-red-starts`, true)
+  const showHints = useStorage(`${prefix}-hints`, defaults.hints)
+  const autoBlue = useStorage(`${prefix}-auto-blue`, defaults.auto)
   /** Характер синего, когда он ходит сам */
-  const blueCharacter = useStorage<CharacterId>('sim-blue-character', 'random')
+  const blueCharacter = useStorage<CharacterId>(`${prefix}-blue-character`, 'random')
   /** Стартовые стойки бойцов */
-  const startGuards = useStorage<Record<Side, GuardName>>('sim-guards', { red: 'vomTag', blue: 'ochs' })
+  const startGuards = useStorage<Record<Side, GuardName>>(`${prefix}-guards`, { red: 'vomTag', blue: 'ochs' })
 
   // State
   const stateId = ref<StateId>('start')
@@ -236,6 +239,15 @@ export const useSimulatorStore = defineStore('simulator', () => {
     showGuards()
   }
 
+  /** Новый бой с заданными стойками и характером синего */
+  function setup(opts: { guards?: Partial<Record<Side, GuardName>>; character?: CharacterId; redStarts?: boolean }) {
+    if (opts.guards) startGuards.value = { ...startGuards.value, ...opts.guards }
+    if (opts.character) blueCharacter.value = opts.character
+    if (opts.redStarts !== undefined) redStarts.value = opts.redStarts
+    autoBlue.value = true
+    reset()
+  }
+
   function replay() {
     sceneKey.value++
   }
@@ -278,6 +290,13 @@ export const useSimulatorStore = defineStore('simulator', () => {
     reset,
     swapSides,
     setGuard,
+    setup,
     replay
   }
-})
+}
+
+/** Эмулятор: можно ходить за обоих бойцов */
+export const useSimulatorStore = defineStore('simulator', () => fightSetup('sim', { hints: true, auto: false }))
+
+/** Бой с противником-ИИ: синий всегда ходит сам, подсказок по умолчанию нет */
+export const useDuelStore = defineStore('duel', () => fightSetup('duel', { hints: false, auto: true }))

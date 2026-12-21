@@ -5,10 +5,11 @@ import { useHemaStore } from '@/stores/hema'
 import { useQuizStatsStore } from '@/stores/quizStats'
 import { useMasteryStore } from '@/stores/mastery'
 import { useToday, dateOfKey } from '@/composables/useToday'
+import type { DuelResult } from '@/stores/opponents'
 import { buildLesson, LESSON_VERSION, todayKey, type DailyLesson, type LearnerModel } from '@/lesson/daily'
 
-/** Шаги урока: стойка → атаки → противодействие → биомеханика → самопроверка → итог */
-export const LESSON_STEPS = ['guard', 'attacks', 'counter', 'theory', 'check', 'done'] as const
+/** Шаги урока: стойка → атаки → противодействие → биомеханика → самопроверка → поединок → итог */
+export const LESSON_STEPS = ['guard', 'attacks', 'counter', 'theory', 'check', 'duel', 'done'] as const
 export type LessonStep = (typeof LESSON_STEPS)[number]
 
 interface LessonProgress {
@@ -16,6 +17,8 @@ interface LessonProgress {
   step: number
   /** Ответы: «theory:0» / «check:3» → выбранные варианты */
   answers: Record<string, string[]>
+  /** Исход поединка дня; null — бой пропущен */
+  duel?: DuelResult | null
 }
 
 /** Сколько дней помнить темы уроков (для разнообразия и повторения) */
@@ -136,8 +139,18 @@ export const useLessonStore = defineStore('lesson', () => {
     const day = today.value
     if (!doneDays.value.includes(day)) doneDays.value = [...doneDays.value, day].slice(-400)
     scores.value = { ...scores.value, [scoreKey(day)]: { right, total } }
-    setStep(LESSON_STEPS.indexOf('done'))
+    // Серия засчитана; дальше — поединок дня
+    setStep(LESSON_STEPS.indexOf('duel'))
   }
+
+  /** Поединок дня окончен (или пропущен) — к итогу */
+  function finishDuel(result: DuelResult | null) {
+    if (!progress.value) return
+    // Повторные бои не затирают первый исход
+    const duel = progress.value.duel ?? result
+    setProgress({ ...progress.value, duel, step: Math.max(progress.value.step, LESSON_STEPS.indexOf('done')) })
+  }
+  const duelResult = computed(() => progress.value?.duel)
 
   /** Серия: дни подряд по сегодня (или по вчера, если сегодня урок ещё впереди) */
   const streak = computed(() => {
@@ -189,6 +202,8 @@ export const useLessonStore = defineStore('lesson', () => {
     setStep,
     view,
     answer,
-    finish
+    finish,
+    finishDuel,
+    duelResult
   }
 })

@@ -48,6 +48,7 @@ const PAGES: Item[] = [
   ['Хваты', 'Как держать меч', RouteName.GripsPage],
   ['Стратегия', 'Против защитника, агрессора, финтёра…', RouteName.StrategyPage],
   ['Эмулятор боя', 'Пошаговый поединок', RouteName.SimulatorPage],
+  ['Противники', 'Бой с ИИ: защитник, агрессор, финтёр, мастер…', RouteName.OpponentsPage],
   ['Урок дня', 'Стойка дня, атаки, ошибки и серия', RouteName.LessonPage],
   ['Карта мастерства', 'Что освоено, а что пора повторить', RouteName.MasteryPage],
   ['Самопроверка', 'Квиз по анимациям и связям', RouteName.QuizPage],

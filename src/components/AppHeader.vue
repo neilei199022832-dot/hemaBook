@@ -20,7 +20,8 @@ import {
   Search,
   Shield,
   Swords,
-  Timer
+  Timer,
+  UsersRound
 } from 'lucide-vue-next'
 import SearchPalette from '@/components/SearchPalette.vue'
 import { RouteName } from '@/models/RouteName'
@@ -41,6 +42,7 @@ const simulator = { to: { name: RouteName.SimulatorPage }, label: 'Эмулят�
 /** Остальные разделы — в меню «Ещё» */
 const more = [
   simulator,
+  { to: { name: RouteName.OpponentsPage }, label: 'Противники', icon: UsersRound },
   { to: { name: RouteName.LessonPage }, label: 'Урок дня', icon: ScrollText },
   { to: { name: RouteName.MasteryPage }, label: 'Карта мастерства', icon: MapIcon },
   { to: { name: RouteName.TrainerPage }, label: 'Тренажёр реакции', icon: Timer },

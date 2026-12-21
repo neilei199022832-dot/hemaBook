@@ -7,7 +7,7 @@ import type { FightOption, Rating } from './types'
  */
 export type CharacterId = 'random' | 'master' | 'defender' | 'aggressor' | 'counter' | 'feinter' | 'strong' | 'distance'
 
-type Tag = 'attack' | 'counter' | 'retreat' | 'block' | 'press' | 'indirect' | 'wait' | 'reach'
+export type Tag = 'attack' | 'counter' | 'retreat' | 'block' | 'press' | 'indirect' | 'wait' | 'reach'
 
 /** Теги вариантов эмулятора по id хода */
 const TAGS: Record<string, Tag[]> = {
@@ -42,7 +42,7 @@ const TAGS: Record<string, Tag[]> = {
   wait: ['wait']
 }
 
-const tagsOf = (o: FightOption): Tag[] => (o.id.startsWith('guard-') ? ['wait'] : (TAGS[o.id] ?? []))
+export const tagsOf = (o: FightOption): Tag[] => (o.id.startsWith('guard-') ? ['wait'] : (TAGS[o.id] ?? []))
 
 /** Насколько правильность хода влияет на выбор: характер важнее, но совсем плохие ходы реже */
 const SKILL: Record<Rating, number> = { best: 4, good: 3, risky: 1.5, bad: 1 }

@@ -9,6 +9,7 @@ import {
   Compass,
   Crosshair,
   Gamepad2,
+  UsersRound,
   GraduationCap,
   Hand,
   ListOrdered,
@@ -81,6 +82,13 @@ const sections = computed(() => [
     icon: Gamepad2,
     title: 'Эмулятор боя',
     text: 'Пошаговый поединок: выбирайте действия и ответы, а эмулятор подскажет, что лучше.',
+    count: null
+  },
+  {
+    to: { name: RouteName.OpponentsPage },
+    icon: UsersRound,
+    title: 'Противники',
+    text: 'Бой с ИИ: стражник, наёмник, финтёр, мастер — у каждого свой характер и свои реплики.',
     count: null
   },
   {

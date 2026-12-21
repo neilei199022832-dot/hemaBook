@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, BookOpen, Check, CircleCheck, Flame, GraduationCap, ScrollText, Shield, Swords, Trophy, Zap } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, Check, CircleCheck, Flame, GraduationCap, ScrollText, Shield, Sword, Swords, Trophy, UsersRound, Zap } from 'lucide-vue-next'
 import { useHemaStore } from '@/stores/hema'
 import { LESSON_STEPS, useLessonStore } from '@/stores/lesson'
 import { useMasteryStore } from '@/stores/mastery'
@@ -14,6 +14,11 @@ import TermCard from '@/components/TermCard.vue'
 import TermChip from '@/components/TermChip.vue'
 import MasteryRing from '@/components/MasteryRing.vue'
 import LessonQuestion from '@/components/LessonQuestion.vue'
+import DuelArena from '@/components/DuelArena.vue'
+import OpponentAvatar from '@/components/OpponentAvatar.vue'
+import { SIM_GUARDS } from '@/simulator/graph'
+import { opponentForDay } from '@/simulator/opponents'
+import type { DuelResult } from '@/stores/opponents'
 import { feedback } from '@/composables/useFeedback'
 import { timeZoneLabel } from '@/composables/useToday'
 
@@ -53,7 +58,8 @@ const STEP_META = [
   { label: 'Атаки', icon: Swords },
   { label: 'Противодействие', icon: Zap },
   { label: 'Биомеханика', icon: BookOpen },
-  { label: 'Самопроверка', icon: GraduationCap }
+  { label: 'Самопроверка', icon: GraduationCap },
+  { label: 'Поединок', icon: Sword }
 ]
 const reached = computed(() => ls.step)
 /** Открытый шаг: по умолчанию — дальний достигнутый */
@@ -66,6 +72,7 @@ const go = (n: number) => {
   document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 const DONE = LESSON_STEPS.indexOf('done')
+const DUEL = LESSON_STEPS.indexOf('duel')
 
 // ── Вопросы ──
 const answers = computed(() => ls.progress?.answers ?? {})
@@ -107,7 +114,7 @@ watch(
 function finish() {
   ls.finish(check.right.value, check.list.value.length)
   feedback('stamp')
-  open.value = DONE
+  open.value = DUEL
   document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
@@ -126,6 +133,19 @@ function creditReading(step: number) {
   for (const t of byStep[step] ?? []) if (t) mastery.read(t.id)
 }
 const todayScore = computed(() => ls.todayScore)
+
+// ── Поединок дня: вы в стойке урока, противник — в той, что ей противостоит ──
+const simKey = (termId?: string) => SIM_GUARDS.find((g) => g.term === termId)?.key
+const duelMyGuard = computed(() => simKey(lesson.value?.guard))
+const duelOppGuard = computed(() => simKey(lesson.value?.counter?.guard))
+const duelOpponent = computed(() => opponentForDay(lesson.value?.date ?? '', duelOppGuard.value))
+const DUEL_TEXT: Record<DuelResult, string> = { win: 'победа', loss: 'поражение', double: 'обоюдное попадание' }
+function endDuel(result: DuelResult | null) {
+  ls.finishDuel(result)
+  feedback('stamp')
+  open.value = DONE
+  document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
@@ -361,9 +381,36 @@ const todayScore = computed(() => ls.todayScore)
             <button v-if="check.idx.value + 1 < check.list.value.length" class="btn btn-primary" @click="check.idx.value++">
               Дальше <ArrowRight class="size-4" />
             </button>
-            <button v-else-if="reached < DONE" class="btn btn-primary" @click="finish">Завершить урок <Trophy class="size-4" /></button>
-            <button v-else class="btn btn-primary" @click="open = DONE">К итогу <ArrowRight class="size-4" /></button>
+            <button v-else-if="reached < DUEL" class="btn btn-primary" @click="finish">К поединку <Sword class="size-4" /></button>
+            <button v-else class="btn btn-primary" @click="open = DUEL">К поединку <ArrowRight class="size-4" /></button>
           </div>
+        </section>
+
+        <!-- 6. Поединок -->
+        <section v-else-if="open === DUEL" key="duel" class="flex flex-col gap-4">
+          <div class="card flex flex-col gap-1.5 p-4">
+            <div class="text-hint text-xs font-medium tracking-wider uppercase">Поединок дня</div>
+            <p class="text-sm leading-relaxed">
+              Проверьте урок в бою.
+              <template v-if="duelMyGuard">Вы начинаете в {{ guard.name.original }}</template>
+              <template v-else>Стойки {{ guard.name.original }} в поединке нет — выберите свою</template><template v-if="duelOppGuard && counterGuard">,
+                {{ duelOpponent.name }} ждёт в {{ counterGuard.name.original }} — той стойке, что вы разобрали в «Противодействии»</template>.
+              Подсказки к ходам по умолчанию скрыты: вспомните ответы сами.
+            </p>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <RouterLink :to="{ name: RouteName.OpponentsPage }" class="flex items-center gap-1.5 text-primary hover:underline">
+                <UsersRound class="size-4" /> Другие противники
+              </RouterLink>
+              <button v-if="reached < DONE" class="text-hint cursor-pointer hover:text-primary" @click="endDuel(null)">
+                Пропустить бой →
+              </button>
+            </div>
+          </div>
+          <DuelArena :opponent="duelOpponent" :my-guard="duelMyGuard" :opp-guard="duelOppGuard">
+            <template #after="{ result }">
+              <button class="btn btn-primary w-full" @click="endDuel(result)">К итогу урока <ArrowRight class="size-4" /></button>
+            </template>
+          </DuelArena>
         </section>
 
         <!-- Итог -->
@@ -378,6 +425,10 @@ const todayScore = computed(() => ls.todayScore)
             </p>
             <p class="lesson-flame-text flex items-center gap-1.5 text-lg font-semibold text-primary">
               <Flame class="size-5" /> {{ ls.streak }} {{ plural(ls.streak, 'день', 'дня', 'дней') }} подряд
+            </p>
+            <p v-if="ls.duelResult" class="text-muted flex items-center gap-2">
+              <OpponentAvatar :opponent="duelOpponent" :size="28" />
+              Поединок дня, {{ duelOpponent.name }}: <b class="text-content">{{ DUEL_TEXT[ls.duelResult] }}</b>
             </p>
             <p class="text-hint text-sm">Новый урок появится завтра — с учётом сегодняшних ошибок.</p>
           </div>
