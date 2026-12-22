@@ -32,12 +32,13 @@ export const feintScenes: Record<string, Scene> = {
 
   'punta-falsa': {
     distance: D,
-    poster: 2,
+    poster: 4,
     frames: [
-      { me: inGuard('breve'), opp: oppIdle(), hold: 0.6, caption: 'Posta Breve, остриё на противнике' },
-      { me: FE.showThrust, opp: FE.oppBeat, dur: 0.32, hold: 0.1, bind: true, caption: 'Показ укола — противник сбивает остриё' },
-      { me: FE.turnOver, opp: FE.oppBeat, dur: 0.32, hold: 0.05, caption: 'Клинок не спорит с его защитой, а уходит вверх на другую сторону…' },
-      { me: FE.hitOtherSide, opp: FE.oppBeat, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и удар сверху с другой стороны' }
+      { me: inGuard('donna'), opp: oppIdle(), hold: 0.6, caption: 'Posta di Donna: меч на правом плече' },
+      { me: FE.swingMezzano, opp: oppIdle(), dur: 0.35, hold: 0, caption: 'Показ: сильный средний удар справа в голову' },
+      { me: FE.showMezzano, opp: FE.oppCoverMezzano, dur: 0.32, hold: 0.1, bind: true, caption: 'Противник закрылся — клинок лишь слегка бьёт по его мечу' },
+      { me: FE.halfTurn, opp: FE.oppCoverMezzano, dur: 0.5, hold: 0.1, caption: 'Клинок уходит на другую сторону, левая рука берёт его посередине…' },
+      { me: FE.halfThrust, opp: FE.oppCoverMezzano, dur: 0.35, hold: 1, hit: 'me', caption: '…и укол полумечом в горло' }
     ]
   }
 }

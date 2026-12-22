@@ -1,4 +1,5 @@
 import type { GripId, GripUse, SourceRef } from '@/models/hema'
+import { meyer, ringeck } from './sources'
 
 export interface Grip {
   id: GripId
@@ -20,10 +21,18 @@ const RINGECK_ARMOURED: SourceRef = {
   folio: 'Short sword',
   url: 'https://wiktenauer.com/wiki/Sigmund_ain_Ringeck#Short_sword'
 }
-const MEYER_CUTS: SourceRef = {
-  treatise: 'Joachim Meyer, Gründtliche Beschreibung, 1570 — меч',
-  folio: 'Гл. 4 — About the cuts',
-  url: 'https://wiktenauer.com/wiki/Joachim_Meyer#4_-_About_the_cuts'
+/** «Mortschleg» — удары перевёрнутым мечом; у Рингека отдельного раздела о них нет */
+const LIGNITZER_MORDSCHLAG: SourceRef = {
+  treatise: 'Andre Lignitzer — бой в доспехах коротким мечом',
+  folio: '«Die Mortschleg»: удары, обе руки на клинке',
+  url: 'https://wiktenauer.com/wiki/Andre_Lignitzer#Short_sword'
+}
+
+/** MS 3227a, л. 15r: обе руки между гардой и навершием */
+const DOEBRINGER_GRIP: SourceRef = {
+  treatise: 'Псевдо-Ганс Дёбрингер (MS 3227a)',
+  folio: 'л. 15r: держать меч двумя руками между гардой и навершием',
+  url: 'https://wiktenauer.com/wiki/Pseudo-Hans_D%C3%B6bringer#:~:text=grip%20it%20with%20both%20hands%20between%20the%20guard%20and%20the%20pommel'
 }
 
 export const GRIPS: Grip[] = [
@@ -43,7 +52,7 @@ export const GRIPS: Grip[] = [
       'Левая рука толкает и тянет рукоять, как рычаг'
     ],
     basis: 'treatise',
-    sources: [MEYER_CUTS]
+    sources: [DOEBRINGER_GRIP]
   },
   {
     id: 'thumb',
@@ -61,7 +70,7 @@ export const GRIPS: Grip[] = [
       'После удара палец возвращается в обычный хват'
     ],
     basis: 'modern',
-    sources: [MEYER_CUTS]
+    sources: [ringeck('such that your thumb comes under and strike', 49), meyer('counteractions')]
   },
   {
     id: 'pommel',
@@ -89,7 +98,7 @@ export const GRIPS: Grip[] = [
     usage: 'Переход в борьбу: Durchlaufen, захваты у меча.',
     keyPoints: ['Меч держит правая рука у гарды', 'Левая отпускается в момент захвата, а не заранее'],
     basis: 'treatise',
-    sources: []
+    sources: [ringeck('let go of your sword with your left hand')]
   },
   {
     id: 'halfsword',
@@ -98,7 +107,7 @@ export const GRIPS: Grip[] = [
     summary: 'Правая рука на рукояти, левая держит клинок посередине — точные уколы в щели доспеха.',
     description: [
       'Левая рука перехватывает клинок примерно посередине. Меч становится коротким копьём: так точно колют в сочленения доспеха и борются клинком.',
-      'Основной хват боя в доспехах; в бою без доспехов встречается на ближней дистанции.'
+      'Основной хват боя в доспехах; в бою без доспехов встречается на ближней дистанции. Punta falsa у Фиоре тоже завершается полумечом, и сам он пишет, что в доспехах она лучше.'
     ],
     usage: 'Бой в доспехах (Kampffechten), ближняя дистанция.',
     keyPoints: ['Клинок держат в латной перчатке', 'Остриё направляют левой рукой, силу дают обе'],
@@ -117,7 +126,7 @@ export const GRIPS: Grip[] = [
     usage: 'Бой в доспехах.',
     keyPoints: ['Только в латных перчатках', 'Бьют гардой — она тяжелее и цепляет'],
     basis: 'treatise',
-    sources: [RINGECK_ARMOURED]
+    sources: [LIGNITZER_MORDSCHLAG]
   }
 ]
 
@@ -134,7 +143,8 @@ const GRIP_USAGE: Record<string, GripUse[]> = {
   krumphau: [{ id: 'normal', note: 'руки скрещиваются' }, { id: 'thumb', note: 'если бить коротким лезвием' }],
   duplieren: [{ id: 'normal' }, { id: 'thumb', note: 'удар коротким лезвием за клинок' }],
   durchlaufen: [{ id: 'onehand', note: 'левая рука захватывает' }, { id: 'normal' }],
-  muehle: [{ id: 'normal', note: 'кисти расслаблены' }]
+  muehle: [{ id: 'normal', note: 'кисти расслаблены' }],
+  'punta-falsa': [{ id: 'normal', note: 'показ удара' }, { id: 'halfsword', note: 'укол' }]
 }
 
 export const withGrips = <T extends { id: string; grips?: GripUse[] }>(item: T): T => ({

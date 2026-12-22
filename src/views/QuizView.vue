@@ -14,6 +14,7 @@ import {
   Trophy
 } from 'lucide-vue-next'
 import { useHemaStore } from '@/stores/hema'
+import { answersOf, breaksAlso, otherSchool, sameLook, sameWord, worksAlso } from '@/lesson/ambiguous'
 import { isGuard, type Guard, type HemaTerm, type Technique } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { scenes } from '@/fencing/scenes'
@@ -72,10 +73,14 @@ const inFocus = (t: HemaTerm) => focus === null || t.id === focus
 /** Термины выбранной школы */
 const pool = computed<HemaTerm[]>(() => [...store.visibleGuards, ...store.visibleTechniques])
 
-/** Варианты: правильный + три отвлекающих, по возможности того же вида (стойка к стойке) */
+/** Есть ли термин в выбранной школе: верный ответ берём только из неё */
+const inPool = (id: string) => pool.value.some((t) => t.id === id)
+
+/** Варианты: правильный + три отвлекающих той же традиции, по возможности того же вида (стойка к стойке) */
 function options(correct: HemaTerm, exclude: Set<string>): HemaTerm[] {
-  const same = pool.value.filter((t) => t.id !== correct.id && !exclude.has(t.id) && isGuard(t) === isGuard(correct))
-  const other = pool.value.filter((t) => t.id !== correct.id && !exclude.has(t.id) && isGuard(t) !== isGuard(correct))
+  const free = pool.value.filter((t) => t.id !== correct.id && !exclude.has(t.id) && !otherSchool(t, correct))
+  const same = free.filter((t) => isGuard(t) === isGuard(correct))
+  const other = free.filter((t) => isGuard(t) !== isGuard(correct))
   const wrong = [...shuffle(same), ...shuffle(other)].slice(0, 3)
   return shuffle([correct, ...wrong])
 }
@@ -139,33 +144,33 @@ function makeQuestion(type: QType): Question | null {
       type,
       prompt: 'Что показано на анимации?',
       subject: t,
-      options: options(t, new Set()),
+      options: options(t, sameLook(t.id)),
       correct: [t.id],
       explain: t.summary
     }
   }
   if (type === 'brokenBy') {
-    const g = pick(store.visibleGuards.filter((x) => inFocus(x) && x.brokenBy.some((id) => store.getTerm(id))))
+    const g = pick(store.visibleGuards.filter((x) => inFocus(x) && x.brokenBy.some(inPool)))
     if (!g) return null
-    const answer = store.getTerm(pick(g.brokenBy.filter((id) => store.getTerm(id))))!
+    const answer = store.getTerm(pick(g.brokenBy.filter(inPool)))!
     return {
       type,
       prompt: `Что ломает стойку ${g.name.original}?`,
       subject: g,
-      options: options(answer, new Set(g.brokenBy.filter((id) => id !== answer.id))),
+      options: options(answer, breaksAlso(g, store.visibleTechniques)),
       correct: [answer.id],
       explain: `${answer.name.original} — ${answer.summary}`
     }
   }
   if (type === 'counters') {
-    const t = pick(store.visibleTechniques.filter((x) => inFocus(x) && x.counters.some((id) => store.getTerm(id))))
+    const t = pick(store.visibleTechniques.filter((x) => inFocus(x) && answersOf(x).some(inPool)))
     if (!t) return null
-    const answer = store.getTerm(pick(t.counters.filter((id) => store.getTerm(id))))!
+    const answer = store.getTerm(pick(answersOf(t).filter(inPool)))!
     return {
       type,
       prompt: `Против чего работает ${t.name.original}?`,
       subject: t,
-      options: options(answer, new Set([...t.counters.filter((id) => id !== answer.id), t.id])),
+      options: options(answer, worksAlso(t)),
       correct: [answer.id],
       explain: `${t.name.original}: ${t.summary}`
     }
@@ -176,7 +181,7 @@ function makeQuestion(type: QType): Question | null {
     type,
     prompt: `Как переводится «${t.name.original}»?`,
     subject: t,
-    options: options(t, new Set()),
+    options: options(t, sameWord(t.id)),
     correct: [t.id],
     explain: t.summary
   }
@@ -246,6 +251,13 @@ watch(
       // Тема может быть не из выбранной школы — тогда показываем все школы
       if (!pool.value.some((t) => t.id === id)) store.tradition = null
       run(questionsAbout([id], ALL_TYPES.length))
+    } else if (typeof query.terms === 'string') {
+      // Несколько тем — например, приёмы, упущенные в бою
+      const ids = query.terms.split(',').filter((x) => store.getTerm(x))
+      if (ids.some((x) => !pool.value.some((t) => t.id === x))) store.tradition = null
+      const qs = questionsAbout(ids.slice(0, REVIEW_MAX), 2)
+      if (!qs.length) return
+      run(shuffle(qs))
     } else if (query.review) startReview()
     else return
     // Адрес чистим, чтобы «Ещё раз» и перезагрузка не запускали тест заново
@@ -498,7 +510,7 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
           type="button"
           role="radio"
           :aria-checked="stats.count === n"
-          class="min-w-12 cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors"
+          class="min-w-12 tap cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors"
           :class="stats.count === n ? 'border-primary bg-primary-muted text-primary' : 'border-border-default hover:bg-surface-hover'"
           @click="stats.count = n"
         >

@@ -405,6 +405,6 @@ export function renderScene(scene: Scene, time: number, trail = true, opts: Rend
 export function reachGap(pose: Parameters<typeof solveSkeleton>[0]) {
   const sk = solveSkeleton(pose)
   const dR = Math.hypot(...(sk.handR.map((v, i) => v - (sk.hilt[i] + (sk.pommel[i] - sk.hilt[i]) * (0.045 / 0.25))) as Vec3))
-  const dL = Math.hypot(...(sk.handL.map((v, i) => v - (sk.hilt[i] + (sk.pommel[i] - sk.hilt[i]) * (0.19 / 0.25))) as Vec3))
+  const dL = Math.hypot(...(sk.handL.map((v, i) => v - sk.gripL[i]) as Vec3))
   return Math.max(dR, dL)
 }

@@ -10,15 +10,24 @@ description: Снимает листы кадров анимаций фехто�
 ```sh
 node .claude/skills/scene-shots/scripts/shoot.mjs --list                          # id всех сцен
 node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --metrics               # только числа, быстро
+node .claude/skills/scene-shots/scripts/shoot.mjs --check                         # все сцены по порогам: кисти, рывки, хват, опора
 node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --mid                   # SVG: опорные кадры и середины переходов
-node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --render model          # модель рыцаря из Blender
+node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --render model          # модель рыцаря из Blender; --zoom 2 — крупнее
 node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --mistake brokenWrist   # показ ошибки
 ```
 
 Остальные параметры — `--help`. Скрипт печатает путь к PNG; открой его инструментом Read. Колонки — кадры, строки — ракурсы.
 В видах `front` и `back` противник убран: иначе он закрывает бойца.
 
+Модель рисует процессор. На Windows скрипт сам ограничивает себя и браузер 4 потоками: полная загрузка всех ядер выключала ПК. Не обходи ограничение и запускай съёмки по одной, без параллельных вызовов.
+
 Снимай по 1–3 сцены за раз. С `--mid` на длинной сцене картинка широкая и мелкая: оставь один ракурс (`--views side`).
+
+Чтобы рассмотреть модель вблизи без противника, задай вид числами «азимут:расстояние:высота»: `--render model --views 90:2.4:1.2` (90 — спереди, -90 — сзади, 0 — сбоку).
+
+## Проверка по порогам
+
+После правки поз, сцен, `rig.ts` или `timeline.ts` запусти `--check`: он проходит каждый кадр, включая переходы, и завершается с кодом 1, если сустав вышел за предел. Если кисть ломается посреди перехода, `src/fencing/arc.ts` сам выгибает путь рукояти; ошибка значит, что дуги не хватило: посмотри переход с `--mid` и поправь одну из соседних поз. Пороги (`LIMITS`) и известные отступления с причинами (`KNOWN`) — в `scripts/check.ts`. Порог не поднимай, чтобы проверка прошла: исправь позу.
 
 ## Как читать числа
 

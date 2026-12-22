@@ -21,6 +21,8 @@ export interface RoleFrame {
 }
 
 export interface FightOption {
+  /** Ход сделан за вас: время на решение вышло */
+  late?: boolean
   id: string
   label: string
   /** id термина учебника — для ссылки «подробнее» */

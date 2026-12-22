@@ -112,7 +112,7 @@ export const strikeScenes: Record<string, Scene> = {
         caption: 'Широкий шаг вправо…'
       },
       {
-        me: pose({ leg: 'right', x: 0.55, z: 0.2, hilt: [0.6, 1.6, -0.15], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
+        me: pose({ leg: 'right', x: 0.49, z: 0.2, hilt: [0.6, 1.66, -0.23], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
         opp: inGuard('ochs'),
         dur: 0.35,
         hold: 1,
@@ -135,7 +135,7 @@ export const strikeScenes: Record<string, Scene> = {
         caption: 'Он бьёт сверху — руки поднимаются над головой…'
       },
       {
-        me: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, 0.12], pitch: -6, yaw: -24, roll: 90, lean: 8, torsoYaw: -16 }),
+        me: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, -0.04], pitch: -6, yaw: -16, roll: 90, lean: 8, torsoYaw: -16 }),
         opp: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.62, 0.02], pitch: 12, lean: 8, torsoYaw: -6 }),
         dur: 0.35,
         hold: 1,

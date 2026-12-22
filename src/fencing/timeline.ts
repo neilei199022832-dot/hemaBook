@@ -1,7 +1,8 @@
 import { layoutScene } from './layout'
-import type { Frame, Pose, Scene, Vec2 } from './types'
+import type { Frame, Pose, Scene, Vec2, Vec3 } from './types'
+import { findArc } from './arc'
 import { settle, stepAt, stepTime } from './steps'
-import { add, easeInOut, lerp, lerp3, sub } from './math'
+import { add, easeInOut, lerp, lerp3, mul, sub } from './math'
 
 const DEFAULT_DUR = 0.6
 const DEFAULT_HOLD = 0.45
@@ -25,6 +26,8 @@ interface Segment {
   start: number
   move: number
   hold: number
+  /** Выгиб пути рукояти, при котором кисти не ломаются (см. arc.ts) */
+  arc?: { me?: Vec3; opp?: Vec3 }
 }
 
 function buildSegments(scene: Scene) {
@@ -47,6 +50,12 @@ function buildSegments(scene: Scene) {
     const hold = scene.seamless ? 0 : END_PAUSE
     segs.push({ from: f.length - 1, to: 0, start: time, move, hold })
     time += move + hold
+  }
+  for (const s of segs) {
+    if (!s.move) continue
+    const [a, b] = [f[s.from], f[s.to]]
+    const arcOf = (p?: Pose, q?: Pose) => (p && q && p !== q ? findArc((t, arc) => movePose(p, q, t, arc).pose) : undefined)
+    s.arc = { me: arcOf(a.me, b.me), opp: arcOf(a.opp, b.opp) }
   }
   return { segs, total: time, frames: f }
 }
@@ -85,9 +94,21 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
     pitch: lerpAngle(a.pitch, b.pitch, t),
     yaw: lerpAngle(a.yaw, b.yaw, t),
     roll: lerp(a.roll ?? 0, b.roll ?? 0, t),
+    half: lerp(a.half ?? 0, b.half ?? 0, t),
     lf: lerp2(a.lf, b.lf, t),
     rf: lerp2(a.rf, b.rf, t)
   }
+}
+
+/** Поза и подъём стоп в момент raw (0…1) перехода; arc — выгиб пути рукояти в середине */
+function movePose(a: Pose, b: Pose, raw: number, arc?: Vec3) {
+  const e = easeInOut(raw)
+  const { lift, body, ...feet } = stepAt(a, b, raw)
+  // Тело идёт за стопами, а меч относительно тела — по своей, более резкой кривой
+  const pelvis = lerp3(a.pelvis, b.pelvis, body)
+  const path = add(pelvis, lerp3(sub(a.hilt, a.pelvis), sub(b.hilt, b.pelvis), e))
+  const hilt = arc ? add(path, mul(arc, 4 * e * (1 - e))) : path
+  return { pose: settle({ ...lerpPose(a, b, e), ...feet, pelvis, hilt }), lift }
 }
 
 export function samplePose(scene: Scene, time: number): Sample {
@@ -99,19 +120,11 @@ export function samplePose(scene: Scene, time: number): Sample {
 
   const local = t - seg.start
   const raw = seg.move > 0 ? Math.min(1, local / seg.move) : 1
-  const e = easeInOut(raw)
   const A = f[seg.from]
   const B = f[seg.to]
 
-  const step = (a: Pose, b: Pose) => {
-    const { lift, body, ...f } = stepAt(a, b, raw)
-    // Тело идёт за стопами, а меч относительно тела — по своей, более резкой кривой
-    const pelvis = lerp3(a.pelvis, b.pelvis, body)
-    const hilt = add(pelvis, lerp3(sub(a.hilt, a.pelvis), sub(b.hilt, b.pelvis), e))
-    return { pose: settle({ ...lerpPose(a, b, e), ...f, pelvis, hilt }), lift }
-  }
-  const me = step(A.me, B.me)
-  const opp = A.opp && B.opp ? step(A.opp, B.opp) : undefined
+  const me = movePose(A.me, B.me, raw, seg.arc?.me)
+  const opp = A.opp && B.opp ? movePose(A.opp, B.opp, raw, seg.arc?.opp) : undefined
   return {
     me: me.pose,
     opp: opp?.pose ?? B.opp,

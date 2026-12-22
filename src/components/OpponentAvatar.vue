@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { avatarUrl, type Opponent } from '@/simulator/opponents'
 
-/** Портрет противника. Пока картинки нет (public/opponents/<id>.webp) — монограмма его цвета */
+/** Портрет противника. Если картинки в public/opponents нет — монограмма его цвета */
 const props = withDefaults(defineProps<{ opponent: Opponent; size?: number }>(), { size: 64 })
 
 const failed = ref(false)

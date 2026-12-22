@@ -1,5 +1,5 @@
 import type { SourceRef, Technique } from '@/models/hema'
-import { fiore } from './sources'
+import { fiore, fioreWide } from './sources'
 
 /** Getty 22r: четыре вида движения и три поворота */
 const FOLIO = 'Getty 22r — шаги и повороты'
@@ -9,9 +9,9 @@ const turnInPlace = fiore('A turn in place is when without actually stepping', F
 const halfTurn = fiore('A half turn is when you make a step forwards or backwards', FOLIO)
 const fullTurn = fiore('A full turn is when you circle one foot', FOLIO)
 const traversa: SourceRef = {
-  treatise: 'Marozzo.com — «Traversare, traversando, attraverso» (разбор шага поперёк у Фиоре)',
-  folio: 'современный разбор',
-  url: 'https://marozzo.com/traversare-traversando-attraverso'
+  treatise: 'Marozzo.com — «Traversare, traversando, attraverso» (разбор слов Фиоре)',
+  folio: 'современный разбор: автор сомневается, что «a la traversa» — направление шага',
+  url: 'https://www.marozzo.com/articles/traversare-traversando-attraverso'
 }
 const tilvis: SourceRef = {
   treatise: 'Ville Tilvis, «The perfect guard position… suggested by the geometry of Volta Stabile», 2015',
@@ -73,7 +73,7 @@ export const footworkTechniques: Technique[] = [
     fromGuards: ['vom-tag', 'tutta-porta-di-ferro', 'mezza-porta-di-ferro'],
     counters: ['oberhau', 'fendente', 'stich'],
     related: ['krumphau', 'zwerchhau', 'colpo-di-villano', 'scambiar-di-punta'],
-    sources: [traversa]
+    sources: [fioreWide('advance your front foot off the line', 'Шаг с линии в обмене уколами, Getty 26v-a'), traversa]
   },
   {
     id: 'volta-stabile',

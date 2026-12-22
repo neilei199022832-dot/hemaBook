@@ -8,7 +8,7 @@ import { useHemaStore } from '@/stores/hema'
 import { useMasteryStore } from '@/stores/mastery'
 
 /** Общий прогресс по выбранной школе: средний процент, освоенные темы и повторение на сегодня */
-withDefaults(defineProps<{ mapLink?: boolean }>(), { mapLink: true })
+withDefaults(defineProps<{ mapLink?: boolean; reviewLink?: boolean }>(), { mapLink: true, reviewLink: true })
 
 const store = useHemaStore()
 const mastery = useMasteryStore()
@@ -39,8 +39,8 @@ const shown = useTransition(() => (started.value ? average.value : 0), {
         <div class="h-full rounded-full bg-primary" :style="{ width: `${shown}%` }" />
       </div>
     </div>
-    <div v-if="due || mapLink" class="flex flex-wrap gap-2">
-      <RouterLink v-if="due" :to="{ name: RouteName.QuizPage, query: { review: '1' } }" class="btn btn-primary">
+    <div v-if="(due && reviewLink) || mapLink" class="flex flex-wrap gap-2">
+      <RouterLink v-if="due && reviewLink" :to="{ name: RouteName.QuizPage, query: { review: '1' } }" class="btn btn-primary">
         <GraduationCap class="size-4" /> Повторить сегодня: {{ due }}
       </RouterLink>
       <RouterLink v-if="mapLink" :to="{ name: RouteName.MasteryPage }" class="btn btn-ghost border border-border-default">

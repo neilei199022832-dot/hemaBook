@@ -124,7 +124,7 @@ const link = (t: HemaTerm) => ({ name: isGuard(t) ? RouteName.GuardPage : RouteN
       <button
         v-for="f in FILTERS"
         :key="f.id"
-        class="cursor-pointer rounded-full border px-3 py-1.5 text-sm"
+        class="tap cursor-pointer rounded-full border px-3 py-1.5 text-sm"
         :class="filter === f.id ? 'border-primary bg-primary-muted text-primary' : 'border-border-default hover:border-border-focus'"
         :aria-pressed="filter === f.id"
         @click="((filter = f.id), (selectedId = null))"

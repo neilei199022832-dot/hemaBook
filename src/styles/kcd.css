@@ -365,10 +365,10 @@
 }
 
 /* Буквица: первая буква вступления — синий квадрат с золотой буквой и узором */
-[data-style='kcd'] .book-page h1 + p {
+[data-style='kcd'] .book-page h1 + p:not(.plain) {
   display: flow-root;
 }
-[data-style='kcd'] .book-page h1 + p::first-letter {
+[data-style='kcd'] .book-page h1 + p:not(.plain)::first-letter {
   float: left;
   margin: 0.12em 0.22em 0 0;
   padding: 0.06em 0.16em 0.02em;

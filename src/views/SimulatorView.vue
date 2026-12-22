@@ -229,11 +229,11 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
-      <label class="flex cursor-pointer items-center gap-2">
+      <label class="tap flex cursor-pointer items-center gap-2">
         <input v-model="showHints" type="checkbox" class="size-4 accent-[var(--primary)]" />
         <Lightbulb class="size-4 text-content-tertiary" /> Подсказки до выбора
       </label>
-      <label class="flex cursor-pointer items-center gap-2">
+      <label class="tap flex cursor-pointer items-center gap-2">
         <input v-model="autoBlue" type="checkbox" class="size-4 accent-[var(--primary)]" />
         <Bot class="size-4 text-content-tertiary" /> Синий ходит сам
       </label>
@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
           <button
             v-for="g in SIM_GUARDS"
             :key="g.key"
-            class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+            class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
             :class="
               startGuards[side] === g.key
                 ? 'border-transparent ' + SIDE_CLASS[side]
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
             <!-- Смена стойки -->
             <div v-if="guardChanges.length" class="mt-1 border-t border-border-default pt-3">
               <button
-                class="text-hint flex w-full cursor-pointer items-center justify-between text-sm hover:text-primary"
+                class="text-hint tap flex w-full cursor-pointer items-center justify-between text-sm hover:text-primary"
                 @click="showGuardChange = !showGuardChange"
               >
                 <span class="flex items-center gap-1.5">
@@ -472,7 +472,7 @@ onBeforeUnmount(() => {
                   v-for="o in guardChanges"
                   :key="o.id"
                   data-option
-                  class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors select-none [-webkit-touch-callout:none] hover:border-border-focus hover:text-primary disabled:opacity-60"
+                  class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors select-none [-webkit-touch-callout:none] hover:border-border-focus hover:text-primary disabled:opacity-60"
                   :class="preview?.option.id === o.id ? 'border-border-focus text-primary' : 'border-border-default'"
                   :disabled="animating"
                   @pointerenter="onEnter($event, o)"

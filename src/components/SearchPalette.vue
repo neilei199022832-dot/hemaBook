@@ -7,6 +7,7 @@ import { useHemaStore } from '@/stores/hema'
 import { isGuard } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { GRIPS } from '@/data/grips'
+import { ALL_SECTIONS } from '@/data/sections'
 import { PRESETS } from '@/combos/presets'
 import { kindLabels, traditionLabels } from '@/utils/labels'
 
@@ -41,30 +42,24 @@ const KIND_LABEL: Record<Kind, string> = {
   page: 'Раздел'
 }
 
-const PAGES: Item[] = [
-  ['Стойки', 'Все стойки школ', RouteName.GuardsPage],
-  ['Техника', 'Удары, уколы, защиты, связка', RouteName.TechniquesPage],
-  ['Связки', 'Серии атак и конструктор', RouteName.CombosPage],
-  ['Хваты', 'Как держать меч', RouteName.GripsPage],
-  ['Стратегия', 'Против защитника, агрессора, финтёра…', RouteName.StrategyPage],
-  ['Эмулятор боя', 'Пошаговый поединок', RouteName.SimulatorPage],
-  ['Противники', 'Бой с ИИ: защитник, агрессор, финтёр, мастер…', RouteName.OpponentsPage],
-  ['Урок дня', 'Стойка дня, атаки, ошибки и серия', RouteName.LessonPage],
-  ['Карта мастерства', 'Что освоено, а что пора повторить', RouteName.MasteryPage],
-  ['Самопроверка', 'Квиз по анимациям и связям', RouteName.QuizPage],
-  ['Сравнение школ', 'Лихтенауэр и Мейер против Фиоре', RouteName.ComparePage],
-  ['Фазы и дистанция', 'Zufechten, Krieg, zogho largo и stretto; зоны дистанции', RouteName.DistancePage],
-  ['Четыре зоны', 'Vier Blößen, «четыре отверстия»: куда бить, что закрывает', RouteName.OpeningsPage],
-  ['Проверка техники', 'Камера измеряет локти, шаг и наклон в момент удара', RouteName.CameraPage],
-  ['Тренажёр реакции', 'Команды и реакция на действия противника с озвучкой', RouteName.TrainerPage]
-].map(([title, subtitle, name]) => ({
-  key: `page:${name}`,
+const PAGE_WORDS: Partial<Record<RouteName, string>> = {
+  [RouteName.OpponentsPage]: 'ИИ защитник агрессор финтёр мастер',
+  [RouteName.QuizPage]: 'квиз тест вопросы',
+  [RouteName.DistancePage]: 'Zufechten Krieg zogho largo stretto мера',
+  [RouteName.OpeningsPage]: 'Vier Blößen четыре отверстия',
+  [RouteName.CameraPage]: 'проверка техники локти шаг наклон',
+  [RouteName.PathPage]: 'экзамен ступень звание',
+  [RouteName.JournalPage]: 'история статистика'
+}
+const PAGES: Item[] = ALL_SECTIONS.map((s) => ({
+  key: `page:${s.name}`,
   kind: 'page' as const,
-  title,
-  subtitle,
-  names: [title],
-  text: subtitle,
-  to: { name }
+  title: s.title,
+  subtitle: s.text,
+  names: [s.title],
+  // Слова, по которым раздел ищут, но которых нет в подписи
+  text: [s.text, PAGE_WORDS[s.name]].join(' '),
+  to: { name: s.name }
 }))
 
 const items = computed<Item[]>(() => [
@@ -209,7 +204,7 @@ function onKey(e: KeyboardEvent) {
           <li v-if="!results.length" class="text-hint px-3 py-6 text-center text-sm">Ничего не найдено</li>
           <li v-for="(it, i) in results" :key="it.key">
             <button
-              class="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left"
+              class="tap flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-left"
               :class="i === active ? 'bg-primary-muted' : 'hover:bg-surface-hover'"
               @mouseenter="active = i"
               @click="go(it)"

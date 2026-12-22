@@ -68,7 +68,7 @@ const themeStyle = useThemeStyle()
             <button
               v-for="p in paletteOptions"
               :key="p.value"
-              class="size-6 cursor-pointer rounded-full border-2 transition-transform hover:scale-110"
+              class="size-6 tap cursor-pointer rounded-full border-2 transition-transform hover:scale-110"
               :class="
                 themeStyle === 'classic' &&
                 (layer === 'content' ? contentPalette : surfacePalette) === p.value

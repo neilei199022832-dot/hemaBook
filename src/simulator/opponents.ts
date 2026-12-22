@@ -40,6 +40,8 @@ export interface Opponent {
   level: 1 | 2 | 3 | 4 | 5
   /** Стойка, в которой он встречает противника */
   guard: GuardName
+  /** Портрет — рисунок SVG; не задано — картинка webp */
+  portrait?: 'svg'
   /** Цвет рамки аватара и запасной заливки */
   color: string
   /** Коротко, кто он */
@@ -52,6 +54,7 @@ export interface Opponent {
 export const OPPONENTS: Opponent[] = [
   {
     id: 'martin',
+    portrait: 'svg',
     character: 'random',
     name: 'Мартин',
     title: 'Ученик фехтовальной школы',
@@ -358,6 +361,7 @@ export const OPPONENTS: Opponent[] = [
   },
   {
     id: 'jost',
+    portrait: 'svg',
     character: 'feinter',
     name: 'Йост',
     title: 'Бродячий учитель по прозвищу Лис',
@@ -435,6 +439,7 @@ export const OPPONENTS: Opponent[] = [
   },
   {
     id: 'bertold',
+    portrait: 'svg',
     character: 'strong',
     name: 'Бертольд',
     title: 'Кузнец',
@@ -588,6 +593,7 @@ export const OPPONENTS: Opponent[] = [
   },
   {
     id: 'meister',
+    portrait: 'svg',
     character: 'master',
     name: 'Мастер Хартман',
     title: 'Старый мастер длинного меча',
@@ -666,8 +672,8 @@ export const OPPONENTS: Opponent[] = [
 
 export const opponentOf = (id?: string | null) => OPPONENTS.find((o) => o.id === id)
 
-/** Путь к портрету. Картинки кладутся в public/opponents/<id>.webp */
-export const avatarUrl = (o: Opponent) => `${import.meta.env.BASE_URL}opponents/${o.id}.webp`
+/** Путь к портрету: public/opponents/<id>.webp, у тех, кто отмечен portrait: 'svg', — <id>.svg */
+export const avatarUrl = (o: Opponent) => `${import.meta.env.BASE_URL}opponents/${o.id}.${o.portrait ?? 'webp'}`
 
 export const LEVEL_LABEL: Record<Opponent['level'], string> = {
   1: 'Новичок',

@@ -3,10 +3,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Vec3 } from '../types'
 import { BODY, type Skeleton } from '../rig'
+import { SkirtPanel, type PanelName } from './cloth'
 
 /**
  * Рыцарь из Blender (public/models/knight/knight.glb). Модель разбита на узлы-кости: pelvis, torso,
- * head, upperArm_L, foreArm_L, hand_L, thigh_L, shin_L, foot_L, skirtF, skirtB, sword…
+ * head, pauldron_L, upperArm_L, elbow_L, foreArm_L, hand_L, fauld_L, tace_L, tasset_L, thigh_L, knee_L, shin_L, foot_L,
+ * skirtF, skirtB, sword…
  * Детали каждого узла лежат в его локальных координатах. Каждый кадр узлу ставится
  * система координат по тем же правилам, по которым она строилась в Blender
  * (см. kn.py: frames): ось Y — вдоль кости, Z — «вперёд» без составляющей по Y, X = Y × Z.
@@ -16,8 +18,8 @@ import { BODY, type Skeleton } from '../rig'
 const BASE = `${import.meta.env.BASE_URL}models/knight/`
 const GROUPS = [
   'pelvis', 'torso', 'head', 'skirtF', 'skirtB', 'sword',
-  'upperArm_L', 'foreArm_L', 'hand_L', 'thigh_L', 'shin_L', 'foot_L',
-  'upperArm_R', 'foreArm_R', 'hand_R', 'thigh_R', 'shin_R', 'foot_R'
+  'pauldron_L', 'yoke_L', 'upperArm_L', 'elbow_L', 'foreArm_L', 'hand_L', 'fauld_L', 'tace_L', 'tasset_L', 'thigh_L', 'knee_L', 'shin_L', 'foot_L',
+  'pauldron_R', 'yoke_R', 'upperArm_R', 'elbow_R', 'foreArm_R', 'hand_R', 'fauld_R', 'tace_R', 'tasset_R', 'thigh_R', 'knee_R', 'shin_R', 'foot_R'
 ] as const
 type GroupName = (typeof GROUPS)[number]
 
@@ -75,7 +77,7 @@ export function loadKnightModel(): Promise<ModelData> {
 
 /**
  * Износ из цвета вершин (атрибут Wear из Blender): R — затенение углублений, G — близость к кромке пластины.
- * Кромка светлеет пятнами: chip = smoothstep(0.22, 0.6, G − 0.9 · шум), там же сталь глаже.
+ * Кромка светлеет пятнами: chip = smoothstep(0.25, 0.55, G − 0.55 · шум), там же сталь глаже.
  * Та же формула — в kn.py (wear_material); менять синхронно.
  */
 const WEAR_NOISE = /* glsl */ `
@@ -95,7 +97,7 @@ function addWear(mat: THREE.MeshStandardMaterial, worn?: THREE.Color) {
     shader.uniforms.wornColor = { value: worn ?? new THREE.Color(0, 0, 0) }
     const color = worn
       ? `float wearN = 0.5 * wearNoise(vMapUv * 24.0) + 0.3 * wearNoise(vMapUv * 53.0) + 0.2 * wearNoise(vMapUv * 117.0);
-         float wearChip = smoothstep(0.22, 0.6, vColor.g - 0.9 * wearN);
+         float wearChip = smoothstep(0.25, 0.55, vColor.g - 0.55 * wearN);
          diffuseColor.rgb = mix(diffuseColor.rgb * vColor.r, wornColor, wearChip);`
       : 'diffuseColor.rgb *= vColor.r;'
     shader.fragmentShader = shader.fragmentShader
@@ -135,7 +137,7 @@ export function createModelMaterials(team: 'red' | 'blue') {
         normalMap: steelNormal,
         normalScale: new THREE.Vector2(0.8, 0.8),
         // Карта цвета тёмная (воронёная сталь), поэтому её подсвечиваем множителем (тот же tint в parts.py)
-        color: new THREE.Color(1.4, 1.4, 1.4),
+        color: new THREE.Color(1.25, 1.25, 1.25),
         metalness: 1,
         roughness: 1,
         vertexColors: true,
@@ -143,7 +145,7 @@ export function createModelMaterials(team: 'red' | 'blue') {
         // Пластины — односторонние оболочки с торцом: изнутри их тоже видно
         side: THREE.DoubleSide
       }),
-      new THREE.Color(0.34, 0.325, 0.3)
+      new THREE.Color(0.27, 0.25, 0.23)
     ),
     // Клинок чище лат: без раковин и потёртых кромок
     Blade: addWear(
@@ -162,6 +164,8 @@ export function createModelMaterials(team: 'red' | 'blue') {
     Skirt: addWear(new THREE.MeshStandardMaterial({ map: tex(`skirt_${team}.jpg`), roughness: 0.92, side: THREE.DoubleSide, vertexColors: true })),
     Leather: addWear(new THREE.MeshStandardMaterial({ color: 0x24140c, roughness: 0.75, side: THREE.DoubleSide, vertexColors: true })),
     Brass: addWear(new THREE.MeshStandardMaterial({ color: 0x8c744a, metalness: 1, roughness: 0.45, side: THREE.DoubleSide, vertexColors: true })),
+    // Стёганый поддоспешник: рукава, подмышки, штаны под пластинами
+    Padding: addWear(new THREE.MeshStandardMaterial({ color: 0x25201d, roughness: 0.95, side: THREE.DoubleSide, vertexColors: true })),
     Black: new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide })
   } as Record<string, THREE.Material>
 }
@@ -180,18 +184,46 @@ function setFrame(obj: THREE.Object3D, origin: THREE.Vector3, y: THREE.Vector3, 
   obj.position.copy(origin)
 }
 
+/** Доля и предел поворота промежуточных узлов — те же числа в kn.py */
+const PAULDRON_K = 0.5
+const PAULDRON_MAX = (42 * Math.PI) / 180
+/** Пластины на бедре — цепочка: первая висит на поясе, каждая следующая качается на краю предыдущей */
+const TACE = [['fauld', 0.24], ['tace', 0.52], ['tasset', 0.86]] as const
+const TACE_TOP = 0.1
+const TACE_H = 0.076
+/** Высота пояса над тазом: к нему пришит подол (cloth.ts) */
+const SKIRT_Y = 0.17
+/** Стёганая «дельта»: опора на корпусе (вбок, вверх, вперёд) и длина в модели; узел растягивается до плеча */
+const YOKE = [0.1, 0.45, 0.02]
+const YOKE_LEN = 0.09
+/** Поднятая вверх рука: опора поворота уводится вперёд, иначе у вертикали пластины проворачиваются рывком */
+const ARM_BIAS = 1.2
+const JOINT_REF = 0.35
+
+/** Повернуть v так, как направление from поворачивается к to: на долю k угла, но не больше limit */
+function turn(v: THREE.Vector3, from: THREE.Vector3, to: THREE.Vector3, k = 1, limit = Math.PI) {
+  const axis = new THREE.Vector3().crossVectors(from, to)
+  if (axis.lengthSq() < 1e-12) return v.clone()
+  return v.clone().applyAxisAngle(axis.normalize(), Math.min(limit, k * from.angleTo(to)))
+}
+
 export class ModelKnight {
   readonly root = new THREE.Group()
   private nodes = {} as Record<GroupName, THREE.Group>
+  private skirt: SkirtPanel[] = []
 
   constructor(data: ModelData, materials: Record<string, THREE.Material>) {
     for (const name of GROUPS) {
       const g = new THREE.Group()
       g.name = name
+      const panel = (name === 'skirtF' || name === 'skirtB') && data[name] ? new SkirtPanel(name satisfies PanelName) : null
+      if (panel) this.skirt.push(panel)
       for (const part of data[name] ?? []) {
-        const mesh = new THREE.Mesh(part.geometry, materials[part.material] ?? materials.Steel)
+        const mesh = new THREE.Mesh(panel ? panel.bind(part.geometry) : part.geometry, materials[part.material] ?? materials.Steel)
         mesh.castShadow = true
         mesh.receiveShadow = true
+        // Ткань считается в мировых координатах, границы детали каждый кадр другие
+        if (panel) mesh.frustumCulled = false
         g.add(mesh)
       }
       this.root.add(g)
@@ -207,17 +239,22 @@ export class ModelKnight {
     if (fwd.dot(D(sk.faceDir)) < 0) fwd.negate()
     const up = new THREE.Vector3(0, 1, 0)
     const pelvis = W(sk.pelvis)
-    const knees = W(sk.kneeL).add(W(sk.kneeR)).multiplyScalar(0.5)
-    const hips = W(sk.hipL).add(W(sk.hipR)).multiplyScalar(0.5)
-    const skirtUp = hips.sub(knees).normalize()
-
-    setFrame(N.pelvis, pelvis, spine, fwd)
+    // Ниже пояса «вперёд» — по оси бёдер: плечи в стойке скручены относительно таза
+    const hipFwd = W(sk.hipR).sub(W(sk.hipL)).cross(spine).normalize()
+    if (hipFwd.dot(fwd) < 0) hipFwd.negate()
+    setFrame(N.pelvis, pelvis, spine, hipFwd)
     setFrame(N.torso, pelvis.clone().addScaledVector(spine, 0.04), spine, fwd)
     setFrame(N.head, W(sk.head), spine, D(sk.faceDir))
-    const skirtTop = pelvis.clone().addScaledVector(spine, 0.02)
-    setFrame(N.skirtF, skirtTop, skirtUp, fwd)
-    setFrame(N.skirtB, skirtTop, skirtUp, fwd)
+    if (this.skirt.length) {
+      const body = {
+        belt: pelvis.clone().addScaledVector(spine, SKIRT_Y), spine, fwd: hipFwd,
+        legs: [[W(sk.hipL), W(sk.kneeL), W(sk.footL)], [W(sk.hipR), W(sk.kneeR), W(sk.footR)]] as [THREE.Vector3, THREE.Vector3, THREE.Vector3][]
+      }
+      const now = performance.now()
+      this.skirt.forEach((p) => p.update(body, now))
+    }
     const dir = D(sk.dir)
+    const down = spine.clone().normalize().negate()
     setFrame(N.sword, W(sk.hilt), dir, new THREE.Vector3().crossVectors(D(sk.guardAxis), dir))
 
     for (const s of ['L', 'R'] as const) {
@@ -232,16 +269,39 @@ export class ModelKnight {
       const toeDir = toe.clone().sub(ft)
       toeDir.y = 0
       toeDir.normalize()
-      setFrame(N[`upperArm_${s}`], sh, el.clone().sub(sh), fwd)
-      setFrame(N[`foreArm_${s}`], el, wr.clone().sub(el), fwd)
+      // «Вперёд» переносится вместе с костью: прямой fwd вырождался, когда рука направлена вперёд
+      const ua = el.clone().sub(sh).normalize()
+      const fa = wr.clone().sub(el).normalize()
+      const ub = ua.clone().addScaledVector(fwd, ARM_BIAS * Math.max(0, -ua.dot(down))).normalize()
+      const zu = turn(fwd, down, ub)
+      setFrame(N[`pauldron_${s}`], sh, turn(down, down, ub, PAULDRON_K, PAULDRON_MAX), fwd)
+      setFrame(N[`upperArm_${s}`], sh, ua, zu)
+      const yoke = pelvis.clone().addScaledVector(spine, 0.04 + YOKE[1]).addScaledVector(fwd, YOKE[2])
+        .addScaledVector(new THREE.Vector3().crossVectors(spine, fwd), s === 'L' ? YOKE[0] : -YOKE[0])
+      const reachOut = sh.clone().sub(yoke)
+      setFrame(N[`yoke_${s}`], yoke, reachOut, fwd)
+      N[`yoke_${s}`].scale.set(1, reachOut.length() / YOKE_LEN, 1)
+      setFrame(N[`foreArm_${s}`], el, fa, turn(zu, ua, fa))
+      // Налокотник и наколенник: Z — наружу сгиба, Y — вдоль биссектрисы
+      setFrame(N[`elbow_${s}`], el, ua.clone().add(fa), ua.clone().sub(fa).addScaledVector(zu, -JOINT_REF))
       setFrame(N[`hand_${s}`], hd, dir, wr.clone().sub(hd))
-      setFrame(N[`thigh_${s}`], hip, kn.clone().sub(hip), fwd)
+      const tt = kn.clone().sub(hip).normalize()
+      const tb = ft.clone().sub(kn).normalize()
+      const hinge = hip.clone().addScaledVector(down, -TACE_TOP)
+      for (const [g, k] of TACE) {
+        const d = turn(down, down, tt, k)
+        setFrame(N[`${g}_${s}`], hinge, d, hipFwd)
+        hinge.addScaledVector(d, TACE_H)
+      }
+      setFrame(N[`knee_${s}`], kn, tt.clone().add(tb), tt.clone().sub(tb).addScaledVector(hipFwd, JOINT_REF))
+      setFrame(N[`thigh_${s}`], hip, kn.clone().sub(hip), hipFwd)
       setFrame(N[`shin_${s}`], kn, ft.clone().sub(kn), toeDir)
       setFrame(N[`foot_${s}`], new THREE.Vector3(ft.x, Math.max(0, ft.y - BODY.footY), ft.z), up, toeDir)
     }
   }
 
   dispose() {
+    this.skirt.forEach((p) => p.dispose())
     this.root.removeFromParent()
   }
 }

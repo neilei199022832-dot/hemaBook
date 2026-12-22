@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { Camera, CameraOff, Circle, Hand, Maximize, Minimize, Play, RefreshCw, Square, SwitchCamera } from 'lucide-vue-next'
 import type { HudStatus } from '@/camera/hud'
@@ -14,6 +14,7 @@ import { scenes } from '@/fencing/scenes'
 import { isGuard, type Technique } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { useHemaStore } from '@/stores/hema'
+import { useJournalStore } from '@/stores/journal'
 import FencingScene from '@/components/FencingScene.vue'
 import CameraHud from '@/components/camera/CameraHud.vue'
 import DrillResults from '@/components/camera/DrillResults.vue'
@@ -68,6 +69,46 @@ const { gestureOn, gestureProgress, resetGesture, trackGesture } = useGesture(
   () => gestureWanted.value,
   () => (mode.value === 'analyze' ? void record() : startDrill())
 )
+
+// ── Журнал: тренировка по командам — одной записью, разборы ударов подряд складываются ──
+const journal = useJournalStore()
+let drillStart = 0
+// Сразу, а не после отрисовки: при уходе со страницы тренировка останавливается и тоже должна записаться
+watch(
+  drillActive,
+  (on) => {
+    if (on) return (drillStart = Date.now())
+    const done = drill.value.results
+    if (!done.length) return
+    const missed = done.filter((r) => !r.ok).map((r) => r.item.id)
+    journal.add({
+      kind: 'camera',
+      title: 'по командам',
+      seconds: (Date.now() - drillStart) / 1000,
+      actions: done.length,
+      errors: missed.length,
+      missed: [...new Set(missed)]
+    })
+  },
+  { flush: 'sync' }
+)
+/** Отсчёт, запись и взгляд на итог — около десяти секунд на удар */
+const STRIKE_SEC = 10
+watch(result, (r) => {
+  if (!r?.found) return
+  const bad = r.checks.some((c) => c.status === 'bad')
+  journal.add(
+    {
+      kind: 'camera',
+      title: hema.getTerm(strikeId.value)?.name.original ?? strikeId.value,
+      seconds: STRIKE_SEC,
+      actions: 1,
+      errors: bad ? 1 : 0,
+      missed: bad ? [strikeId.value] : []
+    },
+    true
+  )
+})
 
 /** Жест запускает запись удара или тренировку; во время самой тренировки он не нужен */
 const gestureWanted = computed(
@@ -162,7 +203,7 @@ const MODES: { id: Mode; label: string }[] = [
         :key="m.id"
         role="tab"
         :aria-selected="mode === m.id"
-        class="cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors"
+        class="tap cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors"
         :class="mode === m.id ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus'"
         @click="setMode(m.id)"
       >
@@ -187,7 +228,7 @@ const MODES: { id: Mode; label: string }[] = [
           v-for="t in strikes"
           :key="t.id"
           type="button"
-          class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+          class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
           :class="strikeId === t.id ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus'"
           @click="pickStrike(t.id)"
         >
@@ -312,7 +353,7 @@ const MODES: { id: Mode; label: string }[] = [
           <button v-if="state === 'on'" class="btn-ghost border border-border-default" @click="setImmersive(true)">
             <Maximize class="size-4" /> Во весь экран
           </button>
-          <label class="flex cursor-pointer items-center gap-2 text-sm">
+          <label class="tap flex cursor-pointer items-center gap-2 text-sm">
             <input v-model="gestureOn" type="checkbox" class="size-4 accent-[var(--primary)]" />
             Запуск поднятой рукой
           </label>

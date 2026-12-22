@@ -1,5 +1,5 @@
 import type { SourceRef } from '@/models/hema'
-import { fioreFolio, meyer, ringeck, ringeck2015 } from './sources'
+import { fioreWide, meyer, ringeck, ringeck2015 } from './sources'
 
 /**
  * Стратегии против разных типов противника. Это современный разбор, собранный из принципов
@@ -85,7 +85,7 @@ export const STRATEGIES: Strategy[] = [
       'Паузу после первого удара: вы отдаёте ему «после»',
       'Атаку с дистанции, откуда не достать: он отойдёт и ответит'
     ],
-    techniques: ['zwerchhau', 'fehler', 'doppelfehler', 'duplieren', 'mutieren', 'unterhau', 'fendente', 'sottano'],
+    techniques: ['zwerchhau', 'fehler', 'doppelfehler', 'duplieren', 'mutieren', 'unterhau', 'fendente', 'sottano', 'punta-falsa'],
     combos: ['vornach', 'zwerch', 'duplieren', 'f-sottano'],
     example: 'fehler',
     sources: [
@@ -125,7 +125,7 @@ export const STRATEGIES: Strategy[] = [
     sources: [
       ringeck('How one shall displace cuts and thrusts', 83),
       ringeck('About pursuing', 75),
-      fioreFolio('Colpo di villano — Getty 26r')
+      fioreWide('wait for the Peasant to attack first', 'Colpo di villano, Getty 26r-a')
     ]
   },
   {
@@ -185,7 +185,7 @@ export const STRATEGIES: Strategy[] = [
       'Атаку по «приманке»: открытая голова у Alber — ловушка',
       'Две одинаковые атаки подряд: вторую он прочитает'
     ],
-    techniques: ['zwerchhau', 'krumphau', 'scheitelhau', 'fehler', 'doppelfehler', 'stich', 'punta-falsa'],
+    techniques: ['zwerchhau', 'krumphau', 'scheitelhau', 'fehler', 'doppelfehler', 'stich'],
     combos: ['zwerch', 'krump'],
     example: 'doppelfehler',
     sources: [

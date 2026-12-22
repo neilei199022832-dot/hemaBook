@@ -2,6 +2,7 @@
 import { feedback } from '@/composables/useFeedback'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { onKeyStroke, useStorage } from '@vueuse/core'
+import { RouterLink } from 'vue-router'
 import { Bell, Pause, Play, Square, Timer, Volume2, Zap } from 'lucide-vue-next'
 import { isGuard, type HemaTerm } from '@/models/hema'
 import { kindLabels, kindOrder } from '@/utils/labels'
@@ -9,9 +10,12 @@ import { useHemaStore } from '@/stores/hema'
 import { spokenRound, trainerCall } from '@/data/voicePhrases'
 import { speak, stopSpeaking } from '@/composables/useSpeech'
 import { preloadVoice } from '@/composables/recordedVoice'
+import { useJournalStore } from '@/stores/journal'
+import { RouteName } from '@/models/RouteName'
 import VoiceSettings from '@/components/VoiceSettings.vue'
 
 const hema = useHemaStore()
+const journal = useJournalStore()
 
 type Mode = 'call' | 'react'
 /** Категория: вид техники или «стойки» */
@@ -131,6 +135,27 @@ let revealAt = 0
 const current = shallowRef<HemaTerm | null>(null)
 const revealed = ref(false)
 const count = ref(0)
+/** Секунды работы, без отдыха и пауз */
+let workSec = 0
+/** Запись этой тренировки в журнале: в неё ученик сам отмечает ошибки */
+const logged = ref<number | null>(null)
+const errors = ref<number | null>(null)
+/** Тренировка окончена или прервана — в журнал. Меньше трёх команд не считаем */
+function log() {
+  if (count.value < 3 || logged.value) return
+  logged.value = journal.add({
+    kind: 'trainer',
+    title: settings.value.mode === 'call' ? 'команды' : 'реакция',
+    seconds: workSec,
+    actions: count.value,
+    errors: null
+  })
+}
+function markErrors(d: number) {
+  if (!logged.value) return
+  errors.value = Math.min(count.value, Math.max(0, (errors.value ?? 0) + d))
+  journal.setErrors(logged.value, errors.value)
+}
 
 const left = computed(() => Math.max(0, Math.ceil(phaseEnd.value - clock.value)))
 const leftText = computed(() => `${Math.floor(left.value / 60)}:${String(left.value % 60).padStart(2, '0')}`)
@@ -169,6 +194,7 @@ function endRound() {
   current.value = null
   if (round.value >= settings.value.rounds) {
     phase.value = 'done'
+    log()
     beep(660, 200, 3)
     say('Тренировка окончена')
     void keepAwake(false)
@@ -189,6 +215,7 @@ function tick() {
   clock.value += dt
   if (phase.value === 'ready' && clock.value >= phaseEnd.value) startWork()
   else if (phase.value === 'work') {
+    workSec += dt
     if (clock.value >= phaseEnd.value) endRound()
     else {
       if (settings.value.mode === 'react' && current.value && !revealed.value && clock.value >= revealAt) {
@@ -211,6 +238,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   window.clearInterval(timer)
+  log()
   stopSpeaking()
   void keepAwake(false)
   void audio?.close()
@@ -220,6 +248,9 @@ function start() {
   if (!pool.value.length) return
   round.value = 1
   count.value = 0
+  workSec = 0
+  logged.value = null
+  errors.value = null
   clock.value = 0
   current.value = null
   paused.value = false
@@ -230,6 +261,7 @@ function start() {
   void keepAwake(true)
 }
 function stop() {
+  log()
   phase.value = 'idle'
   current.value = null
   paused.value = false
@@ -278,6 +310,16 @@ const PHASE_LABEL: Record<Phase, string> = {
     >
       <template v-if="phase === 'idle' || phase === 'done'">
         <p v-if="phase === 'done'" class="text-2xl font-semibold">Тренировка окончена · {{ count }} команд</p>
+        <!-- Тренажёр не видит, как вы ответили: ошибки отмечает сам ученик -->
+        <div v-if="logged" class="flex flex-col items-center gap-2 text-sm">
+          <span>Сколько раз ошиблись или не успели?</span>
+          <div class="flex items-center gap-3">
+            <button class="btn-ghost min-w-11 border border-border-default" aria-label="Меньше ошибок" @click="markErrors(-1)">−</button>
+            <b class="w-8 text-xl tabular-nums">{{ errors ?? '—' }}</b>
+            <button class="btn-ghost min-w-11 border border-border-default" aria-label="Больше ошибок" @click="markErrors(1)">+</button>
+          </div>
+          <RouterLink :to="{ name: RouteName.JournalPage }" class="tap inline-flex items-center text-primary hover:underline">Записано в журнал</RouterLink>
+        </div>
         <p class="text-muted max-w-md text-sm">
           {{ settings.rounds }} × {{ settings.roundSec }} с, отдых {{ settings.restSec }} с · команда каждые
           {{ settings.minGap }}–{{ settings.maxGap }} с · в наборе {{ pool.length }}
@@ -345,7 +387,7 @@ const PHASE_LABEL: Record<Phase, string> = {
           :key="m.id"
           role="tab"
           :aria-selected="settings.mode === m.id"
-          class="cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors"
+          class="tap cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors"
           :class="settings.mode === m.id ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus'"
           :title="m.hint"
           @click="settings.mode = m.id"
@@ -363,7 +405,7 @@ const PHASE_LABEL: Record<Phase, string> = {
             v-for="c in categories"
             :key="c"
             type="button"
-            class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+            class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
             :class="settings.categories.includes(c) ? 'border-primary bg-primary-muted text-primary' : 'border-border-default text-content-secondary hover:border-border-focus'"
             :aria-pressed="settings.categories.includes(c)"
             @click="toggleCategory(c)"
@@ -402,15 +444,15 @@ const PHASE_LABEL: Record<Phase, string> = {
       </div>
 
       <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <label class="flex cursor-pointer items-center gap-2">
+        <label class="tap flex cursor-pointer items-center gap-2">
           <input v-model="settings.voice" type="checkbox" class="size-4 accent-[var(--primary)]" />
           <Volume2 class="size-4 text-content-tertiary" /> Озвучивать
         </label>
-        <label class="flex cursor-pointer items-center gap-2">
+        <label class="tap flex cursor-pointer items-center gap-2">
           <input v-model="settings.original" type="checkbox" class="size-4 accent-[var(--primary)]" />
           Оригинальные названия вслух
         </label>
-        <label class="flex cursor-pointer items-center gap-2">
+        <label class="tap flex cursor-pointer items-center gap-2">
           <input v-model="settings.beep" type="checkbox" class="size-4 accent-[var(--primary)]" />
           <Bell class="size-4 text-content-tertiary" /> Сигнал
         </label>

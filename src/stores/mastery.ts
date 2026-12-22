@@ -81,6 +81,14 @@ export function afterRead(e: MasteryEntry | undefined, now: number): MasteryEntr
   }
 }
 
+/**
+ * Промах в бою: приём сразу попадает в повторение. Очки снижаются меньше, чем за неверный ответ:
+ * в бою ошибаются и те, кто приём знает.
+ */
+export function afterMiss(e: MasteryEntry | undefined, now: number): MasteryEntry {
+  return { ...e, score: clamp(currentScore(e, now) * 0.9), at: now, stage: Math.max(0, (e?.stage ?? 0) - 1), due: now }
+}
+
 /** Первый запуск: переносим прежние отметки «Изучено» и ответы самопроверки */
 function migrate(): Record<string, MasteryEntry> {
   const out: Record<string, MasteryEntry> = {}
@@ -145,6 +153,8 @@ export const useMasteryStore = defineStore('mastery', () => {
 
   const set = (id: string, e: MasteryEntry) => (entries.value = { ...entries.value, [id]: e })
   const answer = (id: string, ok: boolean) => set(id, afterAnswer(entries.value[id], ok, Date.now()))
+  /** Упустил приём в бою — повторить уже сегодня */
+  const miss = (id: string) => set(id, afterMiss(entries.value[id], Date.now()))
   /** Засчитать чтение; true — очки или срок забывания обновились */
   function read(id: string) {
     const before = entries.value[id]
@@ -154,7 +164,7 @@ export const useMasteryStore = defineStore('mastery', () => {
     return true
   }
 
-  return { entries, scores, scoreOf, isMastered, dueIds, isDue, daysToDue, answer, read }
+  return { entries, scores, scoreOf, isMastered, dueIds, isDue, daysToDue, answer, miss, read }
 })
 
 /** Словами — для подписи рядом с процентами */

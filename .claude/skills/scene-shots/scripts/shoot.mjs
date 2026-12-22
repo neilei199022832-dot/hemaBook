@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Листы кадров и числовые метрики сцен. Справка: node shoot.mjs --help */
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -8,6 +8,15 @@ import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { build } from 'esbuild'
+
+// Модель рисует процессор (swiftshader), и на всех ядрах ПК может перегреться и выключиться.
+// Поэтому скрипт и его браузер работают на 4 потоках с низким приоритетом; параллельные запуски делят те же 4
+if (process.platform === 'win32' && !process.env.SHOTS_CALM) {
+  const args = [process.execPath, ...process.argv.slice(1)].map((a) => `"${a}"`).join(' ')
+  const r = spawnSync('cmd', ['/d', '/v:on', '/s', '/c', `"start "" /b /wait /belownormal /affinity 55 ${args} & exit !errorlevel!"`],
+    { stdio: 'inherit', windowsVerbatimArguments: true, env: { ...process.env, SHOTS_CALM: '1' } })
+  process.exit(r.status ?? 1)
+}
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../../../..')
@@ -19,33 +28,36 @@ const HELP = `node shoot.mjs <id...> [параметры]
   --list              показать id всех сцен
   --render 2d|3d|model  SVG, рыцари из примитивов или модель из Blender (по умолчанию 2d)
   --views side,front,back,top  ракурсы (по умолчанию side,front)
+                      либо азимут:расстояние[:высота] — крупно, без противника (90:2:1.2 — спереди)
   --mid               добавить середины переходов
   --guard <id>        исходная стойка
   --mistake <kind[@guard|power]>  показать ошибку
+  --zoom <n>          увеличить клетки в n раз — для мелких деталей модели
   --metrics           только числа, без картинок
+  --check             проверить по порогам (без id — все сцены); при нарушении код выхода 1
   --out <папка>       куда сохранить PNG (по умолчанию временная папка)`
 
 const { values: o, positionals: ids } = parseArgs({
   allowPositionals: true,
   options: {
     list: { type: 'boolean' }, help: { type: 'boolean' }, mid: { type: 'boolean', default: false },
-    metrics: { type: 'boolean' }, render: { type: 'string', default: '2d' },
+    metrics: { type: 'boolean' }, check: { type: 'boolean' }, render: { type: 'string', default: '2d' },
     views: { type: 'string', default: 'side,front' }, guard: { type: 'string' },
-    mistake: { type: 'string' }, out: { type: 'string' }
+    mistake: { type: 'string' }, zoom: { type: 'string', default: '1' }, out: { type: 'string' }
   }
 })
 const die = (msg) => {
   console.error(msg)
   process.exit(1)
 }
-if (o.help || (!o.list && !ids.length)) {
+if (o.help || (!o.list && !o.check && !ids.length)) {
   console.log(HELP)
   process.exit(0)
 }
 
-const job = { ids, views: o.views.split(','), render: o.render, mid: o.mid, guard: o.guard, mistake: o.mistake }
+const job = { ids, views: o.views.split(','), render: o.render, mid: o.mid, guard: o.guard, mistake: o.mistake, zoom: Number(o.zoom) || 1 }
 if (!RENDERS.includes(job.render)) die(`--render: ${RENDERS.join(', ')}`)
-if (job.views.some((v) => !VIEWS.includes(v))) die(`--views: ${VIEWS.join(', ')}`)
+if (job.views.some((v) => !VIEWS.includes(v) && !/^-?\d+(:[\d.]+){1,2}$/.test(v))) die(`--views: ${VIEWS.join(', ')}`)
 
 const tmp = mkdtempSync(join(tmpdir(), 'scene-shots-'))
 const bundle = (entry, outfile, extra) =>
@@ -75,6 +87,23 @@ async function numbers() {
     for (const row of r.rows) console.log(JSON.stringify(row))
     console.log('рывки, см за 1/60 с:', JSON.stringify(r.jumps))
   }
+}
+
+async function limits() {
+  const file = join(tmp, 'check.mjs')
+  await bundle('check.ts', file, { format: 'esm', platform: 'node' })
+  const m = await import(pathToFileURL(file).href)
+  const list = ids.length ? ids : m.allIds()
+  const unknown = list.filter((id) => !m.allIds().includes(id))
+  if (unknown.length) throw new Error(`Нет сцен: ${unknown.join(', ')}. Список: --list`)
+  let bad = 0
+  for (const id of list)
+    for (const p of m.check(id)) {
+      if (!p.known) bad++
+      console.log(`${p.known ? 'известно' : 'ОШИБКА  '} ${id}  ${p.what}: ${p.value} (предел ${p.limit}), ${p.at} с${p.known ? ` — ${p.known}` : ''}`)
+    }
+  console.log(`Сцен: ${list.length}, ошибок: ${bad}`)
+  if (bad) process.exitCode = 1
 }
 
 function findBrowser() {
@@ -144,8 +173,11 @@ async function pictures() {
 }
 
 try {
-  await numbers()
-  if (!o.list && !o.metrics) await pictures()
+  if (o.check) await limits()
+  else {
+    await numbers()
+    if (!o.list && !o.metrics) await pictures()
+  }
 } catch (e) {
   console.error(e.message)
   process.exitCode = 1

@@ -1,5 +1,5 @@
 import type { SourceRef, Tradition } from '../models/hema'
-import { fiore, fioreFolio, fioreNarrow, meyer, ringeck } from '../data/sources'
+import { fiore, fioreNarrow, fioreWide, meyer, ringeck } from '../data/sources'
 
 export interface ComboPreset {
   id: string
@@ -36,7 +36,7 @@ export const PRESETS: ComboPreset[] = [
     startGuard: 'vom-tag',
     traditions: ['lichtenauer', 'meyer'],
     steps: ['zornhau', 'oppPress', 'abnehmen'],
-    sources: [ringeck('Be strong in turn', 29)]
+    sources: [ringeck('Then take off above without concern', 28)]
   },
   {
     id: 'winden',
@@ -104,7 +104,7 @@ export const PRESETS: ComboPreset[] = [
     startGuard: 'tutta-porta-di-ferro',
     traditions: ['fiore'],
     steps: ['incrosa', 'incrosaPassa'],
-    sources: [fioreFolio('Широкая игра, скрещение серединой — Getty 25v-a')]
+    sources: [fioreWide('this time at the middle of the swords', 'Скрещение серединой, Getty 25v-a')]
   },
   {
     id: 'f-villano',
@@ -115,7 +115,7 @@ export const PRESETS: ComboPreset[] = [
     startGuard: 'mezza-porta-di-ferro',
     traditions: ['fiore'],
     steps: ['villano', 'fendenteHit'],
-    sources: [fioreFolio('Colpo di villano — Getty 26r')]
+    sources: [fioreWide('wait for the Peasant to attack first', 'Colpo di villano, Getty 26r-a')]
   },
   {
     id: 'f-rompere',
@@ -126,7 +126,7 @@ export const PRESETS: ComboPreset[] = [
     startGuard: 'posta-di-donna',
     traditions: ['fiore'],
     steps: ['rompere', 'fendenteHit'],
-    sources: [fiore('Breaking of the Thrust', 'Rompere de punta, Getty 26v-c')]
+    sources: [fioreWide('you proceed with your hands high', 'Rompere de punta, Getty 26v-c')]
   },
   {
     id: 'f-dente',

@@ -19,7 +19,7 @@ const term = computed(() => store.getTerm(props.id))
       params: { id: term.id },
       query
     }"
-    class="inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface px-3 py-1 text-sm transition-colors hover:border-border-focus hover:text-primary"
+    class="tap inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface px-3 py-1 text-sm transition-colors hover:border-border-focus hover:text-primary"
     :title="term.summary"
   >
     <span class="font-medium">{{ term.name.original }}</span>

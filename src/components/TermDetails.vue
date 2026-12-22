@@ -51,6 +51,11 @@ watch(
 function pickGuard(g: string | null) {
   startGuard.value = g
   userPicked.value = true
+  showScene()
+}
+/** Настройки стоят под анимацией: выбрали вариант — вернуть её на экран, если она уехала */
+function showScene() {
+  sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 // ── Стойка противника ──
 const myScene = computed(() => sceneFor(props.term.id, startGuard.value))
@@ -87,6 +92,7 @@ const oppActive = computed(() => oppGuard.value ?? oppDefault.value)
 function pickOpp(g: string) {
   oppGuard.value = g === oppDefault.value ? null : g
   userPicked.value = true
+  showScene()
 }
 const baseScene = computed(() => (myScene.value ? withOppGuard(myScene.value, oppGuard.value) : undefined))
 
@@ -105,10 +111,7 @@ const variantPicked = ref(false)
 function pickMistake(m: MistakeDemo | null) {
   mistake.value = m
   variantPicked.value = true
-}
-function showMistake(m: MistakeDemo) {
-  pickMistake(m)
-  sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  showScene()
 }
 
 // ── Цепь силы на иллюстрации ──
@@ -134,7 +137,7 @@ useSwipeNav(
 </script>
 
 <template>
-  <article ref="articleEl" class="flex flex-col gap-8">
+  <article ref="articleEl" class="flex flex-col gap-5 sm:gap-8">
     <header class="flex flex-col gap-3">
       <div class="text-sm font-medium uppercase tracking-wider text-primary">{{ label }}</div>
       <div class="flex flex-wrap items-end justify-between gap-4">
@@ -149,119 +152,12 @@ useSwipeNav(
         </div>
         <MasteryPanel :id="term.id" />
       </div>
-      <a
-        v-if="term.sources[0]?.url"
-        :href="term.sources[0].url"
-        target="_blank"
-        rel="noopener"
-        class="group flex w-fit max-w-full items-center gap-3 rounded-lg border border-border-default bg-surface-elevated px-4 py-2.5 transition-colors hover:border-border-focus"
-      >
-        <BookOpen class="size-5 shrink-0 text-primary" />
-        <span class="flex min-w-0 flex-col">
-          <span class="text-sm font-medium group-hover:text-primary">Читать в источнике</span>
-          <span class="text-hint truncate text-xs">
-            {{ term.sources[0].treatise }}<template v-if="term.sources[0].folio"> · {{ term.sources[0].folio }}</template>
-          </span>
-        </span>
-        <ExternalLink class="size-4 shrink-0 text-content-tertiary group-hover:text-primary" />
-      </a>
-      <div v-if="term.grips?.length" class="flex flex-wrap items-center gap-2">
-        <span class="text-hint text-sm">Хват:</span>
-        <GripChip v-for="(g, i) in term.grips" :key="g.id" :use="g" :primary="i === 0" />
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <span
-          v-for="t in term.tradition"
-          :key="t"
-          class="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-content-secondary"
-        >
-          {{ traditionLabels[t] }}
-        </span>
-      </div>
     </header>
 
-    <div class="grid gap-6 lg:grid-cols-[1fr_320px] lg:gap-8">
-      <div class="flex flex-col gap-6">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8">
+      <div class="flex min-w-0 flex-col gap-6">
         <!-- Анимированная иллюстрация -->
         <div v-if="scene" ref="sceneBox" class="card flex flex-col gap-3 p-2 sm:p-4">
-          <div v-if="choice" class="flex flex-wrap items-center gap-1.5 px-1 pt-1 sm:px-0 sm:pt-0">
-            <span class="text-hint mr-1 text-sm">Исходная стойка:</span>
-            <button
-              v-if="!choice.defaultGuard"
-              class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
-              :class="startGuard === null ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus hover:text-primary'"
-              @click="pickGuard(null)"
-            >
-              Как в описании
-            </button>
-            <button
-              v-for="g in choice.guards"
-              :key="g"
-              class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
-              :class="startGuard === g ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus hover:text-primary'"
-              :title="store.getGuard(g)?.summary"
-              @click="pickGuard(g)"
-            >
-              {{ store.getGuard(g)?.name.original ?? g }}
-            </button>
-          </div>
-          <!-- Стойка противника -->
-          <div v-if="oppRelevant.length > 1 || oppOthers.length" class="flex flex-wrap items-center gap-1.5 px-1 sm:px-0">
-            <span class="text-hint mr-1 text-sm">Противник:</span>
-            <button
-              v-for="g in oppRelevant"
-              :key="g"
-              class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
-              :class="oppActive === g ? 'border-transparent bg-[#3b5b8a] text-white' : 'border-border-default hover:border-[#3b5b8a]/60'"
-              :title="store.getGuard(g)?.summary"
-              @click="pickOpp(g)"
-            >
-              {{ store.getGuard(g)?.name.original ?? g }}
-            </button>
-            <select
-              v-if="oppOthers.length"
-              class="input-base w-auto py-1 text-sm"
-              :value="oppOthers.some((g) => g.id === oppActive) ? oppActive : ''"
-              aria-label="Другая стойка противника"
-              @change="pickOpp(($event.target as HTMLSelectElement).value)"
-            >
-              <option value="" disabled>Другая…</option>
-              <option v-for="g in oppOthers" :key="g.id" :value="g.id">{{ g.name.original }}</option>
-            </select>
-          </div>
-
-          <!-- Правильно / с ошибкой -->
-          <div v-if="term.biomech?.mistakes.length" class="flex flex-col gap-2 px-1 sm:px-0">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-hint mr-1 text-sm">Вариант:</span>
-              <button
-                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm"
-                :class="!mistake ? 'border-emerald-600 bg-emerald-600 !text-white' : 'border-border-default hover:border-border-focus'"
-                :aria-pressed="!mistake"
-                @click="pickMistake(null)"
-              >
-                <CircleCheck class="size-3.5" /> Правильно
-              </button>
-              <!-- Без анимации цвета текста: иначе, пока перестраивается сцена, кнопка на миг становится красной без текста -->
-              <button
-                v-for="m in term.biomech.mistakes"
-                :key="m.label"
-                class="inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm"
-                :class="
-                  mistake?.label === m.label
-                    ? 'border-red-600 bg-red-600 !text-white'
-                    : 'border-border-default hover:border-red-500/70 hover:bg-red-500/10'
-                "
-                :aria-pressed="mistake?.label === m.label"
-                @click="pickMistake(m)"
-              >
-                <CircleX class="size-3.5" /> {{ m.label }}
-              </button>
-            </div>
-            <p v-if="mistake" class="rounded-md bg-red-500/10 px-3 py-2 text-sm">
-              {{ mistake.explain }} <span class="text-hint">Красным отмечены перегруженные суставы.</span>
-            </p>
-          </div>
           <FencingScene
             :key="`${term.id}:${startGuard}:${oppActive}:${mistake?.label ?? 'ok'}`"
             v-model:chain="chain"
@@ -269,10 +165,123 @@ useSwipeNav(
             :autoplay="userPicked || chain || variantPicked"
             :analysis="!!term.biomech"
           />
+          <!-- Настройки показа — под анимацией: сначала движение, потом варианты -->
+          <div v-if="choice || oppRelevant.length > 1 || oppOthers.length || term.biomech?.mistakes.length" class="flex flex-col gap-3 border-t border-border-default pt-3">
+            <div v-if="choice" class="flex flex-wrap items-center gap-1.5 px-1 sm:px-0">
+              <span class="text-hint mr-1 text-sm">Исходная стойка:</span>
+              <button
+                v-if="!choice.defaultGuard"
+                class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+                :class="startGuard === null ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus hover:text-primary'"
+                @click="pickGuard(null)"
+              >
+                Как в описании
+              </button>
+              <button
+                v-for="g in choice.guards"
+                :key="g"
+                class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+                :class="startGuard === g ? 'border-transparent bg-primary text-content-inverse' : 'border-border-default hover:border-border-focus hover:text-primary'"
+                :title="store.getGuard(g)?.summary"
+                @click="pickGuard(g)"
+              >
+                {{ store.getGuard(g)?.name.original ?? g }}
+              </button>
+            </div>
+            <!-- Стойка противника -->
+            <div v-if="oppRelevant.length > 1 || oppOthers.length" class="flex flex-wrap items-center gap-1.5 px-1 sm:px-0">
+              <span class="text-hint mr-1 text-sm">Противник:</span>
+              <button
+                v-for="g in oppRelevant"
+                :key="g"
+                class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+                :class="oppActive === g ? 'border-transparent bg-[#3b5b8a] text-white' : 'border-border-default hover:border-[#3b5b8a]/60'"
+                :title="store.getGuard(g)?.summary"
+                @click="pickOpp(g)"
+              >
+                {{ store.getGuard(g)?.name.original ?? g }}
+              </button>
+              <select
+                v-if="oppOthers.length"
+                class="input-base w-auto py-1 text-sm"
+                :value="oppOthers.some((g) => g.id === oppActive) ? oppActive : ''"
+                aria-label="Другая стойка противника"
+                @change="pickOpp(($event.target as HTMLSelectElement).value)"
+              >
+                <option value="" disabled>Другая…</option>
+                <option v-for="g in oppOthers" :key="g.id" :value="g.id">{{ g.name.original }}</option>
+              </select>
+            </div>
+
+            <!-- Правильно / с ошибкой -->
+            <div v-if="term.biomech?.mistakes.length" class="flex flex-col gap-2 px-1 sm:px-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-hint mr-1 text-sm">Вариант:</span>
+                <button
+                  class="tap inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm"
+                  :class="!mistake ? 'border-emerald-600 bg-emerald-600 !text-white' : 'border-border-default hover:border-border-focus'"
+                  :aria-pressed="!mistake"
+                  @click="pickMistake(null)"
+                >
+                  <CircleCheck class="size-3.5" /> Правильно
+                </button>
+                <!-- Без анимации цвета текста: иначе, пока перестраивается сцена, кнопка на миг становится красной без текста -->
+                <button
+                  v-for="m in term.biomech.mistakes"
+                  :key="m.label"
+                  class="tap inline-flex cursor-pointer items-center gap-1 rounded-full border px-3 py-1 text-sm"
+                  :class="
+                    mistake?.label === m.label
+                      ? 'border-red-600 bg-red-600 !text-white'
+                      : 'border-border-default hover:border-red-500/70 hover:bg-red-500/10'
+                  "
+                  :aria-pressed="mistake?.label === m.label"
+                  @click="pickMistake(m)"
+                >
+                  <CircleX class="size-3.5" /> {{ m.label }}
+                </button>
+              </div>
+              <p v-if="mistake" class="rounded-md bg-red-500/10 px-3 py-2 text-sm">
+                {{ mistake.explain }} <span class="text-hint">Красным отмечены перегруженные суставы.</span>
+              </p>
+            </div>
+          </div>
         </div>
         <div v-else class="card flex aspect-video items-center justify-center text-hint" :class="{ 'p-0': term.image }">
           <img v-if="term.image" :src="term.image" :alt="term.name.original" class="h-full w-full rounded-lg object-cover" />
           <span v-else class="text-sm">Иллюстрация появится здесь</span>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <a
+            v-if="term.sources[0]?.url"
+            :href="term.sources[0].url"
+            target="_blank"
+            rel="noopener"
+            class="group flex w-fit max-w-full items-center gap-3 rounded-lg border border-border-default bg-surface-elevated px-4 py-2.5 transition-colors hover:border-border-focus"
+          >
+            <BookOpen class="size-5 shrink-0 text-primary" />
+            <span class="flex min-w-0 flex-col">
+              <span class="text-sm font-medium group-hover:text-primary">Читать в источнике</span>
+              <span class="text-hint truncate text-xs">
+                {{ term.sources[0].treatise }}<template v-if="term.sources[0].folio"> · {{ term.sources[0].folio }}</template>
+              </span>
+            </span>
+            <ExternalLink class="size-4 shrink-0 text-content-tertiary group-hover:text-primary" />
+          </a>
+          <div v-if="term.grips?.length" class="flex flex-wrap items-center gap-2">
+            <span class="text-hint text-sm">Хват:</span>
+            <GripChip v-for="(g, i) in term.grips" :key="g.id" :use="g" :primary="i === 0" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <span
+              v-for="t in term.tradition"
+              :key="t"
+              class="rounded-md bg-surface-muted px-2 py-0.5 text-xs text-content-secondary"
+            >
+              {{ traditionLabels[t] }}
+            </span>
+          </div>
         </div>
 
         <section class="flex flex-col gap-3 leading-relaxed">
@@ -327,7 +336,7 @@ useSwipeNav(
               v-for="m in term.biomech.mistakes"
               :key="m.label"
               class="btn btn-ghost border border-border-default text-sm hover:text-red-600"
-              @click="showMistake(m)"
+              @click="pickMistake(m)"
             >
               <CircleX class="size-4" /> Показать ошибку: {{ m.label.toLowerCase() }}
             </button>

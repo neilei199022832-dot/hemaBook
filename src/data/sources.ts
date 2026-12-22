@@ -28,6 +28,10 @@ export const ringeck = (heading: string, verse?: number): SourceRef => ({
 const MEYER_SECTIONS = {
   stances: { anchor: '3_-_About_the_stances_or_guards', title: 'Гл. 3 — About the stances or guards' },
   cuts: { anchor: '4_-_About_the_cuts', title: 'Гл. 4 — About the cuts' },
+  counteractions: {
+    anchor: '5_-_A_useful_reminder_about_counteractions',
+    title: 'Гл. 5 — A useful reminder about counteractions'
+  },
   indes: {
     anchor: '8_-_About_Before,_After,_Simultaneous,_and_Indes',
     title: 'Гл. 8 — About Before, After, Simultaneous, and Indes'
@@ -60,6 +64,7 @@ const danzig: SourceRef = {
 /** Фиоре: перевод Getty на Wiktenauer. Якорей у разделов нет — текстовые фрагменты, сверены со страницей */
 const FIORE_PAGE = 'https://wiktenauer.com/wiki/Fiore_de%27i_Liberi/Sword_in_Two_Hands'
 const FIORE_NARROW_PAGE = 'https://wiktenauer.com/wiki/Fiore_de%27i_Liberi/Sword_in_Two_Hands/Narrow_Play'
+const FIORE_WIDE_PAGE = 'https://wiktenauer.com/wiki/Fiore_de%27i_Liberi/Sword_in_Two_Hands/Wide_Play'
 const FIORE = "Fiore de'i Liberi, Fior di Battaglia — меч в двух руках"
 
 export const fiore = (text: string, folio: string): SourceRef => ({
@@ -67,8 +72,11 @@ export const fiore = (text: string, folio: string): SourceRef => ({
   folio,
   url: `${FIORE_PAGE}#:~:text=${fragment(text)}`
 })
-/** Место без проверенного фрагмента: страница раздела и лист рукописи */
-export const fioreFolio = (folio: string): SourceRef => ({ treatise: FIORE, folio, url: FIORE_PAGE })
+export const fioreWide = (text: string, folio: string): SourceRef => ({
+  treatise: `${FIORE} — широкая игра`,
+  folio,
+  url: `${FIORE_WIDE_PAGE}#:~:text=${fragment(text)}`
+})
 export const fioreNarrow = (text: string, folio: string): SourceRef => ({
   treatise: `${FIORE} — тесная игра`,
   folio,
@@ -92,15 +100,11 @@ const FOUR_POSITIONS = ringeck('These are the four positions', 68)
  */
 const MEYER_GARBER: SourceRef = {
   treatise: 'Joachim Meyer, 1570 — черновой перевод Garber и Chidester (PDF)',
-  folio: 'Гл. 11: пьесы из Ochs; «всё из Ochs можно фехтовать и из Zornhut»',
+  folio: 'Гл. 3, Zornhut: всё из Ochs можно фехтовать и отсюда; гл. 11: пьесы из Ochs',
   url: 'https://www.wiktenauer.com/images/7/76/Meyer_1570_sword_draft_translation_(Garber-Chidester).pdf'
 }
-/** Глосса о четырёх защитах: «Zwerch ломает Vom Tag» — на странице Scheitelhau, Wiktenauer */
-const GLOSS_FOUR_PARRIES: SourceRef = {
-  treatise: 'Wiktenauer — Scheitelhau (сводка глосс)',
-  folio: '«the cross cut which breaks the roof guard»',
-  url: 'https://www.wiktenauer.com/wiki/Scheitelhau#:~:text=the%20cross%20cut%20which%20breaks%20the%20roof%20guard'
-}
+/** Глосса о четырёх защитах: Zwerch ломает Vom Tag */
+const GLOSS_FOUR_PARRIES = ringeck('The second is the crosswise cut which breaks the guard', 71)
 /** Рингек в переводе ARMA: Zwerch из связки и по четырём зонам */
 const RINGECK_ARMA: SourceRef = {
   treatise: 'Sigmund Ringeck — перевод на сайте ARMA',
@@ -131,7 +135,7 @@ export const SOURCES: Record<string, SourceRef[]> = {
   ochs: [FOUR_POSITIONS, meyer('stances'), meyer('fromStances'), MEYER_GARBER, danzig, HEMA101_OCHS],
   pflug: [FOUR_POSITIONS, meyer('stances'), danzig],
   alber: [FOUR_POSITIONS, meyer('stances'), danzig],
-  langort: [meyer('stances'), MEYER_GARBER, ringeck('The cockeyed cut with its plays', 58)],
+  langort: [meyer('stances'), meyer('fromStances'), ringeck('The cockeyed cut with its plays', 58)],
   zornhut: [meyer('stances'), MEYER_GARBER],
   schrankhut: [meyer('stances')],
   nebenhut: [meyer('stances')],
@@ -161,26 +165,26 @@ export const SOURCES: Record<string, SourceRef[]> = {
   muehle: [meyer1561, meyer('cuts')],
 
   // Уколы
-  stich: [ringeck('About the four openings', 36), meyer('openings')],
+  stich: [ringeck('About the four openings', 36), meyer('stances')],
   ansetzen: [ringeck('About the four openings', 36), danzig],
 
   // Срезы
-  schnitt: [ringeck('Four are the slices', 94), meyer('cuts')],
+  schnitt: [ringeck('Four are the slices', 94), meyer('counteractions')],
   abschneiden: [ringeck('About cutting off', 93), danzig],
-  'hende-druecken': [ringeck('Turn your edges To flatten', 95)],
+  'hende-druecken': [ringeck('About the transformation of the slice', 95)],
 
   // Защиты
-  versetzen: [ringeck('This is the text and the gloss of the four parries', 70), GLOSS_FOUR_PARRIES, danzig],
+  versetzen: [ringeck('This is the text and the gloss of the four parries', 70), danzig],
   absetzen: [ringeck('How one shall displace cuts and thrusts', 83), danzig],
-  nachreisen: [ringeck('About pursuing', 75), meyer('indes'), danzig],
+  nachreisen: [ringeck('About pursuing', 75), meyer('counteractions'), danzig],
   ueberlaufen: [ringeck('About overrunning', 80), danzig],
 
   // Связка
   winden: [ringeck('How one shall properly find cuts and thrusts in all windings', 33), danzig],
   haengen: [ringeck('About the two hangings', 96), danzig],
-  durchwechseln: [ringeck('About Disengaging', 86), meyer('cuts'), danzig],
+  durchwechseln: [ringeck('About Disengaging', 86), meyer('counteractions'), danzig],
   zucken: [ringeck('About the yanking back', 88), danzig],
-  abnehmen: [ringeck('Be strong in turn', 29)],
+  abnehmen: [ringeck('Then take off above without concern', 28)],
   duplieren: [ringeck('The doubling', 39), danzig],
   mutieren: [ringeck('Note the mutating', 39), danzig],
   sprechfenster: [ringeck('About the speaking window', 98), danzig],
@@ -203,16 +207,16 @@ export const SOURCES: Record<string, SourceRef[]> = {
   sottano: [fiore('We are the rising blows', 'Sottani')],
   mezzano: [fiore('We are the middle blows', 'Mezani')],
   punta: [fiore('deadly thrusts', 'Punte')],
-  'scambiar-di-punta': [fiore('Exchange of Thrusts', 'Scambiar de punta, Getty 26v-a')],
-  'rompere-di-punta': [fiore('Breaking of the Thrust', 'Rompere de punta, Getty 26v-c')],
-  'colpo-di-villano': [fioreFolio('Colpo di villano, Getty 26r (широкая игра)')],
-  incrosare: [fioreFolio('Скрещение серединой в широкой игре, Getty 25v-a'), fioreNarrow('crossed swords', 'Тесная игра: первый мастер')],
+  'scambiar-di-punta': [fioreWide('when your opponent thrusts at you', 'Scambiar de punta, Getty 26v-a')],
+  'rompere-di-punta': [fioreWide('you proceed with your hands high', 'Rompere de punta, Getty 26v-c')],
+  'colpo-di-villano': [fioreWide('wait for the Peasant to attack first', 'Colpo di villano, Getty 26r-a')],
+  incrosare: [fioreWide('this time at the middle of the swords', 'Скрещение серединой, Getty 25v-a'), fioreNarrow('crossed swords', 'Тесная игра: первый мастер')],
   'colpo-di-pomo': [fioreNarrow('pommel strike', 'Тесная игра: удары навершием')],
 
   // Финты
-  fehler: [ringeck2015('is called the failer', '«…and is called the failer»'), meyer('fromStances')],
+  fehler: [ringeck2015('is called the failer', '«…and is called the failer»'), meyer('counteractions')],
   doppelfehler: [ringeck2015('the double failer', '«This is the text and the gloss of a failer»')],
-  'punta-falsa': [fioreFolio('Punta falsa — Getty 27v (широкая игра)')],
+  'punta-falsa': [fioreWide('making a powerful attack against my opponent', 'Punta falsa — Getty 27v')],
 
   // Борьба
   durchlaufen: [ringeck('About Slipping through', 91), danzig]

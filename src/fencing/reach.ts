@@ -34,7 +34,7 @@ const shiftBack = (p: Pose, d: number): Pose => ({
 function reaches(p: Pose) {
   const sk = solveSkeleton(p)
   const hR = len(sub(sk.handR, sk.hilt)) - 0.045
-  const hL = len(sub(sk.handL, sk.hilt)) - 0.19
+  const hL = len(sub(sk.handL, sk.gripL))
   return {
     ok: Math.abs(hR) < 0.012 && Math.abs(hL) < 0.012,
     right: elbowAngle(sk.shoulderR, sk.elbowR, sk.wristR),
@@ -44,6 +44,8 @@ function reaches(p: Pose) {
 
 /** Поза удара с вытянутыми руками: корпус отходит назад, меч остаётся на месте */
 export function extendArms(p: Pose): Pose {
+  // В полумече руки согнуты: меч держат коротко, а достают шагом
+  if (p.half) return p
   const start = reaches(p)
   if (!start.ok || start.right >= RIGHT_TARGET) return p
   // Грубый шаг до первого положения, где рука выпрямилась или перестала доставать…

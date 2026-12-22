@@ -19,7 +19,12 @@ export const BODY = {
   blade: 0.92,
   grip: 0.22,
   pommel: 0.03,
-  crossHalf: 0.13
+  crossHalf: 0.13,
+  /** Где держат рукоять: расстояние от гарды до правой и левой кисти */
+  gripR: 0.045,
+  gripL: 0.19,
+  /** Полумеч: от гарды до левой кисти на клинке */
+  half: 0.46
 }
 
 export interface Skeleton {
@@ -44,6 +49,8 @@ export interface Skeleton {
   wristR: Vec3
   handL: Vec3
   handR: Vec3
+  /** Где левая кисть должна держать меч; handL — куда она достала */
+  gripL: Vec3
   hilt: Vec3
   tip: Vec3
   pommel: Vec3
@@ -128,40 +135,57 @@ function armCost(shoulder: Vec3, elbow: Vec3, hand: Vec3, b: BodyVolume) {
   return c
 }
 
-/** Повороты локтя вокруг оси плечо–кисть, градусы: шаг мелкий, чтобы решение менялось плавно */
-const SWIVEL: number[] = []
-for (let a = -150; a <= 150; a += 5) SWIVEL.push(a)
+/**
+ * Угол между продолжением предплечья и клинком, градусы. Кулак держит рукоять поперёк предплечья,
+ * большим пальцем к гарде; отведение кисти к большому пальцу и свободный хват дают запас примерно до 125°. Дальше клинок
+ * складывался бы назад, вдоль предплечья, — запястье так не гнётся.
+ */
+export function wristAngle(elbow: Vec3, wrist: Vec3, dir: Vec3) {
+  return Math.acos(Math.max(-1, Math.min(1, dot(norm(sub(wrist, elbow)), dir)))) / DEG
+}
+
+/** Насколько локоть тянется за рукоять, противоположно клинку: так предплечье не складывается с ним */
+const ELBOW_BEHIND_GRIP = 0.6
+/** Наибольший поворот локтя вокруг оси плечо–кисть и шаг перебора, градусы */
+const SWIVEL_MAX = 120
+const SWIVEL_STEP = 15
+/** Насколько резко выбирается лучший поворот: меньше — точнее, больше — плавнее в анимации */
+const SWIVEL_BLUR = 0.05
 
 /**
  * Рука двухзвенной IK, которая не проходит сквозь тело: локоть поворачивается вокруг оси
  * плечо–кисть (как в реальном суставе), пока рука не выйдет из корпуса и головы.
- * Из допустимых положений выбирается ближайшее к естественному (pole): так локоть не
- * «перескакивает» между кадрами анимации.
+ * Берётся среднее по всем поворотам с весом тем больше, чем меньше проникновение и отклонение
+ * от естественного положения (pole). Среднее меняется плавнее, чем один лучший поворот, —
+ * локоть меньше «перескакивает» между кадрами анимации.
  */
 function solveArm(shoulder: Vec3, target: Vec3, pole: Vec3, b: BodyVolume) {
-  const axis = norm(sub(target, shoulder))
-  const at = (a: number) => {
-    const p = a === 0 ? pole : rotateAround(pole, axis, a * DEG)
-    const r = solveTwoBone(shoulder, target, BODY.upperArm, BODY.forearm, p)
-    const pen = armCost(shoulder, r.joint, r.end, b)
-    return { r, pen, cost: pen * 4 + (a / 180) ** 2 }
+  // Локоть ходит по окружности вокруг оси плечо–кисть: центр, радиус u и перпендикуляр v
+  const { joint, end } = solveTwoBone(shoulder, target, BODY.upperArm, BODY.forearm, pole)
+  const axis = norm(sub(end, shoulder))
+  const center = add(shoulder, mul(axis, dot(sub(joint, shoulder), axis)))
+  const u = sub(joint, center)
+  const v = cross(axis, u)
+  const elbowAt = (a: number): Vec3 => {
+    const cos = Math.cos(a * DEG)
+    const sin = Math.sin(a * DEG)
+    return [center[0] + u[0] * cos + v[0] * sin, center[1] + u[1] * cos + v[1] * sin, center[2] + u[2] * cos + v[2] * sin]
   }
-  const base = at(0)
-  if (base.pen === 0) return base.r
-  // Спуск от естественного положения к ближайшему свободному: решение меняется плавно
-  // от кадра к кадру и не перескакивает на другую сторону
-  let best = { a: 0, ...base }
-  for (const dir of [1, -1]) {
-    let prev = base
-    for (let a = 5 * dir; Math.abs(a) <= 150; a += 5 * dir) {
-      const cur = at(a)
-      if (cur.cost > prev.cost + 1e-9 && prev.pen === 0) break
-      if (cur.cost < best.cost) best = { a, ...cur }
-      if (cur.pen === 0) break
-      prev = cur
-    }
+  const options: { a: number; cost: number }[] = []
+  let min = Infinity
+  for (let a = -SWIVEL_MAX; a <= SWIVEL_MAX; a += SWIVEL_STEP) {
+    const cost = armCost(shoulder, elbowAt(a), end, b) * 4 + (a / 180) ** 2
+    options.push({ a, cost })
+    min = Math.min(min, cost)
   }
-  return best.r
+  let sum = 0
+  let angle = 0
+  for (const { a, cost } of options) {
+    const w = Math.exp((min - cost) / SWIVEL_BLUR)
+    sum += w
+    angle += w * a
+  }
+  return { joint: elbowAt(angle / sum), end }
 }
 
 /**
@@ -222,6 +246,19 @@ function sphereExit(p: Vec3, u: Vec3, R: number) {
   if (pp >= R * R) return 0
   const pu = dot(p, u)
   return -pu + Math.sqrt(pu * pu - pp + R * R)
+}
+
+/** Насколько левая кисть отходит от меча, обходя гарду на пути к клинку, метры */
+const HALF_AROUND = 0.18
+
+/** Место левой кисти на мече: у навершия, на середине клинка (полумеч) или на пути между ними */
+function leftGrip(half: number, hilt: Vec3, dir: Vec3, guard: Vec3, shoulder: Vec3): Vec3 {
+  const p = add(hilt, mul(dir, -BODY.gripL + (BODY.half + BODY.gripL) * half))
+  if (half <= 0 || half >= 1) return p
+  const to = sub(shoulder, p)
+  // Мимо плоской стороны гарды, а не через её конец: доля вдоль гарды почти убирается
+  const side = norm(sub(sub(to, mul(dir, dot(to, dir))), mul(guard, dot(to, guard) * 0.85)))
+  return add(p, mul(side, HALF_AROUND * Math.sin(Math.PI * half)))
 }
 
 /** Направление носка: передняя стопа почти вперёд, задняя развёрнута наружу */
@@ -285,8 +322,8 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
   const crossB = add(hilt, mul(guardAxis, -B.crossHalf))
 
   // Хват: правая у гарды, левая у навершия
-  const handTargetR = add(hilt, mul(dir, -0.045))
-  const handTargetL = add(hilt, mul(dir, -0.19))
+  const handTargetR = add(hilt, mul(dir, -B.gripR))
+  const handTargetL = leftGrip(pose.half ?? 0, hilt, dir, guardAxis, shoulderL)
   const shR = add(shoulderR, shoulderOffset(shoulderR, handTargetR, right, facing))
   const shL = add(shoulderL, shoulderOffset(shoulderL, handTargetL, mul(right, -1), facing))
   // Сначала рука тянется к точке хвата, затем цель смещается на запястье: оно лежит
@@ -298,7 +335,8 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
     return l < 1e-4 ? hand : add(hand, mul(perp, PALM / l))
   }
   const solveHand = (sh: Vec3, hand: Vec3, outward: Vec3) => {
-    const pole = elbowPole(sh, hand, outward, facing, chest)
+    const natural = elbowPole(sh, hand, outward, facing, chest)
+    const pole = norm(add(natural, mul(dir, -ELBOW_BEHIND_GRIP)))
     const first = solveArm(sh, hand, pole, volume)
     const wrist = wristOf(hand, first.joint)
     const arm = solveArm(sh, wrist, pole, volume)
@@ -329,6 +367,7 @@ export function solveSkeleton(pose: Pose, lift: [number, number] = [0, 0]): Skel
     // Кисти рисуем там, где они реально достают; при недотягивании — рука вытянута к мечу
     handL: armL.hand,
     handR: armR.hand,
+    gripL: handTargetL,
     hilt,
     tip,
     pommel,

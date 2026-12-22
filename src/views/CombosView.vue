@@ -297,7 +297,7 @@ async function copyLink() {
               <button
                 v-for="g in startGuards"
                 :key="g"
-                class="cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
+                class="tap cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors"
                 :class="
                   startGuard === g
                     ? 'border-transparent bg-primary text-white'

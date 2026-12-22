@@ -64,7 +64,7 @@ export interface ComboStep {
 
 // ── Дополнительные позы ──────────────────────────────────────────────
 const Q = {
-  krumpBind: pose({ leg: 'right', x: 0.55, z: 0.2, hilt: [0.6, 1.6, -0.15], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
+  krumpBind: pose({ leg: 'right', x: 0.49, z: 0.2, hilt: [0.6, 1.66, -0.23], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
   dwUnder: pose({ x: 0.2, hilt: [0.42, 1.24, 0.16], pitch: -28, yaw: 26, lean: 8, torsoYaw: 8 }),
   dwHit: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.5, -0.12], pitch: 4, yaw: -2, lean: 12, torsoYaw: 0 }),
   zwerchWindL: pose({ leg: 'left', x: 0.35, hilt: [0.06, 1.74, -0.3], pitch: 6, yaw: -150, roll: -90, lean: 2, torsoYaw: -30 }),
@@ -598,12 +598,13 @@ export const STEPS: ComboStep[] = [
     traditions: FIORE,
     from: ['distance'],
     to: 'close',
-    hint: 'Показать укол, дать его сбить и ударить с другой стороны.',
+    hint: 'Показать средний удар в голову, перевести клинок и уколоть полумечом.',
     frames: [
-      { me: inGuard('breve'), caption: 'Posta Breve', dur: 0.35, hold: 0.1 },
-      { me: FE.showThrust, opp: FE.oppBeat, bind: true, caption: 'Показ укола — противник сбивает остриё…', dur: 0.3, hold: 0.05 },
-      { me: FE.turnOver, caption: '…клинок уходит на другую сторону…', dur: 0.3, hold: 0.05 },
-      { me: FE.hitOtherSide, hit: true, caption: '…удар сверху' }
+      { me: inGuard('donna'), caption: 'Posta di Donna', dur: 0.35, hold: 0.1 },
+      { me: FE.swingMezzano, caption: 'Показ среднего удара в голову…', dur: 0.35, hold: 0 },
+      { me: FE.showMezzano, opp: FE.oppCoverMezzano, bind: true, caption: '…противник закрывается, клинок слегка бьёт по его мечу…', dur: 0.32, hold: 0.05 },
+      { me: FE.halfTurn, caption: '…клинок уходит на другую сторону, левая рука берёт его посередине…', dur: 0.5, hold: 0.05 },
+      { me: FE.halfThrust, hit: true, caption: '…укол полумечом в горло' }
     ]
   },
 

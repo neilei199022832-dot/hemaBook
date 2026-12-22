@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 import { useMediaQuery, useStorage } from '@vueuse/core'
-import { BookOpen, ChevronDown, ChevronUp, Film, Lightbulb, Play, RefreshCw, Repeat, Shield, Square, Timer, Trophy, Volume2, Zap } from 'lucide-vue-next'
+import { BookOpen, ChevronDown, ChevronUp, Film, GraduationCap, Lightbulb, Play, RefreshCw, Repeat, Shield, Square, Timer, Trophy, Volume2, Zap } from 'lucide-vue-next'
 import FencingScene from '@/components/FencingScene.vue'
 import FightReplay from '@/components/FightReplay.vue'
+import MoveReview from '@/components/MoveReview.vue'
 import OpponentAvatar from '@/components/OpponentAvatar.vue'
+import TermChip from '@/components/TermChip.vue'
 import { useDuelStore } from '@/stores/simulator'
 import { useOpponentsStore, type DuelResult } from '@/stores/opponents'
 import { useHemaStore } from '@/stores/hema'
+import { useJournalStore } from '@/stores/journal'
+import { useMasteryStore } from '@/stores/mastery'
+import { reviewOf } from '@/simulator/review'
 import { speak, speaking, stopSpeaking } from '@/composables/useSpeech'
 import { preloadVoice } from '@/composables/recordedVoice'
 import { spokenLine } from '@/data/voicePhrases'
@@ -25,12 +30,22 @@ import { RouteName } from '@/models/RouteName'
  * Пошагово или в режиме реакции: тогда на ход есть время, а на дистанции можно действовать, не дожидаясь противника.
  * Используется в уроке дня и на странице противника.
  */
-const props = defineProps<{ opponent: Opponent; myGuard?: GuardName; oppGuard?: GuardName }>()
+const props = defineProps<{
+  opponent: Opponent
+  myGuard?: GuardName
+  oppGuard?: GuardName
+  /** Бой на счёт (лестница, экзамен): без подсказок, начинают по очереди */
+  ranked?: boolean
+  /** Имя противника — заголовок страницы */
+  heading?: boolean
+}>()
 const emit = defineEmits<{ finished: [result: DuelResult] }>()
 
 const duel = useDuelStore()
 const records = useOpponentsStore()
 const hema = useHemaStore()
+const mastery = useMasteryStore()
+const journal = useJournalStore()
 const {
   showHints,
   startGuards,
@@ -58,6 +73,9 @@ const RATING_CLASS: Record<Rating, string> = {
   risky: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/40',
   bad: 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/40'
 }
+
+/** Подсказки до хода; в бою на счёт их нет */
+const hints = computed(() => showHints.value && !props.ranked)
 
 const character = computed(() => characterOf(props.opponent.character))
 
@@ -116,9 +134,11 @@ onBeforeUnmount(stopSpeaking)
 let recorded = false
 
 function start() {
+  resetReview()
   duel.setup({
     guards: { red: props.myGuard ?? startGuards.value.red, blue: props.oppGuard ?? props.opponent.guard },
-    character: props.opponent.character
+    character: props.opponent.character,
+    redStarts: props.ranked ? true : undefined
   })
   recorded = false
   replayOpen.value = false
@@ -128,6 +148,7 @@ onMounted(start)
 watch(() => [props.opponent.id, props.myGuard, props.oppGuard], start)
 
 function again() {
+  resetReview()
   duel.reset()
   recorded = false
   replayOpen.value = false
@@ -137,9 +158,19 @@ function swapStarter() {
   duel.swapSides()
   recorded = false
 }
+/** Следующая схватка того же боя: начинает другой */
+function nextBout() {
+  resetReview()
+  swapStarter()
+  replayOpen.value = false
+  say('intro')
+}
 function begin() {
   sheetOpen.value = true
+  startedAt = Date.now()
   duel.begin()
+  // На телефоне шторка закрывает низ экрана: сцену поднимаем к верхнему краю
+  if (!wide.value) void nextTick(() => stage.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
 watch(
@@ -169,18 +200,57 @@ watch(done, (d) => {
   recorded = true
   say(result.value === 'win' ? 'lose' : result.value === 'loss' ? 'win' : 'double')
   records.record(props.opponent.id, result.value)
+  learn(result.value)
   emit('finished', result.value)
 })
 
+// ── Чему научил бой: промахи — в повторение, верные приёмы — в карту мастерства ──
+let startedAt = 0
+const lesson = ref<ReturnType<typeof reviewOf> | null>(null)
+function learn(r: DuelResult) {
+  const l = reviewOf(history.value, 'red')
+  l.missed = l.missed.filter((m) => hema.getTerm(m.id))
+  l.missed.forEach((m) => mastery.miss(m.id))
+  // С подсказками верный ход ничего не доказывает
+  if (hints.value) l.shown = []
+  l.shown = l.shown.filter((id) => hema.getTerm(id))
+  l.shown.forEach((id) => mastery.answer(id, true))
+  lesson.value = l
+  journal.add({
+    kind: 'duel',
+    title: props.opponent.name,
+    // Отошли от телефона посреди боя — это время не тренировка
+    seconds: startedAt ? Math.min((Date.now() - startedAt) / 1000, 60 + history.value.length * 45) : 0,
+    actions: l.moves,
+    errors: l.errors,
+    missed: l.missed.map((m) => m.id),
+    result: r
+  })
+}
+
 const feedback = computed(() => {
-  const m = [...history.value].reverse().find((x) => x.side === 'red')
-  if (!m) return null
-  return { ...m, isBest: m.best.some((b) => b.id === m.option.id) }
+  const n = history.value.map((x) => x.side).lastIndexOf('red')
+  if (n < 0) return null
+  const m = history.value[n]
+  return { ...m, n, isBest: m.best.some((b) => b.id === m.option.id) }
 })
+/** Номер хода, разбор которого уже прочитан кнопкой «Дальше» */
+const readMove = ref(-1)
+/** После ошибки варианты следующего хода ждут, пока вы не прочтёте разбор. В режиме реакции ждать некогда */
+const mustRead = computed(() => {
+  const f = feedback.value
+  if (!f || f.isBest || reaction.value || readMove.value === f.n) return false
+  return f.option.rating === 'bad' || f.option.rating === 'risky'
+})
+function resetReview() {
+  readMove.value = -1
+  lesson.value = null
+}
 const score = computed(() => duel.scoreOf('red'))
 
 // ── Шторка действий: по группам ──
 const sheetOpen = ref(true)
+const stage = ref<HTMLElement>()
 /** Шторка — только на телефоне; на широком экране действия всегда раскрыты в колонке */
 const wide = useMediaQuery('(min-width: 768px)')
 // Наступил ваш ход — шторка раскрывается сама
@@ -223,7 +293,9 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
       <OpponentAvatar :opponent="opponent" :size="64" class="shadow-sm" />
       <div class="flex min-w-0 flex-1 flex-col gap-1.5">
         <div class="flex flex-wrap items-baseline gap-x-2">
-          <span class="font-serif text-lg font-semibold">{{ opponent.name }}</span>
+          <component :is="heading ? 'h1' : 'span'" class="font-serif font-semibold" :class="heading ? 'text-2xl sm:text-3xl' : 'text-lg'">
+            {{ opponent.name }}
+          </component>
           <span class="text-hint text-xs">{{ opponent.title }} · {{ character.name.toLowerCase() }}</span>
         </div>
         <Transition name="speech" mode="out-in">
@@ -246,17 +318,21 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
       </div>
     </div>
 
-    <!-- Перед боем: стойка, кто начинает, режим -->
+    <slot v-if="!begun" name="about" />
+
+    <!-- Перед боем: сразу кнопка, под ней — стойка, кто начинает, режим -->
     <div v-if="!begun" class="card flex flex-col gap-3 p-3 text-sm">
+      <button class="btn btn-primary w-full sm:w-auto sm:self-start" @click="begin"><Play class="size-4" /> Начать бой</button>
       <div class="flex flex-col gap-2">
         <span class="text-hint flex items-center gap-1.5"><Shield class="size-4" /> Ваша стойка</span>
         <div class="flex flex-wrap gap-1.5">
           <button
             v-for="g in SIM_GUARDS"
             :key="g.key"
-            class="cursor-pointer rounded-full border px-3 py-1 transition-colors"
+            class="tap cursor-pointer rounded-full border px-3 py-1 transition-colors"
             :class="startGuards.red === g.key ? 'border-transparent bg-red-700 text-white' : 'border-border-default hover:border-border-focus hover:text-primary'"
             :title="guardTerm(g.term)?.summary"
+            :aria-pressed="startGuards.red === g.key"
             @click="duel.setGuard('red', g.key)"
           >
             {{ guardTerm(g.term)?.name.original }}
@@ -265,10 +341,11 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
       </div>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <span class="text-hint">{{ opponent.name }} стоит в {{ guardLabel(startGuards.blue) }}</span>
-        <button class="btn-ghost border border-border-default px-2.5 py-1 text-sm" @click="swapStarter">
+        <button v-if="!ranked" class="btn-ghost border border-border-default px-2.5 py-1 text-sm" @click="swapStarter">
           <Repeat class="size-4" /> Начинает: {{ redStarts ? 'вы' : opponent.name }}
         </button>
-        <label class="flex cursor-pointer items-center gap-2">
+        <span v-else class="text-hint">Начинает: {{ redStarts ? 'вы' : opponent.name }}</span>
+        <label v-if="!ranked" class="tap flex cursor-pointer items-center gap-2">
           <input v-model="showHints" type="checkbox" class="size-4 accent-[var(--primary)]" />
           <Lightbulb class="size-4 text-content-tertiary" /> Подсказки
         </label>
@@ -283,7 +360,6 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
           </span>
         </span>
       </label>
-      <button class="btn btn-primary self-start" @click="begin"><Play class="size-4" /> Начать бой</button>
     </div>
 
     <div class="grid gap-4 md:grid-cols-[1fr_340px]">
@@ -296,7 +372,7 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
           </div>
           <FightReplay :scene="fight.scene" :marks="fight.marks" />
         </div>
-        <div v-else class="card relative p-2 sm:p-3">
+        <div v-else ref="stage" class="card relative scroll-mt-2 p-2 sm:p-3">
           <FencingScene :key="sceneKey" :scene="scene" :active="true" once @finished="duel.onAnimationEnd()" />
           <div class="text-hint mt-1 flex justify-between px-1 text-xs">
             <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-700" /> Вы</span>
@@ -304,25 +380,14 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
           </div>
         </div>
 
-        <!-- Разбор вашего хода -->
-        <div v-if="feedback" class="card flex flex-col gap-2 p-3 text-sm">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="font-semibold">{{ feedback.option.label }}</span>
-            <span class="rounded-full border px-2 py-0.5 text-xs" :class="RATING_CLASS[feedback.option.rating]">
-              {{ RATING_LABEL[feedback.option.rating] }}
-            </span>
-          </div>
-          <p class="text-muted leading-relaxed">{{ duel.fill(feedback.option.why) }}</p>
-          <div v-if="!feedback.isBest" class="rounded-md bg-surface-muted p-2.5">
-            <div class="mb-1 flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
-              <Lightbulb class="size-4" /> Лучше было бы:
-            </div>
-            <div v-for="b in feedback.best" :key="b.id" class="mt-1">
-              <span class="font-medium">{{ b.label }}</span>
-              <span class="text-muted"> — {{ duel.fill(b.why) }}</span>
-            </div>
-          </div>
-        </div>
+        <!-- Разбор вашего хода. На телефоне во время боя он в шторке: здесь она бы его закрыла -->
+        <MoveReview
+          v-if="feedback"
+          class="card p-3"
+          :class="sheetVisible ? 'hidden md:flex' : ''"
+          :move="feedback"
+          :fill="duel.fill"
+        />
       </div>
 
       <aside class="flex flex-col gap-3">
@@ -360,7 +425,14 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
             </button>
 
             <div v-if="sheetOpen || wide" class="flex max-h-[38vh] flex-col gap-3 overflow-y-auto md:max-h-none border-t border-border-default px-4 pt-3 pb-4">
-              <p class="text-muted text-sm leading-relaxed">{{ duel.fill(situation.text) }}</p>
+              <!-- Разбор прошлого хода — прямо здесь, перед следующим. На широком экране он под сценой -->
+              <div v-if="feedback" class="flex flex-col gap-3 md:hidden">
+                <MoveReview :move="feedback" :fill="duel.fill" :brief="!mustRead && canAct" />
+              </div>
+              <div class="flex-col gap-3" :class="mustRead ? 'hidden md:flex' : 'flex'">
+              <p class="text-muted text-sm leading-relaxed" :class="feedback ? 'border-t border-border-default pt-3 md:border-0 md:pt-0' : ''">
+                {{ duel.fill(situation.text) }}
+              </p>
               <p v-if="!myTurn && canAct" class="text-xs font-medium text-primary">
                 Ход противника, но он ещё не начал: можно опередить его.
               </p>
@@ -371,9 +443,9 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
                   <button
                     v-for="o in g.list"
                     :key="o.id"
-                    class="cursor-pointer rounded-full border border-border-default px-3 py-1 text-sm transition-colors hover:border-border-focus hover:text-primary disabled:pointer-events-none disabled:opacity-50"
+                    class="tap cursor-pointer rounded-full border border-border-default px-3 py-1 text-sm transition-colors hover:border-border-focus hover:text-primary disabled:pointer-events-none disabled:opacity-50"
                     :disabled="animating"
-                    :title="showHints ? duel.fill(o.why) : undefined"
+                    :title="hints ? duel.fill(o.why) : undefined"
                     @click="act(o)"
                   >
                     {{ o.label.replace('Перейти в ', '') }}
@@ -383,20 +455,24 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
                   <button
                     v-for="o in g.list"
                     :key="o.id"
-                    class="group flex cursor-pointer flex-col gap-1 rounded-md border border-border-default p-2.5 text-left transition-colors hover:border-border-focus hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
+                    class="tap group flex cursor-pointer flex-col justify-center gap-1 rounded-md border border-border-default p-2.5 text-left transition-colors hover:border-border-focus hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
                     :disabled="animating"
                     @click="act(o)"
                   >
                     <span class="flex items-center justify-between gap-2">
                       <span class="text-sm font-medium group-hover:text-primary">{{ o.label }}</span>
-                      <span v-if="showHints" class="shrink-0 rounded-full border px-2 py-0.5 text-[11px]" :class="RATING_CLASS[o.rating]">
+                      <span v-if="hints" class="shrink-0 rounded-full border px-2 py-0.5 text-[11px]" :class="RATING_CLASS[o.rating]">
                         {{ RATING_LABEL[o.rating] }}
                       </span>
                     </span>
-                    <span v-if="showHints" class="text-hint text-xs leading-snug">{{ duel.fill(o.why) }}</span>
+                    <span v-if="hints" class="text-hint text-xs leading-snug">{{ duel.fill(o.why) }}</span>
                   </button>
                 </div>
               </div>
+              </div>
+            </div>
+            <div v-if="mustRead && sheetOpen" class="border-t border-border-default p-3 md:hidden">
+              <button class="btn btn-primary w-full" @click="readMove = feedback!.n">Понятно, дальше</button>
             </div>
           </section>
         </div>
@@ -415,13 +491,32 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
             Ваши решения: <b class="text-content">{{ score ?? '—' }}<template v-if="score !== null">%</template></b>
             · общий счёт {{ record.win }}–{{ record.loss }}<template v-if="record.double"> ({{ record.double }} обоюдных)</template>
           </p>
+          <!-- Связь с учёбой: что упустили — уже в повторении -->
+          <div v-if="lesson?.missed.length" class="flex w-full flex-col gap-2 rounded-md bg-surface-muted p-3 text-left text-sm">
+            <span class="font-medium">Добавлено в повторение</span>
+            <ul class="flex flex-col gap-1.5">
+              <li v-for="m in lesson.missed" :key="m.id" class="flex flex-wrap items-center gap-2">
+                <TermChip :id="m.id" />
+                <span v-if="m.versus" class="text-hint text-xs">против {{ guardLabel(m.versus) }}</span>
+              </li>
+            </ul>
+            <RouterLink
+              :to="{ name: RouteName.QuizPage, query: { terms: lesson.missed.map((m) => m.id).join(',') } }"
+              class="btn btn-ghost mt-1 border border-border-default"
+            >
+              <GraduationCap class="size-4" /> Повторить сейчас
+            </RouterLink>
+          </div>
+          <p v-if="lesson?.shown.length" class="text-hint text-xs">
+            Засчитано в карту мастерства: {{ lesson.shown.map((id) => termName(id)).join(', ') }}
+          </p>
           <div class="flex flex-wrap justify-center gap-2">
-            <button class="btn-ghost border border-border-default" @click="again"><RefreshCw class="size-4" /> Ещё раз</button>
+            <button v-if="!ranked" class="btn-ghost border border-border-default" @click="again"><RefreshCw class="size-4" /> Ещё раз</button>
             <button class="btn-ghost border border-border-default" :disabled="replayOpen" @click="replayOpen = true">
               <Film class="size-4" /> Повтор
             </button>
           </div>
-          <slot name="after" :result="result" />
+          <slot name="after" :result="result" :next="nextBout" />
         </section>
 
         <!-- Журнал -->
@@ -447,7 +542,7 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
     </div>
 
     <!-- Место под шторкой на телефоне, чтобы она не закрывала конец страницы -->
-    <div v-if="sheetVisible" class="h-20 md:hidden" aria-hidden="true" />
+    <div v-if="sheetVisible" class="h-[45vh] md:hidden" aria-hidden="true" />
   </div>
 </template>
 

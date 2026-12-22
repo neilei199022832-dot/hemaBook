@@ -14,11 +14,11 @@ const PAINT: Record<Paint, string> = {
   strain: '#dc2626', trailHilt: '#7c3aed'
 }
 
-const W = 420
-const H = 340
+let W = 420
+let H = 340
 const LABEL = 40
 /** В видах спереди и сзади противник закрывает бойца, поэтому его убираем */
-const alone = (view: string) => view === 'front' || view === 'back'
+const alone = (view: string) => view === 'front' || view === 'back' || view.includes(':')
 const withoutOpp = (s: Scene): Scene => ({ ...layoutScene(s), frames: layoutScene(s).frames.map((f) => ({ ...f, opp: undefined, bind: false })) })
 
 function draw(c: CanvasRenderingContext2D, d: Drawable) {
@@ -108,6 +108,8 @@ async function stage3d(model: boolean) {
 
 async function run() {
   const job: Job = await (await fetch('/job')).json()
+  W *= job.zoom ?? 1
+  H *= job.zoom ?? 1
   for (const id of job.ids) {
     const scene = getScene(id, job)
     const list: Shot[] = shots(scene, job.mid)
@@ -130,7 +132,9 @@ async function run() {
       if (s3) {
         s3.stage.setScene(sc)
         const yaw = { side: 20, front: 90, back: -90, top: 0 }[view] ?? 20
-        if (view === 'top') s3.stage.setView(0, 0.02, dist ? 7 : 5.5)
+        const near = view.includes(':') ? view.split(':').map(Number) : null
+        if (near) s3.stage.setView(near[0], near[1], (near[2] ?? 1) + 0.15, near[2] ?? 1)
+        else if (view === 'top') s3.stage.setView(0, 0.02, dist ? 7 : 5.5)
         else s3.stage.setView(yaw, dist ? 6.2 : 4.8)
       }
       for (const [i, s] of list.entries()) {

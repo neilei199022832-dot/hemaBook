@@ -62,7 +62,7 @@ const combos = computed(() =>
           :key="s.id"
           role="tab"
           :aria-selected="current.id === s.id"
-          class="cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors"
+          class="tap cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors"
           :class="current.id === s.id ? 'border-transparent bg-primary text-white' : 'border-border-default hover:border-border-focus hover:text-primary'"
           :title="s.title"
           @click="pick(s.id)"

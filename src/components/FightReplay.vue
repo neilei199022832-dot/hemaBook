@@ -192,7 +192,7 @@ const SIDE_DOT = { red: 'bg-red-700', blue: 'bg-[#3b5b8a]' } as const
     <ol class="flex flex-col gap-1 text-sm">
       <li v-for="(m, i) in marks" :key="i">
         <button
-          class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left transition-colors"
+          class="tap flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left transition-colors"
           :class="i === currentMove ? 'bg-surface-hover text-content' : 'text-content-secondary hover:bg-surface-hover'"
           @click="seek(markTimes[i])"
         >

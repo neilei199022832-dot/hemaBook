@@ -26,6 +26,8 @@ export interface Move {
   side: Side
   option: FightOption
   best: FightOption[]
+  /** Стойка соперника перед этим ходом */
+  versus: GuardName
   /** Кадры анимации этого хода (для повтора боя) */
   frames: Frame[]
 }
@@ -252,6 +254,7 @@ function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean })
     // Лучшие варианты считаем до смены стойки — от неё зависят варианты
     const top = Math.max(...options.value.map((o) => RATING_SCORE[o.rating]))
     const best = options.value.filter((o) => RATING_SCORE[o.rating] === top)
+    const versus = guards.value[actor === 'red' ? 'blue' : 'red']
 
     if (option.id.startsWith('guard-')) {
       guards.value = { ...guards.value, [actor]: option.id.slice(6) as GuardName }
@@ -270,7 +273,7 @@ function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean })
       frames.push(toFrame(A, B, { caption: 'Бойцы снова на дистанции', dur: 0.6, hold: 0.3 }))
     }
 
-    history.value.push({ state: st.id, side: actor, option, best, frames })
+    history.value.push({ state: st.id, side: actor, option, best, versus, frames })
 
     scene.value = { distance: DISTANCE, fixed: true, poster: frames.length - 1, frames }
     sceneKey.value++
@@ -351,6 +354,7 @@ function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean })
     if (stateId.value === 'start') {
       return choose({
         id: 'hesitate',
+        late: true,
         label: 'Промедление',
         rating: 'bad',
         why: 'Пока вы раздумывали, противник забрал инициативу: теперь ход его.',
@@ -361,7 +365,7 @@ function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean })
     }
     const opts = options.value
     const worst = opts.find((o) => o.id === 'nothing') ?? [...opts].sort((a, b) => RATING_SCORE[a.rating] - RATING_SCORE[b.rating])[0]
-    if (worst) choose({ ...worst, label: `Не успели: ${worst.label}`, why: `Время вышло. ${worst.why}` })
+    if (worst) choose({ ...worst, late: true, label: `Не успели: ${worst.label}`, why: `Время вышло. ${worst.why}` })
   }
 
   function begin() {

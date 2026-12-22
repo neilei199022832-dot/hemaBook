@@ -242,7 +242,7 @@ export const actionScenes: Record<string, Scene> = {
     frames: [
       { me: BIND.striker, opp: BIND.bound, hold: 0.6, bind: true, caption: 'Связка' },
       {
-        me: pose({ leg: 'right', x: 0.32, hilt: [0.42, 1.78, 0.1], pitch: -26, yaw: -8, roll: 90, lean: 8, torsoYaw: -4 }),
+        me: pose({ leg: 'right', x: 0.32, hilt: [0.42, 1.78, 0.06], pitch: -26, yaw: -4, roll: 90, lean: 8, torsoYaw: -4 }),
         opp: BIND.bound,
         dur: 0.5,
         hold: 1,

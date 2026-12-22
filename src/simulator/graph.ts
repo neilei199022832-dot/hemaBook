@@ -61,7 +61,7 @@ export const P = {
   windCounter: pose({ leg: 'right', x: 0.3, hilt: [0.36, 1.77, 0], pitch: -9, roll: 90, lean: 8, torsoYaw: -4 }),
 
   zwerchWind: pose({ hilt: [0.06, 1.74, 0.3], pitch: 6, yaw: 150, roll: 90, lean: 2, torsoYaw: 30 }),
-  zwerchHit: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, 0.12], pitch: -6, yaw: -24, roll: 90, lean: 8, torsoYaw: -16 }),
+  zwerchHit: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, -0.04], pitch: -6, yaw: -16, roll: 90, lean: 8, torsoYaw: -16 }),
   strikeOnForte: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.62, 0.02], pitch: 12, lean: 8, torsoYaw: -6 }),
   krumpHit: pose({ leg: 'right', x: 0.2, z: 0.22, hilt: [0.58, 1.55, -0.12], pitch: -12, yaw: -22, roll: -30, lean: 12, torsoYaw: -20 }),
 
@@ -77,8 +77,8 @@ export const P = {
   ansetzen: pose({ x: 0.48, hilt: [0.62, 1.2, 0.06], pitch: 9, yaw: -4, lean: 14, torsoYaw: 10 }),
 
   // Удары, ломающие стойки (финал перед попаданием)
-  krumpBreak: pose({ leg: 'right', x: 0.55, z: 0.2, hilt: [0.6, 1.6, -0.15], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
-  zwerchBreak: pose({ leg: 'right', x: 0.62, z: 0.18, hilt: [0.42, 1.78, 0.12], pitch: -6, yaw: -24, roll: 90, lean: 8, torsoYaw: -16 }),
+  krumpBreak: pose({ leg: 'right', x: 0.49, z: 0.2, hilt: [0.6, 1.66, -0.23], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
+  zwerchBreak: pose({ leg: 'right', x: 0.62, z: 0.18, hilt: [0.42, 1.78, -0.04], pitch: -6, yaw: -16, roll: 90, lean: 8, torsoYaw: -16 }),
   schielBreak: pose({ leg: 'right', x: 0.6, hilt: [0.55, 1.62, 0.04], pitch: -22, yaw: 6, roll: 180, lean: 12, torsoYaw: -6 }),
   scheitelBreak: pose({ leg: 'right', x: 0.45, hilt: [0.62, 1.5, 0], pitch: 5, lean: 14, torsoYaw: -8 }),
   ansetzenLow: pose({ x: 0.5, hilt: [0.62, 1.22, 0.06], pitch: 8, yaw: -4, lean: 14, torsoYaw: 10 }),

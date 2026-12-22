@@ -83,8 +83,14 @@
 @utility card-hover {
   @apply transition-colors hover:bg-surface-hover;
 }
+/* Палец толще курсора: на сенсорном экране кнопка не ниже 44 px */
+@utility tap {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+  }
+}
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 transition-colors duration-200;
+  @apply tap inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 transition-colors duration-200;
 }
 @utility btn-primary {
   @apply btn bg-primary text-content-inverse hover:bg-primary-hover;

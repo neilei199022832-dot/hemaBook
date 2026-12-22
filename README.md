@@ -18,9 +18,12 @@ yarn format   # prettier
 
 ```
 src/
-  data/          # контент учебника: guards.ts, techniques.ts
+  data/          # контент учебника: guards.ts, techniques.ts; sections.ts — список разделов для главной, меню и поиска
+  lesson/        # урок дня, вопросы самопроверки и экзамена
+  path/          # ступени «Пути ученика»: темы, экзаменатор, условия экзамена
+  simulator/     # бой: ходы, противники, разбор ошибок (review.ts)
   models/        # типы (hema.ts), enum'ы роутов и модалок
-  stores/        # pinia: hema (данные, фильтр традиции, прогресс), modals
+  stores/        # pinia: hema (данные, фильтр традиции, прогресс), mastery, journal, ladder, path, modals...
   composables/   # useTheme — тёмная тема и палитры через CSS-переменные
   layouts/       # AppLayout выбирает лейаут по route.meta.layout
   components/    # AppHeader, TermCard, TermChip, TermDetails, ThemeSwitcher...
@@ -33,13 +36,26 @@ src/
 1. Добавить объект в `src/data/guards.ts` или `src/data/techniques.ts` (тип описан в `src/models/hema.ts`).
 2. Связи (`techniques`, `brokenBy`, `counters`, `fromGuards`, `related`) указываются по `id` — страницы и обратные связи («против него работает») строятся автоматически.
 
+## Разделы
+
+Разделы собраны в три группы — «Учить», «Тренироваться», «Сражаться». Новый раздел добавляется в `src/data/sections.ts`: он сам появится на главной, в меню и в поиске.
+
+- **Прогресс** — ступени и их экзамены в `src/path/ranks.ts`: сначала вопросы, потом бой с экзаменатором.
+- **Турнирная лестница** — противники по возрастанию силы, бой до 3 попаданий. Правила — в `src/stores/ladder.ts`.
+- **Журнал тренировок** — тренажёр, камера и бои записываются сами (`src/stores/journal.ts`).
+- Ошибки в бою попадают в повторение и на карту мастерства: что считать ошибкой — в `src/simulator/review.ts`.
+
+Всё хранится в `localStorage` этого устройства.
+
+Портреты противников — `public/opponents/<id>.webp`. Если портрет нарисован в SVG, в `src/simulator/opponents.ts` у противника стоит `portrait: 'svg'`; чтобы заменить его картинкой, положите `<id>.webp` и уберите эту строку.
+
 ## Тема
 
 Цвета задаются CSS-переменными (`--surface`, `--content`, `--primary`…) в `src/index.css` и превращаются в утилиты Tailwind через `@theme inline`: `bg-surface`, `text-content`, `text-content-secondary`, `border-border-default`, `bg-primary` и т.д. Шорткаты `card`, `btn`, `btn-primary`, `btn-ghost`, `input-base` объявлены через `@utility`.
 
 ## Анимированные иллюстрации
 
-`src/fencing/` — движок фигур: поза задаётся положением рукояти, углами клинка и постановкой стоп, руки/ноги достраиваются IK (`rig.ts`), кадры интерполируются (`timeline.ts`) и проецируются в SVG с камеры чуть сбоку-сверху (`render.ts`).
+`src/fencing/` — движок фигур: поза задаётся положением рукояти, углами клинка и постановкой стоп, руки/ноги достраиваются IK (`rig.ts`), кадры интерполируются (`timeline.ts`; если на прямом пути рукояти ломается кисть, `arc.ts` ведёт её по дуге) и проецируются в SVG с камеры чуть сбоку-сверху (`render.ts`).
 
 - `poses.ts` — опорные стойки (`GUARD`) и хелпер `pose({ leg, x, z, hilt, pitch, yaw, roll, ... })`
 - `layout.ts` — расстановка шагов: опорная стопа остаётся на месте, поэтому начальная дистанция на экране может быть больше `distance` сцены. `fixed: true` отключает это

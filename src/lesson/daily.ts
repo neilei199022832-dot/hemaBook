@@ -1,3 +1,4 @@
+import { answersOf, breaksAlso, otherSchool, sameLook, sameWord, worksAlso } from '@/lesson/ambiguous'
 import { isGuard, type Guard, type HemaTerm, type MistakeDemo, type Technique, type TechniqueKind } from '@/models/hema'
 import { scenes } from '@/fencing/scenes'
 
@@ -160,7 +161,7 @@ function answersTo(g: Guard, attackIds: string[], m: LearnerModel) {
   const out: { t: Technique; attack: Technique }[] = []
   for (const t of m.techniques) {
     if (t.kind === 'footwork' || !sameSchool(g, t)) continue
-    const hit = t.counters.find((id) => attackIds.includes(id) && id !== t.id)
+    const hit = answersOf(t).find((id) => attackIds.includes(id) && id !== t.id)
     const attack = hit ? m.getTerm(hit) : undefined
     if (attack && !isGuard(attack)) out.push({ t, attack })
   }
@@ -214,7 +215,7 @@ export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): Dail
   const attacks = ranked(fromG.filter((t) => ATTACK_KINDS.includes(t.kind))).slice(0, 4)
 
   // 3. Что противостоит стойке: атака, которая её ломает, и стойка, из которой её проводят
-  const breakers = uniq([...guard.brokenBy, ...m.techniques.filter((t) => t.counters.includes(guard.id)).map((t) => t.id)])
+  const breakers = uniq([...guard.brokenBy, ...m.techniques.filter((t) => answersOf(t).includes(guard.id)).map((t) => t.id)])
     .map((id) => m.getTerm(id))
     .filter((t): t is Technique => !!t && !isGuard(t) && !attacks.some((a) => a.id === t.id))
   let counterAttack: Technique | undefined = breakers.sort((a, b) => w(b.id) - w(a.id))[0]
@@ -276,9 +277,40 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const termOption = (t: HemaTerm, ru = false): LessonOption =>
   ru ? { id: t.id, title: t.name.ru } : { id: t.id, title: t.name.original, sub: t.name.ru }
 
+/** Что нужно знать об учебнике, чтобы задавать вопросы */
+type TermSource = Pick<LearnerModel, 'guards' | 'techniques' | 'getTerm'>
+
+/**
+ * Экзамен: n вопросов по темам ids. Темы идут по кругу, виды вопросов чередуются,
+ * чтобы экзамен не свёлся к переводу терминов. known — пройденные темы: верный ответ всегда из них.
+ */
+export function buildExam(m: TermSource, ids: string[], n: number, known: string[] = ids, seed = Date.now()): LessonQuestion[] {
+  const rng = makeRng(seed >>> 0)
+  const qb = new QuestionBuilder(m, rng)
+  const passed = new Set(known)
+  const terms = shuffle(rng, ids).map((id) => m.getTerm(id)).filter((t): t is HemaTerm => !!t)
+  const makers: ((t: HemaTerm) => LessonQuestion | null)[] = shuffle(rng, [
+    (t) => qb.animation(t),
+    (t) => (isGuard(t) ? qb.brokenBy(t, passed) : qb.worksAgainst(t, passed)),
+    (t) => qb.mistakeSpot(t),
+    (t) => qb.mistakeAnim(t),
+    (t) => qb.biomechPower(t),
+    (t) => qb.translate(t)
+  ])
+  const out: LessonQuestion[] = []
+  // Не больше makers.length кругов: за это время каждая тема пробует каждый вид
+  for (let lap = 0; lap < makers.length && out.length < n; lap++)
+    for (const [i, t] of terms.entries()) {
+      if (out.length >= n) break
+      const q = makers[(i + lap) % makers.length](t)
+      if (q) out.push(q)
+    }
+  return shuffle(rng, out)
+}
+
 class QuestionBuilder {
   constructor(
-    private m: LearnerModel,
+    private m: TermSource & Partial<LearnerModel>,
     private rng: Rng
   ) {}
 
@@ -286,9 +318,9 @@ class QuestionBuilder {
     return [...this.m.guards, ...this.m.techniques]
   }
 
-  /** Правильный ответ и три отвлекающих того же вида (стойка к стойке) */
+  /** Правильный ответ и три отвлекающих той же традиции и того же вида (стойка к стойке) */
   private termOptions(correct: HemaTerm, exclude: Set<string>, ru = false) {
-    const free = this.pool.filter((t) => t.id !== correct.id && !exclude.has(t.id))
+    const free = this.pool.filter((t) => t.id !== correct.id && !exclude.has(t.id) && !otherSchool(t, correct))
     const same = free.filter((t) => isGuard(t) === isGuard(correct))
     const other = free.filter((t) => isGuard(t) !== isGuard(correct))
     const wrong = [...shuffle(this.rng, same), ...shuffle(this.rng, other)].slice(0, 3)
@@ -440,7 +472,7 @@ class QuestionBuilder {
       kind: 'animation',
       subject: t.id,
       prompt: 'Что показано на анимации?',
-      options: this.termOptions(t, new Set()),
+      options: this.termOptions(t, sameLook(t.id)),
       correct: [t.id],
       explain: t.summary,
       scene: { term: t.id },
@@ -453,10 +485,38 @@ class QuestionBuilder {
       kind: 'translate',
       subject: t.id,
       prompt: `Как переводится «${t.name.original}»?`,
-      options: this.termOptions(t, new Set(), true),
+      options: this.termOptions(t, sameWord(t.id), true),
       correct: [t.id],
       explain: t.summary,
       review
+    }
+  }
+
+  /** Что ломает стойку; верный ответ — из пройденного */
+  brokenBy(g: Guard, passed: Set<string>): LessonQuestion | null {
+    const right = shuffle(this.rng, g.brokenBy.filter((id) => passed.has(id))).map((id) => this.m.getTerm(id)).find((x) => !!x)
+    if (!right) return null
+    return {
+      kind: 'brokenBy',
+      subject: g.id,
+      prompt: `Что ломает стойку ${g.name.original}?`,
+      options: this.termOptions(right, breaksAlso(g, this.m.techniques)),
+      correct: [right.id],
+      explain: `${right.name.original} — ${right.summary}`
+    }
+  }
+
+  /** Против чего работает приём; верный ответ — из пройденного */
+  worksAgainst(t: Technique, passed: Set<string>): LessonQuestion | null {
+    const right = shuffle(this.rng, answersOf(t).filter((id) => passed.has(id))).map((id) => this.m.getTerm(id)).find((x) => !!x)
+    if (!right) return null
+    return {
+      kind: 'counters',
+      subject: t.id,
+      prompt: `Против чего работает ${t.name.original}?`,
+      options: this.termOptions(right, worksAlso(t)),
+      correct: [right.id],
+      explain: `${t.name.original}: ${t.summary}`
     }
   }
 
@@ -497,6 +557,7 @@ class QuestionBuilder {
     }
 
     // Что ломает стойку урока
+    const { recent = {}, answers = new Map() } = this.m
     const ca = get(counter?.attack)
     const answered = get(counter?.answers)
     if (ca && answered) {
@@ -505,7 +566,7 @@ class QuestionBuilder {
         kind: 'counters',
         subject: ca.id,
         prompt: `Против чего работает ${ca.name.original}?`,
-        options: this.termOptions(answered, new Set([...(isGuard(ca) ? [] : ca.counters.filter((id) => id !== answered.id)), ca.id])),
+        options: this.termOptions(answered, isGuard(ca) ? new Set([ca.id]) : worksAlso(ca)),
         correct: [answered.id],
         explain: `${ca.name.original} — ответ на ${answered.name.original}. ${ca.summary}`
       })
@@ -514,21 +575,21 @@ class QuestionBuilder {
         kind: 'brokenBy',
         subject: guard.id,
         prompt: `Что ломает стойку ${guard.name.original}?`,
-        options: this.termOptions(ca, new Set(guard.brokenBy.filter((id) => id !== ca.id))),
+        options: this.termOptions(ca, breaksAlso(guard, this.m.techniques)),
         correct: [ca.id],
         explain: `${ca.name.original} — ${ca.summary}`
       })
     }
     // Против чего работает атака урока
-    const withCounters = attacks.filter((t) => t.counters.some((id) => get(id)))
+    const withCounters = attacks.filter((t) => answersOf(t).some((id) => get(id)))
     const ct = withCounters.sort((a, b) => w(b.id) - w(a.id))[0]
     if (ct) {
-      const answer = get(ct.counters.filter((id) => get(id))[0])!
+      const answer = get(answersOf(ct).find((id) => get(id)))!
       out.push({
         kind: 'counters',
         subject: ct.id,
         prompt: `Против чего работает ${ct.name.original}?`,
-        options: this.termOptions(answer, new Set([...ct.counters.filter((id) => id !== answer.id), ct.id])),
+        options: this.termOptions(answer, worksAlso(ct)),
         correct: [answer.id],
         explain: `${ct.name.original}: ${ct.summary}`
       })
@@ -543,9 +604,9 @@ class QuestionBuilder {
 
     // Повторение: самые слабые темы вне урока — из прошлых уроков и прошлых ошибок
     const inLesson = new Set(terms.map((t) => t.id))
-    const past = new Set(Object.entries(this.m.recent).filter(([d]) => d !== date).flatMap(([, ids]) => ids))
+    const past = new Set(Object.entries(recent).filter(([d]) => d !== date).flatMap(([, ids]) => ids))
     const reviewPool = this.pool
-      .filter((t) => !inLesson.has(t.id) && (past.has(t.id) || (this.m.answers.get(t.id)?.wrong ?? 0) > 0))
+      .filter((t) => !inLesson.has(t.id) && (past.has(t.id) || (answers.get(t.id)?.wrong ?? 0) > 0))
       .sort((a, b) => w(b.id) - w(a.id))
       .slice(0, 2)
     for (const t of reviewPool) out.push(this.animation(t, true) ?? this.translate(t, true))

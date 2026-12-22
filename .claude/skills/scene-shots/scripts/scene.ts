@@ -11,6 +11,7 @@ export interface Job {
   mid: boolean
   guard?: string
   mistake?: string
+  zoom?: number
 }
 export interface Shot {
   time: number

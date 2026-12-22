@@ -21,6 +21,8 @@ export interface PoseInput {
   torsoYaw?: number
   /** Высота таза */
   height?: number
+  /** Полумеч: 1 — левая кисть держит клинок посередине */
+  half?: number
   /** Ширина шага (множитель расстояния между стопами) */
   wide?: number
 }
@@ -43,6 +45,7 @@ export function pose(p: PoseInput): Pose {
     pitch: p.pitch,
     yaw: p.yaw ?? 0,
     roll: p.roll ?? 0,
+    ...(p.half ? { half: p.half } : {}),
     lf: [legs.lf[0] * w + x, legs.lf[1] + z],
     rf: [legs.rf[0] * w + x, legs.rf[1] + z]
   }
@@ -52,12 +55,12 @@ export function pose(p: PoseInput): Pose {
 export const GUARD = {
   vomTag: { hilt: [0.16, 1.74, 0.06] as Vec3, pitch: 104, yaw: 0, lean: 2 },
   vomTagShoulder: { hilt: [0.2, 1.52, 0.3] as Vec3, pitch: 108, yaw: 6, torsoYaw: 22, lean: 2 },
-  ochs: { hilt: [0.34, 1.58, 0.2] as Vec3, pitch: -10, yaw: -12, torsoYaw: 22 },
-  pflug: { hilt: [0.2, 1.0, 0.2] as Vec3, pitch: 24, yaw: -12, torsoYaw: 18 },
+  ochs: { hilt: [0.46, 1.64, 0.28] as Vec3, pitch: -10, yaw: -12, torsoYaw: 22 },
+  pflug: { hilt: [0.38, 1.0, 0.16] as Vec3, pitch: 24, yaw: -4, torsoYaw: 18 },
   alber: { hilt: [0.36, 0.86, 0.04] as Vec3, pitch: -42, yaw: -2, lean: 8 },
   langort: { hilt: [0.62, 1.34, 0.02] as Vec3, pitch: -4, yaw: 0, lean: 12, torsoYaw: 4 },
   zornhut: { hilt: [-0.02, 1.52, 0.24] as Vec3, pitch: 205, yaw: 8, torsoYaw: 30, lean: 0 },
-  schrankhut: { hilt: [0.28, 1.12, 0.26] as Vec3, pitch: -42, yaw: -52, torsoYaw: 10, roll: 0 },
+  schrankhut: { hilt: [0.5, 0.92, 0.3] as Vec3, pitch: -52, yaw: -60, torsoYaw: 10, roll: 0 },
   /** Nebenhut (Мейер, 1570): левая нога впереди, меч у правого бока, остриё к земле и назад, навершие вверх */
   nebenhut: { hilt: [-0.02, 0.92, 0.28] as Vec3, pitch: -110, yaw: -4, torsoYaw: 28, lean: 2 },
   /** Wechsel (Мейер, 1570): правая нога впереди, руки вытянуты, остриё у земли сбоку (здесь справа) — так кончается удар сверху */
@@ -69,7 +72,7 @@ export const GUARD = {
   /** Posta di Donna la Sinestra: то же на левом плече */
   donnaLeft: { hilt: [0.04, 1.58, -0.26] as Vec3, pitch: 135, yaw: -8, torsoYaw: -20, lean: 0 },
   /** Posta di Finestra: рукоять у правого виска, остриё на противника */
-  finestra: { hilt: [0.34, 1.6, 0.24] as Vec3, pitch: -12, yaw: -16, torsoYaw: 26, roll: 0 },
+  finestra: { hilt: [0.46, 1.6, 0.32] as Vec3, pitch: -12, yaw: -16, torsoYaw: 26, roll: 0 },
   /** Posta Longa: руки и остриё вытянуты вперёд */
   longa: { hilt: [0.6, 1.36, 0.02] as Vec3, pitch: -2, yaw: 0, lean: 12, torsoYaw: 4 },
   /** Tutta Porta di Ferro: рукоять у правого бедра, остриё вниз-вперёд влево */

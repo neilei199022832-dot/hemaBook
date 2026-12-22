@@ -2,57 +2,28 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
-import {
-  ArrowLeftRight,
-  Camera,
-  ChevronDown,
-  Columns2,
-  Compass,
-  Crosshair,
-  Ellipsis,
-  Gamepad2,
-  GraduationCap,
-  Hand,
-  House,
-  ListOrdered,
-  ScrollText,
-  Map as MapIcon,
-  Search,
-  Shield,
-  Swords,
-  Timer,
-  UsersRound
-} from 'lucide-vue-next'
+import { ChevronDown, Ellipsis, House, Search, Swords } from 'lucide-vue-next'
 import SearchPalette from '@/components/SearchPalette.vue'
 import { RouteName } from '@/models/RouteName'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import { ALL_SECTIONS, GROUPS, groupOf, sectionOf, type Section } from '@/data/sections'
 import { useNavIndicator } from '@/composables/useNavIndicator'
 import RenderModeToggle from '@/components/RenderModeToggle.vue'
 import TraditionFilter from '@/components/TraditionFilter.vue'
 
-/** Основные разделы — всегда на виду */
-const links = [
-  { to: { name: RouteName.GuardsPage }, label: 'Стойки', icon: Shield },
-  { to: { name: RouteName.TechniquesPage }, label: 'Техника', icon: Swords },
-  { to: { name: RouteName.CombosPage }, label: 'Связки', icon: ListOrdered },
-  { to: { name: RouteName.StrategyPage }, label: 'Стратегия', icon: Compass }
-]
-/** Эмулятор на широком экране тоже в шапке, на узком — в «Ещё» */
-const simulator = { to: { name: RouteName.SimulatorPage }, label: 'Эмулятор боя', icon: Gamepad2 }
-/** Остальные разделы — в меню «Ещё» */
-const more = [
-  simulator,
-  { to: { name: RouteName.OpponentsPage }, label: 'Противники', icon: UsersRound },
-  { to: { name: RouteName.LessonPage }, label: 'Урок дня', icon: ScrollText },
-  { to: { name: RouteName.MasteryPage }, label: 'Карта мастерства', icon: MapIcon },
-  { to: { name: RouteName.TrainerPage }, label: 'Тренажёр реакции', icon: Timer },
-  { to: { name: RouteName.CameraPage }, label: 'Проверка по камере', icon: Camera },
-  { to: { name: RouteName.DistancePage }, label: 'Фазы и дистанция', icon: ArrowLeftRight },
-  { to: { name: RouteName.OpeningsPage }, label: 'Четыре зоны', icon: Crosshair },
-  { to: { name: RouteName.GripsPage }, label: 'Хваты', icon: Hand },
-  { to: { name: RouteName.QuizPage }, label: 'Самопроверка', icon: GraduationCap },
-  { to: { name: RouteName.ComparePage }, label: 'Сравнение школ', icon: Columns2 }
-]
+const section = (name: RouteName) => ALL_SECTIONS.find((s) => s.name === name)!
+/** Основные разделы — на широком экране всегда на виду, остальные — в меню «Ещё» по группам */
+const links = [RouteName.GuardsPage, RouteName.TechniquesPage, RouteName.CombosPage, RouteName.StrategyPage].map(section)
+/** «Ещё» на телефоне: то, что нужно часто, но не сражаться и не читать. Всё прочее — на страницах групп */
+const quick = [
+  RouteName.PathPage,
+  RouteName.LessonPage,
+  RouteName.MasteryPage,
+  RouteName.JournalPage,
+  RouteName.TournamentPage,
+  RouteName.StrategyPage,
+  RouteName.ComparePage
+].map(section)
 
 const route = useRoute()
 const moreOpen = ref(false)
@@ -63,8 +34,13 @@ watch(
   () => route.fullPath,
   () => (moreOpen.value = false)
 )
-const moreActive = computed(() => more.some((m) => m.to.name === route.name))
-const moreActiveWide = computed(() => more.slice(1).some((m) => m.to.name === route.name))
+const isActive = (s: Section) => s.name === route.name || !!s.inner?.includes(route.name as RouteName)
+/** Открытый раздел не вынесен в шапку — подсвечиваем «Ещё» */
+const moreActive = computed(() => {
+  const s = sectionOf(route.name)
+  return !!s && !links.includes(s)
+})
+const group = computed(() => groupOf(route.name))
 
 const searchOpen = ref(false)
 
@@ -94,52 +70,38 @@ const mobile = useNavIndicator(moreBoxMobile)
         />
         <RouterLink
           v-for="link in links"
-          :key="link.label"
-          :to="link.to"
-          class="relative rounded-md px-2 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content lg:px-3"
-          active-class="is-active !text-primary hover:!bg-transparent"
+          :key="link.name"
+          :to="{ name: link.name }"
+          class="relative rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors lg:px-3"
+          :class="isActive(link) ? 'is-active text-primary' : 'text-content-secondary hover:bg-surface-hover hover:text-content'"
         >
-          {{ link.label }}
+          {{ link.title }}
         </RouterLink>
-        <RouterLink
-          :to="simulator.to"
-          class="relative hidden rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-content-secondary transition-colors hover:bg-surface-hover hover:text-content lg:inline-flex"
-          active-class="is-active !text-primary hover:!bg-transparent"
-        >
-          Эмулятор
-        </RouterLink>
-        <div ref="moreBox" class="relative">
+        <div ref="moreBox">
           <button
-            class="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-surface-hover hover:text-content lg:px-3"
-            :class="
-              moreActiveWide
-                ? 'is-active text-primary'
-                : moreActive
-                  ? 'is-active text-content-secondary max-lg:text-primary'
-                  : 'text-content-secondary'
-            "
+            class="relative flex cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm whitespace-nowrap transition-colors hover:bg-surface-hover hover:text-content lg:px-3"
+            :class="moreActive ? 'is-active text-primary' : 'text-content-secondary'"
             :aria-expanded="moreOpen"
-            aria-haspopup="menu"
             @click="moreOpen = !moreOpen"
           >
             Ещё <ChevronDown class="size-3.5 transition-transform" :class="moreOpen ? 'rotate-180' : ''" />
           </button>
           <div
             v-if="moreOpen"
-            role="menu"
-            class="absolute top-full left-0 z-50 mt-1 flex w-56 flex-col rounded-lg border border-border-default bg-surface-elevated p-1 shadow-lg"
+            class="absolute top-full left-0 z-50 mt-1 grid max-h-[calc(100dvh-4.5rem)] w-[30rem] grid-cols-2 gap-x-3 overflow-y-auto rounded-lg border border-border-default bg-surface-elevated p-3 shadow-lg"
           >
-            <RouterLink
-              v-for="(m, i) in more"
-              :key="m.label"
-              :to="m.to"
-              role="menuitem"
-              class="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-surface-hover"
-              :class="i === 0 ? 'lg:hidden' : ''"
-              active-class="!text-primary bg-primary-muted"
-            >
-              <component :is="m.icon" class="size-4 text-primary" /> {{ m.label }}
-            </RouterLink>
+            <div v-for="g in GROUPS" :key="g.id" class="flex min-w-0 flex-col">
+              <span class="text-hint px-2 pb-1 text-xs font-medium tracking-wider uppercase">{{ g.verb }}</span>
+              <RouterLink
+                v-for="m in g.sections"
+                :key="m.name"
+                :to="{ name: m.name }"
+                class="flex items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-surface-hover"
+                :class="isActive(m) ? 'bg-primary-muted text-primary' : ''"
+              >
+                <component :is="m.icon" class="size-4 shrink-0 text-primary" /> {{ m.title }}
+              </RouterLink>
+            </div>
           </div>
         </div>
       </nav>
@@ -165,7 +127,7 @@ const mobile = useNavIndicator(moreBoxMobile)
   <nav
     class="app-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-border-default bg-surface-elevated/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
   >
-    <div ref="moreBoxMobile" class="relative grid grid-cols-6">
+    <div ref="moreBoxMobile" class="relative grid grid-cols-4">
       <span
         class="nav-indicator absolute top-0 h-0.5 rounded-full bg-primary"
         :class="mobile.animate.value ? 'transition-all duration-300 ease-[cubic-bezier(.2,.8,.2,1)]' : ''"
@@ -183,17 +145,17 @@ const mobile = useNavIndicator(moreBoxMobile)
         <House class="size-5" /> Главная
       </RouterLink>
       <RouterLink
-        v-for="link in links"
-        :key="link.label"
-        :to="link.to"
-        class="flex flex-col items-center gap-0.5 py-2 text-[11px] text-content-tertiary"
-        active-class="is-active !text-primary"
+        v-for="g in GROUPS"
+        :key="g.id"
+        :to="{ name: g.name }"
+        class="flex flex-col items-center gap-0.5 py-2 text-[11px]"
+        :class="group?.id === g.id ? 'is-active text-primary' : 'text-content-tertiary'"
       >
-        <component :is="link.icon" class="size-5" /> {{ link.label }}
+        <component :is="g.icon" class="size-5" /> {{ g.label }}
       </RouterLink>
       <button
         class="flex cursor-pointer flex-col items-center gap-0.5 py-2 text-[11px]"
-        :class="[moreActive || moreOpen ? 'text-primary' : 'text-content-tertiary', moreActive ? 'is-active' : '']"
+        :class="moreOpen ? 'text-primary' : 'text-content-tertiary'"
         :aria-expanded="moreOpen"
         @click="moreOpen = !moreOpen"
       >
@@ -201,18 +163,16 @@ const mobile = useNavIndicator(moreBoxMobile)
       </button>
       <div
         v-if="moreOpen"
-        role="menu"
-        class="absolute right-2 bottom-full mb-2 flex w-56 flex-col rounded-lg border border-border-default bg-surface-elevated p-1 shadow-lg"
+        class="absolute right-2 bottom-full mb-2 flex w-60 flex-col rounded-lg border border-border-default bg-surface-elevated p-1 shadow-lg"
       >
         <RouterLink
-          v-for="m in more"
-          :key="m.label"
-          :to="m.to"
-          role="menuitem"
-          class="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm hover:bg-surface-hover"
-          active-class="!text-primary bg-primary-muted"
+          v-for="m in quick"
+          :key="m.name"
+          :to="{ name: m.name }"
+          class="tap flex items-center gap-2 rounded-md px-3 py-2.5 text-sm hover:bg-surface-hover"
+          :class="isActive(m) ? 'bg-primary-muted text-primary' : ''"
         >
-          <component :is="m.icon" class="size-4 text-primary" /> {{ m.label }}
+          <component :is="m.icon" class="size-4 text-primary" /> {{ m.title }}
         </RouterLink>
       </div>
     </div>
