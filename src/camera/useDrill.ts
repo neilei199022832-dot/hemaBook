@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { GUARD_INFO, STRIKE_KIND_LABEL, type StrikeKind } from './classify'
-import { DRILL_ALL, HOLD_MS, SPOKEN, WRONG_MS, type DrillItem } from './drill'
+import { DRILL_ALL, HOLD_MS, spokenGuard, WRONG_MS, type DrillItem } from './drill'
 import { stanceFits, stanceWrong, type GuardRead } from './recognize'
 import type { TimedStrike } from './tracker'
 
@@ -177,11 +177,13 @@ export function useDrill({ isOn, fullBody, stance, forgetMoves, say, beep }: Opt
     else announce()
   }
 
+  /** Из скольких — родительный падеж: «из 10» синтез читает как «из десять» */
+  const OF_TOTAL: Record<number, string> = { 5: 'пяти', 10: 'десяти', 20: 'двадцати' }
   const drillScore = computed(() => drill.value.results.filter((r) => r.ok).length)
   function finishDrill() {
     const total = drill.value.queue.length
     drill.value = { ...drill.value, phase: 'done', message: '' }
-    say(`Тренировка окончена. Верно ${drillScore.value} из ${total}`)
+    say(`Тренировка окончена. Верно: ${drillScore.value} из ${OF_TOTAL[total] ?? total}`)
   }
 
   /** Кадр с камеры: проверяем текущее упражнение */
@@ -208,7 +210,7 @@ export function useDrill({ isOn, fullBody, stance, forgetMoves, say, beep }: Opt
       if (now - wrongSince >= WRONG_MS)
         return fail(
           `Это похоже на ${GUARD_INFO[s.best].name}. Нужен ${item.name}: ${item.hint}.`,
-          `Это ${SPOKEN[s.best]}. Нужен ${SPOKEN[item.key]}`
+          `Это ${spokenGuard(s.best)}. Нужен ${spokenGuard(item.key)}`
         )
     } else wrongSince = 0
     if (now - waitSince > 20000) fail(`Не дождался стойки ${item.name}.`, 'Не дождался стойки')

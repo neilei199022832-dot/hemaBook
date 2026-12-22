@@ -5,26 +5,12 @@ export type DrillItem =
   | { kind: 'guard'; id: string; key: GuardKey; name: string; ru: string; hint: string; say: string }
   | { kind: 'strike'; id: string; accept: StrikeKind[]; name: string; ru: string; hint: string; say: string }
 
-/** Как произносить немецкие названия русским голосом синтеза речи */
-export const SPOKEN: Record<string, string> = {
-  vomTag: 'Фом Таг',
-  ochs: 'Окс',
-  pflug: 'Пфлуг',
-  alber: 'Альбер',
-  langort: 'Лангорт',
-  zornhut: 'Цорнхут',
-  nebenhut: 'Небенхут',
-  oberhau: 'Оберхау',
-  unterhau: 'Унтерхау',
-  stich: 'Штих',
-  zwerchhau: 'Цверхау',
-  zornhau: 'Цорнхау',
-  scheitelhau: 'Шайтельхау'
-}
+/** Название стойки для озвучки: в скобках — слово из словаря произношения (data/pronunciation.ts) */
+export const spokenGuard = (key: GuardKey) => `{${GUARD_INFO[key].name}}`
 
 export const DRILL_GUARDS: DrillItem[] = (Object.keys(GUARD_INFO) as GuardKey[]).map((key) => {
   const g = GUARD_INFO[key]
-  return { kind: 'guard', id: g.term, key, name: g.name, ru: g.ru, hint: g.hint, say: `Стойка ${SPOKEN[key]}` }
+  return { kind: 'guard', id: g.term, key, name: g.name, ru: g.ru, hint: g.hint, say: `Стойка ${spokenGuard(key)}` }
 })
 
 const STRIKES: [string, string, string, string][] = [
@@ -43,7 +29,7 @@ export const DRILL_STRIKES: DrillItem[] = STRIKES.map(([id, name, ru, hint]) => 
   name,
   ru,
   hint,
-  say: `${ru}. ${SPOKEN[id]}`
+  say: `${ru}: {${name}}`
 }))
 
 export const DRILL_ALL = [...DRILL_GUARDS, ...DRILL_STRIKES]

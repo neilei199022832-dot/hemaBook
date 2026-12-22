@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowLeft, Compass, Quote } from 'lucide-vue-next'
+import { ArrowLeft, Compass } from 'lucide-vue-next'
 import OpponentAvatar from '@/components/OpponentAvatar.vue'
 import DuelArena from '@/components/DuelArena.vue'
 import NotFoundView from '@/views/NotFoundView.vue'
@@ -46,15 +46,6 @@ const character = computed(() => (opponent.value ? characterOf(opponent.value.ch
     <section class="flex flex-col gap-3">
       <h2 class="text-xl font-semibold">Поединок</h2>
       <DuelArena :opponent="opponent" />
-    </section>
-
-    <section class="card flex flex-col gap-2 p-4">
-      <h2 class="flex items-center gap-2 text-sm font-semibold"><Quote class="size-4 text-primary" /> Реплики в бою</h2>
-      <ul class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-        <li v-for="l in [...opponent.lines.intro, ...opponent.lines.win, ...opponent.lines.lose]" :key="l" class="text-muted italic">
-          «{{ l }}»
-        </li>
-      </ul>
     </section>
   </div>
 </template>

@@ -6,6 +6,10 @@ import { Bell, Pause, Play, Square, Timer, Volume2, Zap } from 'lucide-vue-next'
 import { isGuard, type HemaTerm } from '@/models/hema'
 import { kindLabels, kindOrder } from '@/utils/labels'
 import { useHemaStore } from '@/stores/hema'
+import { spokenRound, trainerCall } from '@/data/voicePhrases'
+import { speak, stopSpeaking } from '@/composables/useSpeech'
+import { preloadVoice } from '@/composables/recordedVoice'
+import VoiceSettings from '@/components/VoiceSettings.vue'
 
 const hema = useHemaStore()
 
@@ -96,18 +100,9 @@ function beep(freq = 880, ms = 120, times = 1) {
     /* без звука */
   }
 }
-const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 function say(text: string) {
-  if (!settings.value.voice || !canSpeak) return
-  const u = new SpeechSynthesisUtterance(text)
-  u.lang = 'ru-RU'
-  u.rate = 1.05
-  const ru = speechSynthesis.getVoices().find((v) => v.lang.startsWith('ru'))
-  if (ru) u.voice = ru
-  speechSynthesis.cancel()
-  speechSynthesis.speak(u)
+  if (settings.value.voice) void speak(text)
 }
-const spoken = (t: HemaTerm) => (settings.value.original ? t.name.original : t.name.ru)
 
 // ── Экран не гаснет во время тренировки ──
 let lock: WakeLockSentinel | null = null
@@ -159,7 +154,7 @@ function call() {
   beep(980, 90)
   // Вибрация — чтобы команду почувствовать, даже если телефон в кармане
   feedback('command', { sound: false })
-  say(s.mode === 'react' ? `Противник: ${spoken(t)}` : isGuard(t) ? `Стойка ${spoken(t)}` : spoken(t))
+  say(trainerCall(t, s.mode, s.original))
 }
 
 function startWork() {
@@ -203,7 +198,7 @@ function tick() {
     }
   } else if (phase.value === 'rest' && clock.value >= phaseEnd.value) {
     round.value++
-    say(`Раунд ${round.value}`)
+    say(spokenRound(round.value))
     startWork()
   }
 }
@@ -211,13 +206,12 @@ function tick() {
 let timer = 0
 onMounted(() => {
   last = performance.now()
+  preloadVoice('trainer')
   timer = window.setInterval(tick, 100)
-  // Голоса в Chrome подгружаются асинхронно
-  if (canSpeak) speechSynthesis.getVoices()
 })
 onBeforeUnmount(() => {
   window.clearInterval(timer)
-  if (canSpeak) speechSynthesis.cancel()
+  stopSpeaking()
   void keepAwake(false)
   void audio?.close()
 })
@@ -239,7 +233,7 @@ function stop() {
   phase.value = 'idle'
   current.value = null
   paused.value = false
-  if (canSpeak) speechSynthesis.cancel()
+  stopSpeaking()
   void keepAwake(false)
 }
 function togglePause() {
@@ -408,8 +402,8 @@ const PHASE_LABEL: Record<Phase, string> = {
       </div>
 
       <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-        <label class="flex cursor-pointer items-center gap-2" :class="!canSpeak ? 'opacity-50' : ''">
-          <input v-model="settings.voice" type="checkbox" :disabled="!canSpeak" class="size-4 accent-[var(--primary)]" />
+        <label class="flex cursor-pointer items-center gap-2">
+          <input v-model="settings.voice" type="checkbox" class="size-4 accent-[var(--primary)]" />
           <Volume2 class="size-4 text-content-tertiary" /> Озвучивать
         </label>
         <label class="flex cursor-pointer items-center gap-2">
@@ -421,7 +415,7 @@ const PHASE_LABEL: Record<Phase, string> = {
           <Bell class="size-4 text-content-tertiary" /> Сигнал
         </label>
       </div>
-      <p v-if="!canSpeak" class="text-hint text-xs">Браузер не умеет озвучивать текст — останутся сигнал и табло.</p>
+      <VoiceSettings v-if="settings.voice" />
     </section>
   </div>
 </template>

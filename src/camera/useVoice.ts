@@ -1,18 +1,10 @@
 import { onBeforeUnmount } from 'vue'
+import { preloadVoice } from '@/composables/recordedVoice'
+import { speak, stopSpeaking } from '@/composables/useSpeech'
 
 /** Голос и сигналы: команды слышно, когда камера стоит в 3 м */
 export function useVoice() {
-  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
-  function say(text: string) {
-    if (!canSpeak) return
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = 'ru-RU'
-    u.rate = 1.05
-    const ru = speechSynthesis.getVoices().find((v) => v.lang.startsWith('ru'))
-    if (ru) u.voice = ru
-    speechSynthesis.cancel()
-    speechSynthesis.speak(u)
-  }
+  preloadVoice('trainer')
   let audio: AudioContext | null = null
   function beep(freq: number, ms: number) {
     try {
@@ -31,8 +23,8 @@ export function useVoice() {
   }
 
   onBeforeUnmount(() => {
-    if (canSpeak) speechSynthesis.cancel()
+    stopSpeaking()
     void audio?.close()
   })
-  return { say, beep }
+  return { say: speak, beep }
 }

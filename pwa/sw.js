@@ -7,11 +7,11 @@
 const VERSION = '__VERSION__'
 const PRECACHE = self.__PRECACHE__
 const CACHE = `hema-${VERSION}`
-/** Модель и библиотека камеры: тяжёлые и редко меняются — живут в своём кэше между версиями */
+/** Камера и голоса: тяжёлые и редко меняются — живут в своём кэше между версиями */
 const LAZY_CACHE = 'hema-lazy'
 /** Шрифты книжного оформления: сохраняются, когда страница впервые загрузит их под управлением воркера */
 const isFont = (url) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com'
-const isLazy = (url) => isFont(url) || /\/(models|mediapipe)\//.test(url.pathname)
+const isLazy = (url) => isFont(url) || /\/(models|mediapipe|voice)\//.test(url.pathname)
 const scoped = (path) => new URL(path, self.registration.scope).href
 
 self.addEventListener('install', (event) => {

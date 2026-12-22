@@ -12,7 +12,7 @@ import { MoveTracker, type TimedStrike } from './tracker'
 
 const REC_MS = 3500
 
-const PHRASE: Partial<Record<Check['id'], Partial<Record<Status, string>>>> = {
+export const PHRASE: Partial<Record<Check['id'], Partial<Record<Status, string>>>> = {
   type: { bad: 'Не тот удар' },
   elbows: { good: 'Руки прямые', warn: 'Дотяните руки', bad: 'Локти согнуты' },
   step: { warn: 'Без шага' },

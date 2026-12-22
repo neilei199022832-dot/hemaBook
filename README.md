@@ -49,6 +49,23 @@ src/
 
 Координаты: x — к противнику, y — вверх, z — вправо от фехтовальщика (метры). `pitch`: 0 — клинок вперёд, 90 — вверх, >90 — назад за голову; `yaw`: + вправо.
 
+## Озвучка
+
+Реплики противников и команды тренажёра записаны заранее: `public/voice/*.mp3`, разметка — `src/data/voiceIndex.json`.
+Фразу без записи читает голос устройства, поэтому после правки текстов голоса нужно записать заново:
+
+```sh
+python -m venv ../tts && ../tts/Scripts/pip install torch silero-stress lameenc numpy
+curl -Lo ../v5_cis_base.pt https://models.silero.ai/models/tts/ru/v5_cis_base.pt
+node scripts/voice/phrases.mjs ../phrases.json
+../tts/Scripts/python scripts/voice/generate.py ../phrases.json ../v5_cis_base.pt . # в конце можно назвать персонажей
+node scripts/voice/merge_index.mjs
+```
+
+Кто каким голосом говорит — `VOICES` в `generate.py`, ударения в терминах — `stress.mjs`.
+Голоса сделаны моделью Silero `v5_cis_base` по лицензии MIT, её текст — в `public/voice/LICENSE.txt`.
+Другие модели Silero (например, `v5_ru`) — только для некоммерческого использования.
+
 ## Публикация на GitHub Pages
 
 Сборка и публикация настроены через GitHub Actions (`.github/workflows/deploy.yml`):

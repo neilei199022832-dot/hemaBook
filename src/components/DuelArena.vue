@@ -3,13 +3,16 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
 import { useMediaQuery, useStorage } from '@vueuse/core'
-import { BookOpen, ChevronDown, ChevronUp, Film, Lightbulb, Play, RefreshCw, Repeat, Shield, Timer, Trophy, Zap } from 'lucide-vue-next'
+import { BookOpen, ChevronDown, ChevronUp, Film, Lightbulb, Play, RefreshCw, Repeat, Shield, Square, Timer, Trophy, Volume2, Zap } from 'lucide-vue-next'
 import FencingScene from '@/components/FencingScene.vue'
 import FightReplay from '@/components/FightReplay.vue'
 import OpponentAvatar from '@/components/OpponentAvatar.vue'
 import { useDuelStore } from '@/stores/simulator'
 import { useOpponentsStore, type DuelResult } from '@/stores/opponents'
 import { useHemaStore } from '@/stores/hema'
+import { speak, speaking, stopSpeaking } from '@/composables/useSpeech'
+import { preloadVoice } from '@/composables/recordedVoice'
+import { spokenLine } from '@/data/voicePhrases'
 import { RATING_LABEL, SIM_GUARDS } from '@/simulator/graph'
 import { characterOf, tagsOf } from '@/simulator/characters'
 import { REACTION_TIME, eventOfMove, lineOf, type LineEvent, type Opponent } from '@/simulator/opponents'
@@ -102,6 +105,13 @@ function act(o: FightOption) {
 // ── Реплики ──
 const speech = ref('')
 const say = (ev: LineEvent) => (speech.value = lineOf(props.opponent, ev, speech.value))
+/** Реплика вслух — по кнопке, голосом этого персонажа */
+const toggleVoice = () =>
+  speaking.value ? stopSpeaking() : void speak(spokenLine(speech.value), props.opponent.id)
+watch(() => props.opponent.id, preloadVoice, { immediate: true })
+// Сменилась реплика — прежнюю не договариваем
+watch(speech, stopSpeaking)
+onBeforeUnmount(stopSpeaking)
 /** Результат текущего боя уже записан */
 let recorded = false
 
@@ -217,13 +227,21 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
           <span class="text-hint text-xs">{{ opponent.title }} · {{ character.name.toLowerCase() }}</span>
         </div>
         <Transition name="speech" mode="out-in">
-          <p
-            v-if="speech"
-            :key="speech"
-            class="relative w-fit max-w-full rounded-2xl rounded-tl-sm border border-border-default bg-surface-muted px-3 py-2 text-sm italic"
-          >
-            «{{ speech }}»
-          </p>
+          <div v-if="speech" :key="speech" class="flex items-center gap-1.5">
+            <p class="min-w-0 rounded-2xl rounded-tl-sm border border-border-default bg-surface-muted px-3 py-2 text-sm italic">
+              «{{ speech }}»
+            </p>
+            <button
+              type="button"
+              class="btn-ghost shrink-0 rounded-full p-2"
+              :title="speaking ? 'Остановить' : 'Озвучить реплику'"
+              :aria-label="speaking ? 'Остановить озвучку' : 'Озвучить реплику'"
+              @click="toggleVoice"
+            >
+              <Square v-if="speaking" class="size-5 text-primary" />
+              <Volume2 v-else class="size-5 text-primary" />
+            </button>
+          </div>
         </Transition>
       </div>
     </div>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DRILL_GUARDS, DRILL_STRIKES } from '@/camera/drill'
+import VoiceSettings from '@/components/VoiceSettings.vue'
 
 /** Настройки тренировки: какие стойки и удары называть и сколько */
 defineProps<{ pick: string[]; disabled: boolean }>()
@@ -41,5 +42,6 @@ const emit = defineEmits<{ toggle: [id: string] }>()
         {{ n }}
       </button>
     </div>
+    <VoiceSettings />
   </section>
 </template>
