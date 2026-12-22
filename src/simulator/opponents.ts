@@ -267,3 +267,6 @@ export function opponentForDay(day: string, preferGuard?: GuardName): Opponent {
   for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0
   return list[h % list.length]
 }
+
+/** Режим реакции: сколько секунд противник даёт на решение — у новичка 10, у мастера 3 */
+export const REACTION_TIME: Record<Opponent['level'], number> = { 1: 10, 2: 8, 3: 6, 4: 4.5, 5: 3 }

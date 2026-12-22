@@ -1,3 +1,4 @@
+import type { GuardName } from '@/fencing/poses'
 import type { FightOption, Rating } from './types'
 
 /**
@@ -39,7 +40,11 @@ const TAGS: Record<string, Tag[]> = {
   mutieren: ['indirect'],
   winden: ['indirect'],
   windBack: ['indirect'],
-  wait: ['wait']
+  wait: ['wait'],
+  stepBack: ['retreat'],
+  approach: ['press'],
+  intoPrep: ['counter', 'attack'],
+  hesitate: ['wait']
 }
 
 export const tagsOf = (o: FightOption): Tag[] => (o.id.startsWith('guard-') ? ['wait'] : (TAGS[o.id] ?? []))
@@ -56,6 +61,8 @@ export interface Character {
   strategy?: string
   /** Множители по тегам; ход без тегов из этого списка — ×1, при нескольких — наибольший */
   likes: Partial<Record<Tag, number>>
+  /** В какие стойки он переходит, когда выжидает; не задано — в любые */
+  guards?: GuardName[]
 }
 
 export const CHARACTERS: Character[] = [
@@ -76,6 +83,7 @@ export const CHARACTERS: Character[] = [
     name: 'Защитник',
     text: 'Ждёт, отступает и ставит защиты. Сам атакует редко.',
     strategy: 'defender',
+    guards: ['pflug', 'alber', 'langort'],
     likes: { retreat: 6, block: 5, wait: 5, attack: 0.3, press: 0.3 }
   },
   {
@@ -90,6 +98,7 @@ export const CHARACTERS: Character[] = [
     name: 'Контратакующий',
     text: 'Отдаёт инициативу и бьёт навстречу вашему удару.',
     strategy: 'counter',
+    guards: ['alber', 'nebenhut'],
     likes: { counter: 7, wait: 5, attack: 0.4, press: 0.4 }
   },
   {
@@ -97,6 +106,7 @@ export const CHARACTERS: Character[] = [
     name: 'Финтёр',
     text: 'Не идёт напрямую: обвивы, рывки, удары за клинок.',
     strategy: 'feinter',
+    guards: ['ochs', 'pflug', 'vomTag'],
     likes: { indirect: 7, wait: 2, press: 0.3 }
   },
   {
@@ -111,6 +121,7 @@ export const CHARACTERS: Character[] = [
     name: 'Игрок дистанцией',
     text: 'Держится на расстоянии: отходит, колет и бьёт вдогонку.',
     strategy: 'distance',
+    guards: ['langort', 'pflug'],
     likes: { retreat: 5, reach: 6, counter: 3, wait: 2, press: 0.2 }
   }
 ]

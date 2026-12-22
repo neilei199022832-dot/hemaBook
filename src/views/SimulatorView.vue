@@ -35,8 +35,8 @@ const {
   blueCharacter,
   startGuards,
   guards,
-  started,
-  state,
+  begun,
+  situation,
   options,
   guardChanges,
   history,
@@ -64,6 +64,8 @@ const SIDE_LABEL: Record<Side, string> = { red: 'Красный (вы)', blue: '
 
 /** Синий ходит сам — его варианты не показываем как выбор */
 const waitingForAuto = computed(() => autoBlue.value && actorSide.value === 'blue' && !isOver.value)
+/** Синий открывает бой сам — ждём кнопку, чтобы успеть выбрать стойки и очерёдность */
+const needsStart = computed(() => waitingForAuto.value && !begun.value)
 
 const feedback = computed(() => {
   const m = lastMove.value
@@ -265,7 +267,7 @@ onBeforeUnmount(() => {
     </section>
 
     <!-- Выбор стоек -->
-    <section v-if="!started" class="card flex flex-col gap-4 p-4">
+    <section v-if="!begun" class="card flex flex-col gap-4 p-4">
       <h2 class="flex items-center gap-2 font-semibold">
         <Shield class="size-5 text-primary" /> Стойки перед боем
       </h2>
@@ -386,7 +388,7 @@ onBeforeUnmount(() => {
       <aside class="flex flex-col gap-4 lg:col-start-2 lg:row-start-1">
         <section v-if="!isOver" class="card flex flex-col gap-3 p-4">
           <div class="flex items-start justify-between gap-2">
-            <h2 class="text-lg leading-snug font-semibold">{{ sim.fill(state.title) }}</h2>
+            <h2 class="text-lg leading-snug font-semibold">{{ sim.fill(situation.title) }}</h2>
             <span
               v-if="actorSide"
               class="shrink-0 rounded px-2 py-0.5 text-xs font-medium"
@@ -395,9 +397,10 @@ onBeforeUnmount(() => {
               Ход: {{ actorSide === 'red' ? 'красный' : 'синий' }}
             </span>
           </div>
-          <p class="text-muted text-sm leading-relaxed">{{ sim.fill(state.text) }}</p>
+          <p class="text-muted text-sm leading-relaxed">{{ sim.fill(situation.text) }}</p>
 
-          <div v-if="waitingForAuto" class="text-hint flex items-center gap-2 py-4 text-sm">
+          <button v-if="needsStart" class="btn btn-primary self-start" @click="sim.begin()">Начать бой</button>
+          <div v-else-if="waitingForAuto" class="text-hint flex items-center gap-2 py-4 text-sm">
             <Bot class="size-4 animate-pulse" /> Синий выбирает действие…
           </div>
           <div v-else class="flex flex-col gap-2">

@@ -32,6 +32,13 @@ export interface FightOption {
   next: StateId
   /** После хода инициатива переходит к другому бойцу (смена стойки) */
   swapRoles?: boolean
+  /**
+   * Удар не из своей стойки: сначала пришлось в неё перейти. Здесь поза этой подготовки —
+   * противник может ударить на неё (Nachreisen)
+   */
+  prep?: Pose
+  /** Подготовка — подъём меча (замах): на неё бьют Nachreisen */
+  prepUp?: boolean
 }
 
 export type StateId =

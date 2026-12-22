@@ -1,4 +1,5 @@
 import { BIND, inGuard, millPhases, pose, type GuardName } from '../fencing/poses'
+import type { Pose } from '../fencing/types'
 import type { FightOption, FightState, Rating, RoleFrame, StateId } from './types'
 
 /**
@@ -165,7 +166,7 @@ export const FIGHT: Record<StateId, FightState> = {
     id: 'broken',
     actor: 'B',
     title: 'Удар ломает вашу стойку',
-    text: 'Мастерский удар {A} закрывает линию, с которой угрожала стойка {B}, и сразу идёт в цель. Ответить из этой стойки уже нечем.',
+    text: 'Мастерский удар {A} закрывает линию, с которой угрожала стойка {B}, и сразу идёт в цель. Ответить из этой стойки уже нечем — разве что ударить, пока он ещё готовил удар.',
     options: [
       {
         id: 'retreat',
@@ -740,6 +741,24 @@ const BREAKERS: Partial<Record<GuardName, { technique: string; label: string; fi
 const prep = (from: GuardName, ok: GuardName[], to: GuardName, caption: string): RoleFrame[] =>
   ok.includes(from) ? [] : [{ A: inGuard(to), caption, dur: 0.4, hold: 0.05 }]
 
+const DOWN: Record<Rating, Rating> = { best: 'good', good: 'risky', risky: 'bad', bad: 'bad' }
+const UNPREPARED =
+  ' Но удар идёт не из своей стойки: сначала меч переходит в нужную, противник видит подготовку и может ударить на неё.'
+
+/**
+ * Удар из неподготовленной стойки: та же техника, но с лишним движением — оценка на две ступени ниже,
+ * а противнику открывается удар на подготовку
+ */
+function withPrep(o: FightOption, att: GuardName, ok: GuardName[], to: GuardName): FightOption {
+  if (ok.includes(att)) return o
+  // На две ступени: против подготовки у противника есть верный ответ — удар на неё
+  const rating = DOWN[DOWN[o.rating]]
+  return { ...o, rating, why: o.why + UNPREPARED, prep: inGuard(to), prepUp: to === 'vomTag' || to === 'vomTagShoulder' }
+}
+
+/** Удары сверху: меч уже поднят — из Vom Tag, Zornhut или Ochs (рукоять у головы) */
+const ABOVE: GuardName[] = ['vomTag', 'zornhut', 'ochs']
+
 /**
  * Варианты атаки для бойца A в стойке att против стойки защитника def.
  * Оценки — по логике Лихтенауэра: «ломающий» удар против конкретной стойки лучше всего,
@@ -751,7 +770,7 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
   const defName = guardName(def)
 
   if (breaker) {
-    out.push({
+    out.push(withPrep({
       id: 'break',
       label: `${breaker.label} — ломает ${defName}`,
       technique: breaker.technique,
@@ -759,16 +778,16 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
       why: breaker.why,
       next: 'broken',
       frames: [
-        ...prep(att, HIGH, 'vomTagShoulder', '{A} поднимает меч'),
+        ...prep(att, ABOVE, 'vomTagShoulder', '{A} поднимает меч'),
         { A: breaker.final, caption: `{A} бьёт ${breaker.label}`, dur: 0.4, hold: 0.15 }
       ]
-    })
+    }, att, ABOVE, 'vomTagShoulder'))
   }
 
   const ob: Rating = THRUST.includes(def) || def === 'alber' ? 'risky' : 'good'
-  out.push({
+  out.push(withPrep({
     id: 'oberhau',
-    label: HIGH.includes(att) ? 'Удар сверху' : 'Удар сверху (через Vom Tag)',
+    label: ABOVE.includes(att) ? 'Удар сверху' : 'Удар сверху (через Vom Tag)',
     technique: 'oberhau',
     rating: ob,
     why:
@@ -779,13 +798,14 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
         : 'Сильный удар с инициативой: противник вынужден отвечать, а не атаковать.',
     next: 'oberhauIncoming',
     frames: [
-      ...prep(att, HIGH, 'vomTag', '{A} поднимает меч в Vom Tag'),
+      ...prep(att, ABOVE, 'vomTag', '{A} поднимает меч в Vom Tag'),
       { A: P.oberhauMid, caption: '{A} шагает и бьёт сверху', dur: 0.35, hold: 0.1 }
     ]
-  })
+  }, att, ABOVE, 'vomTag'))
 
-  const thrustBest = def === 'zornhut'
-  out.push({
+  // Против Zornhut укол хорош, только если остриё уже на линии: переход в Pflug даёт ему время
+  const thrustBest = def === 'zornhut' && THRUST.includes(att)
+  out.push(withPrep({
     id: 'stich',
     label: thrustBest ? 'Ansetzen — укол в открытое тело' : THRUST.includes(att) ? 'Укол' : 'Укол (через Pflug)',
     technique: thrustBest ? 'ansetzen' : 'stich',
@@ -803,10 +823,10 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
           ...prep(att, THRUST, 'pflug', '{A} переходит в Pflug'),
           { A: P.stichMid, caption: '{A} колет с шагом', dur: 0.3, hold: 0.1 }
         ]
-  })
+  }, att, THRUST, 'pflug'))
 
   const unterBad = def === 'alber' || HIGH.includes(def)
-  out.push({
+  out.push(withPrep({
     id: 'unterhau',
     label: LOW.includes(att) ? 'Удар снизу' : 'Удар снизу (через Wechsel)',
     technique: 'unterhau',
@@ -819,9 +839,9 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
       ...prep(att, LOW, 'wechsel', '{A} опускает меч в Wechsel'),
       { A: P.unterMid, caption: '{A} бьёт снизу', dur: 0.35, hold: 0.1 }
     ]
-  })
+  }, att, LOW, 'wechsel'))
 
-  out.push({
+  out.push(withPrep({
     id: 'muehle',
     label: HIGH.includes(att) ? 'Крутить мельницу' : 'Крутить мельницу (через Vom Tag)',
     technique: 'muehle',
@@ -837,7 +857,7 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
       { A: MILL.backR, caption: '…и вращение продолжается', dur: 0.3, hold: 0 },
       { A: MILL.upR, caption: '{A} надвигается мельницей', dur: 0.3, hold: 0.1 }
     ]
-  })
+  }, att, HIGH, 'vomTagShoulder'))
 
   if (att !== 'zornhut') {
     out.push({
@@ -854,8 +874,8 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
   return out
 }
 
-/** Смена стойки как ход: инициатива переходит к противнику */
-export function guardChangeOption(to: GuardName, term: string): FightOption {
+/** Смена стойки как ход: инициатива переходит к противнику. x — где боец стоит (шаги вперёд и назад) */
+export function guardChangeOption(to: GuardName, term: string, x = 0): FightOption {
   const bad = to === 'zornhut'
   return {
     id: `guard-${to}`,
@@ -867,7 +887,68 @@ export function guardChangeOption(to: GuardName, term: string): FightOption {
       : 'Смена стойки — не атака: ход переходит к противнику. Полезно, чтобы закрыться от его лучшего удара или спровоцировать.',
     next: 'start',
     swapRoles: true,
-    frames: [{ A: inGuard(to), caption: `{A} переходит в ${guardName(to)}`, dur: 0.6, hold: 0.3 }]
+    frames: [{ A: inGuard(to, { x }), caption: `{A} переходит в ${guardName(to)}`, dur: 0.6, hold: 0.3 }]
+  }
+}
+
+// ── Передвижение ─────────────────────────────────────────────────────
+
+/** Длина шага назад, разрывающего дистанцию, м */
+export const STEP_BACK = 0.5
+
+/** Шаг назад на дистанции удара: из меры, ход к противнику */
+export function stepBackOption(guard: GuardName, x: number): FightOption {
+  return {
+    id: 'stepBack',
+    label: 'Шаг назад — выйти из дистанции',
+    rating: 'risky',
+    why: 'Без шага вас отсюда не достанут, но и вы не угрожаете: противник получает время сменить стойку или подойти.',
+    next: 'start',
+    swapRoles: true,
+    frames: [{ A: inGuard(guard, { x: x - STEP_BACK }), caption: '{A} отходит на шаг — вне дистанции удара', dur: 0.7, hold: 0.3 }]
+  }
+}
+
+/** Вне дистанции: подойти до меры. x — куда встанет боец */
+export function approachOption(guard: GuardName, x: number): FightOption {
+  return {
+    id: 'approach',
+    label: 'Сблизиться',
+    rating: 'good',
+    why: 'Чтобы ударить, нужно войти в дистанцию. Входите в стойке, из которой встретите его удар: на подходе ход переходит к противнику, и он может напасть первым.',
+    next: 'start',
+    swapRoles: true,
+    frames: [{ A: inGuard(guard, { x }), caption: '{A} подходит на дистанцию удара', dur: 0.7, hold: 0.3 }]
+  }
+}
+
+/** Вне дистанции: стоять и ждать */
+export function waitOption(guard: GuardName, x: number): FightOption {
+  return {
+    id: 'wait',
+    label: 'Ждать вне дистанции',
+    rating: 'risky',
+    why: 'Пока вы ждёте, ничего не происходит, но инициатива отдана: противник выбирает, когда и из какой стойки подойти.',
+    next: 'start',
+    swapRoles: true,
+    frames: [{ A: inGuard(guard, { x }), caption: '{A} ждёт в стойке', dur: 0.5, hold: 0.3 }]
+  }
+}
+
+/** Удар на подготовку: противник перестраивался в другую стойку для удара — бить, пока он не готов */
+export function intoPrepOption(prepPose: Pose, up: boolean): FightOption {
+  return {
+    id: 'intoPrep',
+    // Nachreisen у Рингека — удар, пока противник поднимает меч к удару; на опускание меча — просто удар на подготовку
+    label: up ? 'Nachreisen — ударить на замах' : 'Ударить на подготовку',
+    technique: up ? 'nachreisen' : undefined,
+    rating: 'best',
+    why: up
+      ? 'Пока {A} поднимал меч к удару, клинок не угрожал: удар вдогонку в этот момент приходит раньше его удара.'
+      : 'Пока {A} переводил меч в другую стойку, клинок не угрожал: удар в этот момент приходит раньше его атаки.',
+    next: 'hitB',
+    // A ещё в позе подготовки (ход подготовки остановился на ней) — удар B приходит раньше его удара
+    frames: [{ A: prepPose, B: P.nachreisen, caption: up ? '{B} бьёт вдогонку, пока {A} ещё поднимает меч' : '{B} бьёт, пока {A} ещё переводит меч', dur: 0.55, hold: 0.6, hit: 'B' }]
   }
 }
 

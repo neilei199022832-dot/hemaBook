@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
-import { BookOpen, Film, Lightbulb, RefreshCw, Repeat, Shield, Trophy } from 'lucide-vue-next'
+import { useMediaQuery, useStorage } from '@vueuse/core'
+import { BookOpen, ChevronDown, ChevronUp, Film, Lightbulb, Play, RefreshCw, Repeat, Shield, Timer, Trophy, Zap } from 'lucide-vue-next'
 import FencingScene from '@/components/FencingScene.vue'
 import FightReplay from '@/components/FightReplay.vue'
 import OpponentAvatar from '@/components/OpponentAvatar.vue'
@@ -10,14 +11,15 @@ import { useDuelStore } from '@/stores/simulator'
 import { useOpponentsStore, type DuelResult } from '@/stores/opponents'
 import { useHemaStore } from '@/stores/hema'
 import { RATING_LABEL, SIM_GUARDS } from '@/simulator/graph'
-import { characterOf } from '@/simulator/characters'
-import { eventOfMove, lineOf, type LineEvent, type Opponent } from '@/simulator/opponents'
+import { characterOf, tagsOf } from '@/simulator/characters'
+import { REACTION_TIME, eventOfMove, lineOf, type LineEvent, type Opponent } from '@/simulator/opponents'
 import type { GuardName } from '@/fencing/poses'
-import type { Rating } from '@/simulator/types'
+import type { FightOption, Rating } from '@/simulator/types'
 import { RouteName } from '@/models/RouteName'
 
 /**
  * Бой с противником-ИИ: вы — красный, противник ходит сам по своему характеру и комментирует бой.
+ * Пошагово или в режиме реакции: тогда на ход есть время, а на дистанции можно действовать, не дожидаясь противника.
  * Используется в уроке дня и на странице противника.
  */
 const props = defineProps<{ opponent: Opponent; myGuard?: GuardName; oppGuard?: GuardName }>()
@@ -26,8 +28,26 @@ const emit = defineEmits<{ finished: [result: DuelResult] }>()
 const duel = useDuelStore()
 const records = useOpponentsStore()
 const hema = useHemaStore()
-const { showHints, startGuards, started, state, options, history, scene, sceneKey, animating, actorSide, isOver, winner, lastMove, fight, redStarts } =
-  storeToRefs(duel)
+const {
+  showHints,
+  startGuards,
+  begun,
+  situation,
+  options,
+  guardChanges,
+  preemptOptions,
+  canPreempt,
+  history,
+  scene,
+  sceneKey,
+  animating,
+  actorSide,
+  isOver,
+  winner,
+  lastMove,
+  fight,
+  redStarts
+} = storeToRefs(duel)
 
 const RATING_CLASS: Record<Rating, string> = {
   best: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40',
@@ -37,6 +57,47 @@ const RATING_CLASS: Record<Rating, string> = {
 }
 
 const character = computed(() => characterOf(props.opponent.character))
+
+// ── Режим реакции ──
+const reaction = useStorage('duel-reaction', false)
+/** Сколько секунд противник ничего не делает: у новичка 10, у мастера 3 */
+const windowSec = computed(() => REACTION_TIME[props.opponent.level])
+// Пошагово ИИ отвечает почти сразу. В режиме реакции на дистанции он выжидает всё окно — за это время можно опередить его;
+// в связке и под ударом ходить может только он, поэтому окно короче
+duel.aiDelay = (st) => (reaction.value ? (st === 'start' ? windowSec.value * 1000 : 1200) : 700)
+
+const myTurn = computed(() => begun.value && actorSide.value === 'red' && !isOver.value)
+/** Сейчас можно действовать: ваш ход или, в режиме реакции, перехват на дистанции */
+const canAct = computed(() => myTurn.value || (reaction.value && canPreempt.value))
+const actions = computed<FightOption[]>(() =>
+  myTurn.value ? [...options.value, ...guardChanges.value] : reaction.value && canPreempt.value ? preemptOptions.value : []
+)
+
+// Таймер окна
+const now = ref(Date.now())
+const deadline = ref<number | null>(null)
+const timerOn = computed(() => reaction.value && begun.value && !animating.value && !isOver.value && canAct.value)
+watch(
+  () => [timerOn.value, history.value.length, actorSide.value],
+  () => (deadline.value = timerOn.value ? Date.now() + windowSec.value * 1000 : null),
+  { immediate: true }
+)
+const left = computed(() => (deadline.value ? Math.max(0, deadline.value - now.value) / 1000 : 0))
+const tick = setInterval(() => {
+  now.value = Date.now()
+  // Ваш ход, а время вышло — противник забирает инициативу или удар достигает цели
+  if (deadline.value && now.value >= deadline.value && myTurn.value && !animating.value) {
+    deadline.value = null
+    duel.timeout()
+  }
+}, 100)
+onBeforeUnmount(() => clearInterval(tick))
+
+function act(o: FightOption) {
+  if (animating.value) return
+  if (!myTurn.value) duel.preempt()
+  duel.choose(o.id)
+}
 
 // ── Реплики ──
 const speech = ref('')
@@ -65,7 +126,10 @@ function again() {
 function swapStarter() {
   duel.swapSides()
   recorded = false
-  say('intro')
+}
+function begin() {
+  sheetOpen.value = true
+  duel.begin()
 }
 
 watch(
@@ -98,13 +162,36 @@ watch(done, (d) => {
   emit('finished', result.value)
 })
 
-const myTurn = computed(() => actorSide.value === 'red' && !isOver.value)
 const feedback = computed(() => {
   const m = [...history.value].reverse().find((x) => x.side === 'red')
   if (!m) return null
   return { ...m, isBest: m.best.some((b) => b.id === m.option.id) }
 })
 const score = computed(() => duel.scoreOf('red'))
+
+// ── Шторка действий: по группам ──
+const sheetOpen = ref(true)
+/** Шторка — только на телефоне; на широком экране действия всегда раскрыты в колонке */
+const wide = useMediaQuery('(min-width: 768px)')
+// Наступил ваш ход — шторка раскрывается сама
+watch(canAct, (c) => c && (sheetOpen.value = true))
+
+const GROUPS = ['Атака', 'Ответ', 'Связка', 'Защита', 'Передвижение', 'Стойка', 'Другое'] as const
+type Group = (typeof GROUPS)[number]
+const MOVES = new Set(['stepBack', 'approach', 'wait', 'retreat'])
+function groupOf(o: FightOption): Group {
+  if (o.id.startsWith('guard-')) return 'Стойка'
+  if (MOVES.has(o.id)) return 'Передвижение'
+  const t = tagsOf(o)
+  if (t.includes('indirect')) return 'Связка'
+  if (t.includes('counter')) return 'Ответ'
+  if (t.includes('block')) return 'Защита'
+  if (t.includes('attack') || t.includes('press') || t.includes('reach')) return 'Атака'
+  return 'Другое'
+}
+const grouped = computed(() =>
+  GROUPS.map((g) => ({ name: g, list: actions.value.filter((o) => groupOf(o) === g) })).filter((g) => g.list.length)
+)
 
 const guardTerm = (term: string) => hema.getGuard(term)
 const guardLabel = (key: GuardName) => {
@@ -116,6 +203,7 @@ const termLink = (id: string) => ({ name: hema.getGuard(id) ? RouteName.GuardPag
 
 const replayOpen = ref(false)
 const record = computed(() => records.recordOf(props.opponent.id))
+const sheetVisible = computed(() => begun.value && !isOver.value)
 </script>
 
 <template>
@@ -132,7 +220,7 @@ const record = computed(() => records.recordOf(props.opponent.id))
           <p
             v-if="speech"
             :key="speech"
-            class="speech relative w-fit max-w-full rounded-2xl rounded-tl-sm border border-border-default bg-surface-muted px-3 py-2 text-sm italic"
+            class="relative w-fit max-w-full rounded-2xl rounded-tl-sm border border-border-default bg-surface-muted px-3 py-2 text-sm italic"
           >
             «{{ speech }}»
           </p>
@@ -140,8 +228,8 @@ const record = computed(() => records.recordOf(props.opponent.id))
       </div>
     </div>
 
-    <!-- Перед боем: ваша стойка и кто начинает -->
-    <div v-if="!started" class="card flex flex-col gap-3 p-3 text-sm">
+    <!-- Перед боем: стойка, кто начинает, режим -->
+    <div v-if="!begun" class="card flex flex-col gap-3 p-3 text-sm">
       <div class="flex flex-col gap-2">
         <span class="text-hint flex items-center gap-1.5"><Shield class="size-4" /> Ваша стойка</span>
         <div class="flex flex-wrap gap-1.5">
@@ -167,6 +255,17 @@ const record = computed(() => records.recordOf(props.opponent.id))
           <Lightbulb class="size-4 text-content-tertiary" /> Подсказки
         </label>
       </div>
+      <label class="flex cursor-pointer items-start gap-2">
+        <input v-model="reaction" type="checkbox" class="mt-0.5 size-4 accent-[var(--primary)]" />
+        <span>
+          <span class="flex items-center gap-1.5 font-medium"><Zap class="size-4 text-content-tertiary" /> Режим реакции</span>
+          <span class="text-hint block text-xs leading-snug">
+            На каждое решение — {{ windowSec }} с. Не успели на дистанции — инициатива уходит к противнику, под ударом —
+            ответить уже нечем. На дистанции можно действовать, не дожидаясь его хода: сменить стойку и сразу ударить.
+          </span>
+        </span>
+      </label>
+      <button class="btn btn-primary self-start" @click="begin"><Play class="size-4" /> Начать бой</button>
     </div>
 
     <div class="grid gap-4 md:grid-cols-[1fr_340px]">
@@ -208,34 +307,85 @@ const record = computed(() => records.recordOf(props.opponent.id))
         </div>
       </div>
 
-      <!-- Ход или итог -->
       <aside class="flex flex-col gap-3">
-        <section v-if="!isOver" class="card flex flex-col gap-2 p-3">
-          <h3 class="leading-snug font-semibold">{{ duel.fill(state.title) }}</h3>
-          <p class="text-muted text-sm leading-relaxed">{{ duel.fill(state.text) }}</p>
-          <div v-if="!myTurn" class="text-hint flex items-center gap-2 py-3 text-sm">
-            <span class="size-2 animate-pulse rounded-full bg-[#3b5b8a]" /> {{ opponent.name }} выбирает действие…
-          </div>
-          <template v-else>
+      <!-- Действия: на телефоне — шторка снизу, на широком экране — в колонке -->
+      <Transition name="sheet">
+        <div
+          v-if="sheetVisible"
+          class="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 px-2 md:static md:z-auto md:px-0"
+        >
+          <section class="mx-auto flex max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-border-default bg-surface-elevated/95 shadow-2xl backdrop-blur md:max-w-none md:rounded-xl md:shadow-sm">
             <button
-              v-for="o in options"
-              :key="o.id"
-              class="group flex cursor-pointer flex-col gap-1 rounded-md border border-border-default p-2.5 text-left transition-colors hover:border-border-focus hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-60"
-              :disabled="animating"
-              @click="duel.choose(o.id)"
+              class="flex w-full cursor-pointer flex-col gap-1.5 px-4 pt-2 pb-2.5 text-left md:cursor-default md:pt-3"
+              :aria-expanded="sheetOpen"
+              @click="!wide && (sheetOpen = !sheetOpen)"
             >
-              <span class="flex items-center justify-between gap-2">
-                <span class="text-sm font-medium group-hover:text-primary">{{ o.label }}</span>
-                <span v-if="showHints" class="shrink-0 rounded-full border px-2 py-0.5 text-[11px]" :class="RATING_CLASS[o.rating]">
-                  {{ RATING_LABEL[o.rating] }}
+              <span class="mx-auto h-1 w-10 rounded-full bg-border-default md:hidden" aria-hidden="true" />
+              <span class="flex items-center gap-2">
+                <span class="min-w-0 flex-1 truncate font-semibold">{{ duel.fill(situation.title) }}</span>
+                <span v-if="timerOn" class="flex shrink-0 items-center gap-1 text-sm tabular-nums" :class="left < 2 ? 'text-red-500' : 'text-hint'">
+                  <Timer class="size-4" /> {{ left.toFixed(1) }}
                 </span>
+                <span v-else-if="!canAct" class="text-hint flex shrink-0 items-center gap-1.5 text-xs">
+                  <span class="size-2 animate-pulse rounded-full bg-[#3b5b8a]" />
+                  {{ animating ? 'Идёт ход…' : `${opponent.name} выбирает…` }}
+                </span>
+                <component :is="sheetOpen ? ChevronDown : ChevronUp" class="size-5 shrink-0 text-content-tertiary md:hidden" />
               </span>
-              <span v-if="showHints" class="text-hint text-xs leading-snug">{{ duel.fill(o.why) }}</span>
+              <span v-if="timerOn" class="h-1 w-full overflow-hidden rounded-full bg-surface-muted">
+                <span
+                  class="block h-full rounded-full transition-[width] duration-100 ease-linear"
+                  :class="left < 2 ? 'bg-red-500' : 'bg-primary'"
+                  :style="{ width: `${(left / windowSec) * 100}%` }"
+                />
+              </span>
             </button>
-          </template>
-        </section>
 
-        <section v-else-if="done" class="card flex flex-col items-center gap-3 p-4 text-center">
+            <div v-if="sheetOpen || wide" class="flex max-h-[38vh] flex-col gap-3 overflow-y-auto md:max-h-none border-t border-border-default px-4 pt-3 pb-4">
+              <p class="text-muted text-sm leading-relaxed">{{ duel.fill(situation.text) }}</p>
+              <p v-if="!myTurn && canAct" class="text-xs font-medium text-primary">
+                Ход противника, но он ещё не начал: можно опередить его.
+              </p>
+              <p v-if="!actions.length" class="text-hint py-2 text-sm">Ждите: сейчас действует {{ opponent.name }}.</p>
+              <div v-for="g in grouped" :key="g.name" class="flex flex-col gap-1.5">
+                <h4 class="text-hint text-[11px] font-medium tracking-wider uppercase">{{ g.name }}</h4>
+                <div v-if="g.name === 'Стойка'" class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="o in g.list"
+                    :key="o.id"
+                    class="cursor-pointer rounded-full border border-border-default px-3 py-1 text-sm transition-colors hover:border-border-focus hover:text-primary disabled:pointer-events-none disabled:opacity-50"
+                    :disabled="animating"
+                    :title="showHints ? duel.fill(o.why) : undefined"
+                    @click="act(o)"
+                  >
+                    {{ o.label.replace('Перейти в ', '') }}
+                  </button>
+                </div>
+                <div v-else class="grid gap-1.5 sm:grid-cols-2 md:grid-cols-1">
+                  <button
+                    v-for="o in g.list"
+                    :key="o.id"
+                    class="group flex cursor-pointer flex-col gap-1 rounded-md border border-border-default p-2.5 text-left transition-colors hover:border-border-focus hover:bg-surface-hover disabled:pointer-events-none disabled:opacity-50"
+                    :disabled="animating"
+                    @click="act(o)"
+                  >
+                    <span class="flex items-center justify-between gap-2">
+                      <span class="text-sm font-medium group-hover:text-primary">{{ o.label }}</span>
+                      <span v-if="showHints" class="shrink-0 rounded-full border px-2 py-0.5 text-[11px]" :class="RATING_CLASS[o.rating]">
+                        {{ RATING_LABEL[o.rating] }}
+                      </span>
+                    </span>
+                    <span v-if="showHints" class="text-hint text-xs leading-snug">{{ duel.fill(o.why) }}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </Transition>
+
+        <!-- Итог -->
+        <section v-if="done" class="card flex flex-col items-center gap-3 p-4 text-center">
           <Trophy
             class="size-9"
             :class="result === 'win' ? 'text-amber-500' : result === 'loss' ? 'text-[#3b5b8a]' : 'text-content-tertiary'"
@@ -277,6 +427,9 @@ const record = computed(() => records.recordOf(props.opponent.id))
         </section>
       </aside>
     </div>
+
+    <!-- Место под шторкой на телефоне, чтобы она не закрывала конец страницы -->
+    <div v-if="sheetVisible" class="h-20 md:hidden" aria-hidden="true" />
   </div>
 </template>
 
@@ -293,5 +446,15 @@ const record = computed(() => records.recordOf(props.opponent.id))
 }
 .speech-leave-to {
   opacity: 0;
+}
+@media (max-width: 767px) {
+  .sheet-enter-active,
+  .sheet-leave-active {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sheet-enter-from,
+  .sheet-leave-to {
+    transform: translateY(110%);
+  }
 }
 </style>
