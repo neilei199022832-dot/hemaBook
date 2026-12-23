@@ -25,7 +25,7 @@ const path = usePathStore()
     <TodayBlock />
 
     <section class="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-5">
-      <RouterLink :to="{ name: RouteName.PathPage }" class="group flex items-center gap-4">
+      <RouterLink :to="{ name: RouteName.PathPage }" class="group flex min-w-0 flex-1 items-center gap-4">
         <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary-muted text-primary">
           <Medal class="size-6" />
         </span>
@@ -38,7 +38,7 @@ const path = usePathStore()
           </span>
         </span>
       </RouterLink>
-      <MasterySummary class="w-full sm:max-w-sm" :review-link="false" />
+      <MasterySummary class="w-full sm:max-w-56 lg:max-w-sm" :review-link="false" />
     </section>
 
     <section v-for="g in GROUPS" :key="g.id" class="flex flex-col gap-3">

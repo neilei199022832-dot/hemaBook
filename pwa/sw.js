@@ -12,11 +12,50 @@ const LAZY_CACHE = 'hema-lazy'
 /** Шрифты книжного оформления: сохраняются, когда страница впервые загрузит их под управлением воркера */
 const isFont = (url) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com'
 const isLazy = (url) => isFont(url) || /\/(models|mediapipe|voice)\//.test(url.pathname)
+
+/** Кладёт файл в кэш. У тяжёлых файлов удаляет прежние версии того же пути (?v=…) */
+const store = async (req, res, url) => {
+  const lazy = isLazy(url)
+  const cache = await caches.open(lazy ? LAZY_CACHE : CACHE)
+  await cache.put(req, res)
+  if (!lazy || isFont(url)) return
+  for (const old of await cache.keys()) {
+    const u = new URL(old.url)
+    if (u.origin === url.origin && u.pathname === url.pathname && u.search !== url.search) await cache.delete(old)
+  }
+}
 const scoped = (path) => new URL(path, self.registration.scope).href
+
+/**
+ * Один файл в кэш новой версии. Файлы из assets/ с хешем в имени берём из прежнего кэша, если они не изменились,
+ * остальные качаем с повторами: один обрыв связи не должен оставлять приложение на старой версии.
+ */
+const precache = async (cache, path) => {
+  const url = scoped(path)
+  const kept = path.startsWith('./assets/') && (await caches.match(url))
+  if (kept) return cache.put(url, kept)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(new Request(url, { cache: 'reload' }))
+      if (!res.ok) throw new Error(`${res.status} ${url}`)
+      return await cache.put(url, res)
+    } catch (e) {
+      if (attempt === 4) throw e
+      await new Promise((r) => setTimeout(r, attempt * 1500))
+    }
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((p) => new Request(scoped(p), { cache: 'reload' }))))
+    (async () => {
+      const cache = await caches.open(CACHE)
+      const queue = [...PRECACHE]
+      const worker = async () => {
+        for (let p = queue.shift(); p; p = queue.shift()) await precache(cache, p)
+      }
+      await Promise.all(Array.from({ length: 6 }, worker))
+    })()
   )
 })
 
@@ -30,6 +69,11 @@ self.addEventListener('activate', (event) => {
     (async () => {
       for (const key of await caches.keys()) {
         if (key.startsWith('hema-') && key !== CACHE && key !== LAZY_CACHE) await caches.delete(key)
+      }
+      // Модели рыцаря, сохранённые до того, как в адресе появилась версия
+      const lazy = await caches.open(LAZY_CACHE)
+      for (const req of await lazy.keys()) {
+        if (/\/models\/knight\/[^?]+$/.test(req.url)) await lazy.delete(req)
       }
       await self.clients.claim()
     })()
@@ -50,16 +94,13 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  // Файлы сборки неизменны (в имени хеш): сначала кэш, потом сеть с сохранением
+  // Файлы сборки неизменны (в имени хеш или ?v= с версией): сначала кэш, потом сеть с сохранением
   event.respondWith(
     caches.match(req).then(
       (cached) =>
         cached ||
         fetch(req).then((res) => {
-          if (res.ok) {
-            const copy = res.clone()
-            caches.open(isLazy(url) ? LAZY_CACHE : CACHE).then((cache) => cache.put(req, copy))
-          }
+          if (res.ok) event.waitUntil(store(req, res.clone(), url))
           return res
         })
     )

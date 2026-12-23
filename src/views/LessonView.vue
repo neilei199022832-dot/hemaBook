@@ -273,7 +273,7 @@ function endDuel(result: DuelResult | null) {
             </template>
             Наведите на карточку или пролистайте до неё на телефоне, чтобы увидеть движение.
           </p>
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <TermCard v-for="t in attacks" :key="t.id" :term="t" />
           </div>
           <div v-for="grp in moreFromGuard" :key="grp.title" class="flex flex-col gap-2">
@@ -322,7 +322,7 @@ function endDuel(result: DuelResult | null) {
           </div>
           <div v-if="counterGuard" class="flex flex-col gap-2">
             <h3 class="text-sm font-semibold">Стойка противника</h3>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TermCard :term="counterGuard" />
             </div>
           </div>
@@ -448,7 +448,7 @@ function endDuel(result: DuelResult | null) {
 
           <div class="card flex flex-col gap-3 p-4">
             <h3 class="text-sm font-semibold">Изучение тем урока</h3>
-            <ul class="grid gap-2 sm:grid-cols-2">
+            <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <li v-for="t in lessonTerms" :key="t.id">
                 <RouterLink :to="link(t)" class="flex items-center gap-3 rounded-md p-1 hover:text-primary">
                   <MasteryRing :score="mastery.scoreOf(t.id)" :due="mastery.isDue(t.id)" :size="36" />

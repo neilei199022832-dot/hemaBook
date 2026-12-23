@@ -29,7 +29,7 @@ const status = computed(() =>
     :to="{ name: RouteName.LessonPage }"
     class="card card-hover group flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:gap-6"
   >
-    <div class="flex items-center gap-4 sm:flex-1">
+    <div class="flex min-w-0 items-center gap-4 sm:flex-1">
       <span
         class="flex size-14 shrink-0 items-center justify-center rounded-full"
         :class="ls.lessonDone ? 'lesson-seal' : 'bg-primary-muted text-primary'"

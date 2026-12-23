@@ -63,7 +63,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'scene-shots-'))
 const bundle = (entry, outfile, extra) =>
   build({
     entryPoints: [join(HERE, entry)], outfile, bundle: true, logLevel: 'error',
-    alias: { '@': join(ROOT, 'src') }, define: { 'import.meta.env.BASE_URL': '"/"' }, ...extra
+    alias: { '@': join(ROOT, 'src') }, define: { 'import.meta.env.BASE_URL': '"/"', __KNIGHT_VERSION__: '"dev"' }, ...extra
   })
 const clean = () => {
   try {

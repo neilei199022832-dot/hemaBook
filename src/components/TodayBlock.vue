@@ -30,7 +30,7 @@ const foughtToday = computed(() => journal.days(1)[0].list.some((e) => e.kind ==
   <section class="flex flex-col gap-3" aria-labelledby="today-title">
     <h2 id="today-title" class="font-serif text-2xl font-semibold">Сегодня</h2>
     <DailyLessonCard />
-    <div class="grid gap-3 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <RouterLink
         :to="due.length ? { name: RouteName.QuizPage, query: { review: '1' } } : { name: RouteName.QuizPage }"
         class="card card-hover group flex items-center gap-4 p-4"

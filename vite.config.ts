@@ -52,6 +52,13 @@ const mediapipeWasm = (): Plugin => ({
   }
 })
 
+/** Хеш файлов рыцаря — часть их адреса: новая модель получает новый адрес и не берётся из старого кэша */
+const knightVersion = () => {
+  const hash = createHash('sha256')
+  for (const file of listFiles(resolve(__dirname, 'public/models/knight')).sort()) hash.update(readFileSync(file))
+  return hash.digest('hex').slice(0, 12)
+}
+
 /** Тяжёлые файлы не сохраняем при установке: камера кэшируется при первом запуске, голоса — в фоне (cacheVoices) */
 const LAZY = ['mediapipe/', 'models/', 'voice/']
 
@@ -101,6 +108,7 @@ export default defineConfig(({ command, isPreview }) => ({
    * Для репозитория <user>.github.io укажите BASE_PATH=/
    */
   base: command === 'build' || isPreview ? (process.env.BASE_PATH ?? '/hemaBook/') : '/',
+  define: { __KNIGHT_VERSION__: JSON.stringify(knightVersion()) },
   server: {
     port: 5173
   },

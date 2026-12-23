@@ -52,7 +52,7 @@ const mobile = useNavIndicator(moreBoxMobile)
 
 <template>
   <header class="app-header relative z-30 shrink-0 border-b border-border-default bg-surface-elevated/80 backdrop-blur">
-    <div class="mx-auto flex h-14 w-full max-w-6xl min-w-0 items-center gap-2 px-3 sm:gap-6 sm:px-6">
+    <div class="mx-auto flex h-14 w-full max-w-6xl min-w-0 items-center gap-2 px-3 sm:gap-6 sm:px-6 md:gap-2 lg:gap-6">
       <RouterLink
         :to="{ name: RouteName.HomePage }"
         class="flex shrink-0 items-center gap-2 font-semibold whitespace-nowrap"

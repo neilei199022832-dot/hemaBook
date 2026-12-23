@@ -76,7 +76,7 @@ const started = computed(() => path.exam?.rank === path.rank && (path.phase === 
           <summary class="tap flex cursor-pointer items-center text-content-secondary hover:text-primary">
             Темы ступени: {{ s.list.length }}
           </summary>
-          <ul class="mt-1 grid gap-1 sm:grid-cols-2">
+          <ul class="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
             <li v-for="{ t, to } in s.list" :key="t.id">
               <RouterLink :to="to" class="tap flex items-center gap-2.5 rounded-md px-1 py-1 hover:text-primary">
                 <MasteryRing :score="mastery.scoreOf(t.id)" :due="mastery.isDue(t.id)" :size="32" />

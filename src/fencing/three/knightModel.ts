@@ -16,6 +16,8 @@ import { SkirtPanel, type PanelName } from './cloth'
  */
 
 const BASE = `${import.meta.env.BASE_URL}models/knight/`
+/** Адрес с версией: без неё PWA навсегда оставляет первую сохранённую модель */
+const asset = (file: string) => `${BASE}${file}?v=${__KNIGHT_VERSION__}`
 const GROUPS = [
   'pelvis', 'torso', 'head', 'skirtF', 'skirtB', 'sword',
   'pauldron_L', 'yoke_L', 'upperArm_L', 'elbow_L', 'foreArm_L', 'hand_L', 'fauld_L', 'tace_L', 'tasset_L', 'thigh_L', 'knee_L', 'shin_L', 'foot_L',
@@ -29,7 +31,7 @@ type ModelData = Record<string, { material: string; geometry: THREE.BufferGeomet
 let loading: Promise<ModelData> | null = null
 
 export function loadKnightModel(): Promise<ModelData> {
-  loading ??= new GLTFLoader().loadAsync(`${BASE}knight.glb`).then((gltf) => {
+  loading ??= new GLTFLoader().loadAsync(asset('knight.glb')).then((gltf) => {
     const data: ModelData = {}
     gltf.scene.updateMatrixWorld(true)
     for (const name of GROUPS) {
@@ -118,7 +120,7 @@ function addWear(mat: THREE.MeshStandardMaterial, worn?: THREE.Color) {
 export function createModelMaterials(team: 'red' | 'blue') {
   const tl = new THREE.TextureLoader()
   const tex = (file: string, color = true) => {
-    const t = tl.load(BASE + file)
+    const t = tl.load(asset(file))
     // Развёртка glTF: начало координат сверху
     t.flipY = false
     t.wrapS = t.wrapT = THREE.RepeatWrapping

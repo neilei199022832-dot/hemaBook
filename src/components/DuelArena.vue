@@ -362,7 +362,7 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
       </label>
     </div>
 
-    <div class="grid gap-4 md:grid-cols-[1fr_340px]">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-[1fr_340px]">
       <!-- Сцена -->
       <div class="flex flex-col gap-3">
         <div v-if="replayOpen && done" class="card p-3">
@@ -451,7 +451,7 @@ const sheetVisible = computed(() => begun.value && !isOver.value)
                     {{ o.label.replace('Перейти в ', '') }}
                   </button>
                 </div>
-                <div v-else class="grid gap-1.5 sm:grid-cols-2 md:grid-cols-1">
+                <div v-else class="grid grid-cols-1 gap-1.5 sm:grid-cols-2 md:grid-cols-1">
                   <button
                     v-for="o in g.list"
                     :key="o.id"

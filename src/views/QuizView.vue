@@ -414,7 +414,7 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
         Здесь появятся три самых слабых вида заданий и вид, который получается лучше всего, — с
         разбивкой, какие стойки и приёмы вызывают ошибки. Пройдите тест, чтобы набрать статистику.
       </div>
-      <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div v-for="k in weakest" :key="k.kind" class="card flex flex-col gap-2 p-3">
           <span class="text-hint inline-flex items-center gap-1 text-xs font-medium tracking-wider uppercase">
             <TrendingDown class="size-3.5 text-red-600" /> Слабое место
@@ -573,7 +573,7 @@ const schoolLabel = computed(() => (store.tradition ? traditionLabels[store.trad
           <FencingScene :key="index" :scene="scenes[q.subject.id]" :active="true" compact allow3d class="h-full" />
         </div>
 
-        <div class="grid gap-2 sm:grid-cols-2">
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <button
             v-for="o in q.options"
             :key="o.id"

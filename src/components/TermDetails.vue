@@ -154,7 +154,7 @@ useSwipeNav(
       </div>
     </header>
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-8">
       <div class="flex min-w-0 flex-col gap-6">
         <!-- Анимированная иллюстрация -->
         <div v-if="scene" ref="sceneBox" class="card flex flex-col gap-3 p-2 sm:p-4">
@@ -305,7 +305,7 @@ useSwipeNav(
               Современная интерпретация
             </span>
           </div>
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-1.5">
               <h3 class="flex items-center gap-1.5 text-sm font-semibold">
                 <Zap class="size-4 text-emerald-600 dark:text-emerald-400" /> Откуда сила
@@ -351,7 +351,7 @@ useSwipeNav(
 
           <div v-if="term.biomech.exercises.length" class="flex flex-col gap-2 border-t border-border-default pt-4">
             <h3 class="text-sm font-semibold">Упражнения</h3>
-            <ul class="grid gap-2 sm:grid-cols-2">
+            <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <li v-for="e in term.biomech.exercises" :key="e.title" class="flex gap-2.5 rounded-lg bg-surface-muted p-3">
                 <component
                   :is="e.kind === 'drill' ? Repeat : Dumbbell"
@@ -380,7 +380,7 @@ useSwipeNav(
         </section>
       </div>
 
-      <aside class="grid content-start gap-4 sm:grid-cols-2 lg:flex lg:flex-col lg:gap-5">
+      <aside class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2 lg:flex lg:flex-col lg:gap-5">
         <template v-for="r in relations" :key="r.title">
           <section v-if="r.ids.length || r.note" class="card flex flex-col gap-3 p-4">
             <h3 class="text-hint text-xs font-medium uppercase tracking-wider">{{ r.title }}</h3>
