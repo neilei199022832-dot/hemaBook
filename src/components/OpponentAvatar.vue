@@ -21,6 +21,7 @@ const initials = computed(() =>
 </script>
 
 <template>
+
   <span
     class="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-surface-muted"
     :style="{ width: `${size}px`, height: `${size}px`, borderColor: opponent.color }"

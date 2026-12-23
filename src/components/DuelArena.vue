@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { RouterLink } from 'vue-router'
-import { useMediaQuery, useStorage } from '@vueuse/core'
+import { useMediaQuery, useStorage, useElementSize } from '@vueuse/core'
 import { BookOpen, ChevronDown, ChevronUp, Film, GraduationCap, Lightbulb, Play, RefreshCw, Repeat, Shield, Square, Timer, Trophy, Volume2, Zap } from 'lucide-vue-next'
 import FencingScene from '@/components/FencingScene.vue'
 import FightReplay from '@/components/FightReplay.vue'
@@ -284,14 +284,23 @@ const termLink = (id: string) => ({ name: hema.getGuard(id) ? RouteName.GuardPag
 const replayOpen = ref(false)
 const record = computed(() => records.recordOf(props.opponent.id))
 const sheetVisible = computed(() => begun.value && !isOver.value)
+
+/** На странице противника портрет высотой с имя и реплику, но не шире 38% строки: иначе на телефоне тексту тесно */
+const introRow = ref<HTMLElement | null>(null)
+const introText = ref<HTMLElement | null>(null)
+const { width: introWidth } = useElementSize(introRow)
+const { height: introHeight } = useElementSize(introText)
+const avatarSize = computed(() =>
+  props.heading ? Math.round(Math.max(64, Math.min(introHeight.value, introWidth.value * 0.38))) : 64
+)
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
     <!-- Противник и его реплика -->
-    <div class="flex items-start gap-3">
-      <OpponentAvatar :opponent="opponent" :size="64" class="shadow-sm" />
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+    <div ref="introRow" class="flex items-start gap-3">
+      <OpponentAvatar :opponent="opponent" :size="avatarSize" class="shadow-sm" />
+      <div ref="introText" class="flex min-w-0 flex-1 flex-col gap-1.5">
         <div class="flex flex-wrap items-baseline gap-x-2">
           <component :is="heading ? 'h1' : 'span'" class="font-serif font-semibold" :class="heading ? 'text-2xl sm:text-3xl' : 'text-lg'">
             {{ opponent.name }}
