@@ -4,7 +4,7 @@ import { useIntersectionObserver, useMediaQuery } from '@vueuse/core'
 import { sceneAutoplay } from '@/stores/settings'
 import { Activity, ChevronLeft, ChevronRight, Pause, Play, Snail, Spline } from 'lucide-vue-next'
 import { segmentsOf } from '@/fencing/timeline'
-import { frontWeight } from '@/fencing/mistakes'
+import { leftLoad, standingLoad } from '@/fencing/weight'
 import { CHAIN_LABEL, CHAIN_PARTS, chainAt } from '@/fencing/chain'
 import type { Scene } from '@/fencing/types'
 import { samplePose } from '@/fencing/timeline'
@@ -99,6 +99,8 @@ const tick = (now: number) => {
 // ── Переключение между действиями ──
 /** Конец выбранного действия; null — обычный цикл */
 const stepEnd = ref<number | null>(null)
+/** С какого момента сцена пошла из покоя: до него вес к шагу не готовился */
+const since = ref(-Infinity)
 const stepMode = computed(() => stepEnd.value !== null)
 /** Показывать анимацию, а не постер */
 const shown = computed(() => playing.value || stepMode.value || held.value)
@@ -112,7 +114,7 @@ function startRaf() {
 function playStep(i: number) {
   const { segs } = segmentsOf(props.scene)
   const seg = segs.find((s) => s.to === i && s.from === Math.max(0, i - 1)) ?? segs[0]
-  time.value = seg.start
+  time.value = since.value = seg.start
   stepEnd.value = seg.start + seg.move + Math.min(seg.hold, 0.6)
   startRaf()
 }
@@ -129,6 +131,7 @@ function togglePlay() {
   }
   if (stepMode.value) {
     stepEnd.value = null
+    since.value = time.value
     keepTime = true
     tapped.value = true
     startRaf()
@@ -149,7 +152,7 @@ watch(
     if (stepMode.value) return
     cancelAnimationFrame(raf)
     if (on) {
-      if (!keepTime) time.value = 0
+      if (!keepTime) time.value = since.value = 0
       keepTime = false
       last = performance.now()
       raf = requestAnimationFrame(tick)
@@ -198,10 +201,11 @@ function togglePaths() {
     tapped.value = true
   }
 }
-/** Доля веса на передней ноге в текущий момент */
+/** Доля веса на левой ноге в текущий момент и какая нога впереди. Постер показывает стойку, а не миг прихода в неё */
 const weight = computed(() => {
-  const s = samplePose(props.scene, playing.value ? time.value : posterTime.value)
-  return Math.round(frontWeight(s.me, s.meLift) * 100)
+  const { me } = samplePose(props.scene, shown.value ? time.value : posterTime.value)
+  const left = Math.round((shown.value ? leftLoad(props.scene, time.value, since.value, stepEnd.value ?? undefined) : standingLoad(me)) * 100)
+  return { left, right: 100 - left, leftFront: me.lf[0] >= me.rf[0] }
 })
 const chainState = computed(() => (props.chain && playing.value ? chainAt(props.scene, time.value) : null))
 
@@ -248,6 +252,7 @@ function onScrubDown(e: PointerEvent) {
   scrubbing.value = true
   held.value = true
   stepEnd.value = null
+  since.value = -Infinity
   cancelAnimationFrame(raf)
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   scrubTo(e)
@@ -346,14 +351,21 @@ defineExpose({ slow })
       />
     </div>
 
-    <!-- Распределение веса между ногами -->
-    <div v-if="analysis && !compact" class="flex items-center gap-2 px-1 text-xs text-content-secondary" title="Доля веса на ногах">
-      <span class="w-20 shrink-0 text-right">Задняя {{ 100 - weight }}%</span>
+    <!-- Распределение веса между ногами. По левой и правой, а не по передней и задней: в шаге ноги меняются
+         местами, и вес опорной ноги перескакивал бы через всю шкалу -->
+    <div v-if="analysis && !compact" class="flex items-center gap-2 px-1 text-xs text-content-secondary" title="Примерная доля веса на ногах">
+      <div class="w-20 shrink-0 text-right leading-tight tabular-nums">
+        Левая {{ weight.left }}%
+        <div class="text-[11px] text-content-tertiary">{{ weight.leftFront ? 'передняя' : 'задняя' }}</div>
+      </div>
       <div class="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-muted">
-        <div class="absolute inset-y-0 left-0 rounded-full bg-sky-500/60 transition-[width] duration-100" :style="{ width: `${100 - weight}%` }" />
+        <div class="absolute inset-y-0 left-0 rounded-full bg-sky-500/60" :style="{ width: `${weight.left}%` }" />
         <div class="absolute inset-y-0 left-1/2 w-px bg-content-tertiary/50" />
       </div>
-      <span class="w-20 shrink-0">Передняя {{ weight }}%</span>
+      <div class="w-20 shrink-0 leading-tight tabular-nums">
+        Правая {{ weight.right }}%
+        <div class="text-[11px] text-content-tertiary">{{ weight.leftFront ? 'задняя' : 'передняя' }}</div>
+      </div>
     </div>
 
     <div v-if="!compact" class="flex flex-col gap-3">

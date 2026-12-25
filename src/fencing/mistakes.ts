@@ -152,17 +152,3 @@ export function mistakeScene(source: Scene, kind: MistakeKind, at: MistakeAt, la
   })
   return { ...scene, frames }
 }
-
-/** Доля веса на передней ноге, 0…1. lift — подъём стоп (шаг): поднятая нога веса не несёт */
-export function frontWeight(p: Pose, lift: [number, number]): number {
-  const leftFront = p.lf[0] >= p.rf[0]
-  const [front, back] = leftFront ? [p.lf, p.rf] : [p.rf, p.lf]
-  const [liftFront, liftBack] = leftFront ? lift : [lift[1], lift[0]]
-  if (liftFront > 0.015) return 0
-  if (liftBack > 0.015) return 1
-  // Центр масс: таз, смещённый наклоном корпуса и вынесенными руками с мечом
-  const com = p.pelvis[0] + Math.sin((p.lean * Math.PI) / 180) * 0.28 + (p.hilt[0] - p.pelvis[0]) * 0.08
-  const span = front[0] - back[0]
-  if (span < 0.05) return 0.5
-  return Math.min(1, Math.max(0, (com - back[0]) / span))
-}

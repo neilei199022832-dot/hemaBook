@@ -8,6 +8,13 @@ const DEFAULT_DUR = 0.6
 const DEFAULT_HOLD = 0.45
 const RETURN_DUR = 0.8
 const END_PAUSE = 0.5
+/**
+ * Ход клинка в долгом переходе, секунды. Если ногам нужно больше, боец сначала сближается в стойке,
+ * а удар идёт с обычной скоростью и заканчивается вместе с последним шагом
+ */
+const BLADE_TIME = 0.58
+/** Большой круг клинка требует больше времени: градусов в секунду в среднем за ход */
+const BLADE_TURN = 250
 
 export interface Sample {
   me: Pose
@@ -26,6 +33,8 @@ interface Segment {
   start: number
   move: number
   hold: number
+  /** Какую долю перехода, считая с конца, движутся корпус, руки и клинок; ноги идут весь переход */
+  blade: number
   /** Выгиб пути рукояти, при котором кисти не ломаются (см. arc.ts) */
   arc?: { me?: Vec3; opp?: Vec3 }
 }
@@ -33,28 +42,34 @@ interface Segment {
 function buildSegments(scene: Scene) {
   // Шаги и вытянутые руки в ударах расставляет layout.ts
   const f = layoutScene(scene).frames
-  const segs: Segment[] = [{ from: 0, to: 0, start: 0, move: 0, hold: f[0].hold ?? DEFAULT_HOLD }]
+  const segs: Segment[] = [{ from: 0, to: 0, start: 0, move: 0, hold: f[0].hold ?? DEFAULT_HOLD, blade: 1 }]
   let time = segs[0].hold
   /** Переход не короче, чем нужно ногам */
   const moveTime = (a: Frame, b: Frame, dur: number) =>
     scene.seamless ? dur : Math.max(dur, stepTime(a.me, b.me), stepTime(a.opp, b.opp))
+  const turnTime = (a?: Pose, b?: Pose) =>
+    a && b ? Math.max(Math.abs(lerpAngle(a.pitch, b.pitch, 1) - a.pitch), Math.abs(lerpAngle(a.yaw, b.yaw, 1) - a.yaw)) / BLADE_TURN : 0
+  const bladeOf = (a: Frame, b: Frame, dur: number, move: number) =>
+    Math.min(1, Math.max(dur, BLADE_TIME, turnTime(a.me, b.me), turnTime(a.opp, b.opp)) / move)
   for (let i = 1; i < f.length; i++) {
-    const move = moveTime(f[i - 1], f[i], f[i].dur ?? DEFAULT_DUR)
+    const dur = f[i].dur ?? DEFAULT_DUR
+    const move = moveTime(f[i - 1], f[i], dur)
     const hold = f[i].hold ?? DEFAULT_HOLD
-    segs.push({ from: i - 1, to: i, start: time, move, hold })
+    segs.push({ from: i - 1, to: i, start: time, move, hold, blade: bladeOf(f[i - 1], f[i], dur, move) })
     time += move + hold
   }
   if (f.length > 1) {
     // Бесшовный цикл (мельница): последний кадр плавно переходит в первый без паузы
     const move = scene.seamless ? (f[0].dur ?? DEFAULT_DUR) : moveTime(f[f.length - 1], f[0], RETURN_DUR)
     const hold = scene.seamless ? 0 : END_PAUSE
-    segs.push({ from: f.length - 1, to: 0, start: time, move, hold })
+    // Возврат в начало — не удар: клинок идёт не спеша, вместе с ногами
+    segs.push({ from: f.length - 1, to: 0, start: time, move, hold, blade: 1 })
     time += move + hold
   }
   for (const s of segs) {
     if (!s.move) continue
     const [a, b] = [f[s.from], f[s.to]]
-    const arcOf = (p?: Pose, q?: Pose) => (p && q && p !== q ? findArc((t, arc) => movePose(p, q, t, arc).pose) : undefined)
+    const arcOf = (p?: Pose, q?: Pose) => (p && q && p !== q ? findArc((t, arc) => movePose(p, q, t, s.blade, arc).pose) : undefined)
     s.arc = { me: arcOf(a.me, b.me), opp: arcOf(a.opp, b.opp) }
   }
   return { segs, total: time, frames: f }
@@ -100,9 +115,9 @@ export function lerpPose(a: Pose, b: Pose, t: number): Pose {
   }
 }
 
-/** Поза и подъём стоп в момент raw (0…1) перехода; arc — выгиб пути рукояти в середине */
-function movePose(a: Pose, b: Pose, raw: number, arc?: Vec3) {
-  const e = easeInOut(raw)
+/** Поза и подъём стоп в момент raw (0…1) перехода; blade — доля хода клинка, arc — выгиб пути рукояти в середине */
+function movePose(a: Pose, b: Pose, raw: number, blade: number, arc?: Vec3) {
+  const e = easeInOut(Math.max(0, 1 - (1 - raw) / blade))
   const { lift, body, ...feet } = stepAt(a, b, raw)
   // Тело идёт за стопами, а меч относительно тела — по своей, более резкой кривой
   const pelvis = lerp3(a.pelvis, b.pelvis, body)
@@ -123,8 +138,8 @@ export function samplePose(scene: Scene, time: number): Sample {
   const A = f[seg.from]
   const B = f[seg.to]
 
-  const me = movePose(A.me, B.me, raw, seg.arc?.me)
-  const opp = A.opp && B.opp ? movePose(A.opp, B.opp, raw, seg.arc?.opp) : undefined
+  const me = movePose(A.me, B.me, raw, seg.blade, seg.arc?.me)
+  const opp = A.opp && B.opp ? movePose(A.opp, B.opp, raw, seg.blade, seg.arc?.opp) : undefined
   return {
     me: me.pose,
     opp: opp?.pose ?? B.opp,

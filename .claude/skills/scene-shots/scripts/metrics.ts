@@ -1,10 +1,10 @@
 /** Числовая проверка поз: углы суставов, хват, опора, попадание, рывки между кадрами */
 import { DEG, dot, len, sub } from '@/fencing/math'
 import { distanceOf } from '@/fencing/layout'
-import { frontWeight } from '@/fencing/mistakes'
 import { reachGap } from '@/fencing/render'
 import { BODY, solveSkeleton, type Skeleton } from '@/fencing/rig'
 import { samplePose, sceneDuration } from '@/fencing/timeline'
+import { leftLoad, standingLoad } from '@/fencing/weight'
 import type { Pose, Scene, Vec3 } from '@/fencing/types'
 import { allIds, getScene, shots, type Job } from './scene'
 
@@ -35,7 +35,6 @@ function figure(sk: Skeleton, p: Pose, lift: [number, number]) {
     footXCm: [cm(p.lf[0]), cm(p.rf[0])],
     footLiftCm: [cm(lift[0]), cm(lift[1])],
     lean: Math.round(p.lean),
-    frontWeight: Math.round(frontWeight(p, lift) * 100),
     gripGapCm: cm(reachGap(p)),
     // Стопа не дотянулась до своей точки — нога короче, чем требует поза
     footGapCm: cm(Math.max(len(sub(sk.footL, [p.lf[0], BODY.footY + lift[0], p.lf[1]])), len(sub(sk.footR, [p.rf[0], BODY.footY + lift[1], p.rf[1]])))),
@@ -61,7 +60,7 @@ export function metrics(id: string, job: Pick<Job, 'guard' | 'mistake' | 'mid'>)
       extra.oppTipToHeadCm = cm(len(sub(world(opp.tip), me.head)))
     }
     const mark = `${f.hit ? ` hit=${f.hit}` : ''}${f.bind ? ' bind' : ''}`
-    rows.push({ shot: s.label + mark, who: 'me', ...figure(me, p.me, p.meLift), ...extra })
+    rows.push({ shot: s.label + mark, who: 'me', ...figure(me, p.me, p.meLift), leftLoad: Math.round((s.label.startsWith('кадр') ? standingLoad(p.me) : leftLoad(scene, s.time)) * 100), ...extra })
     if (opp && p.opp) rows.push({ shot: s.label, who: 'opp', ...figure(opp, p.opp, p.oppLift) })
   }
   // Рывки: самое большое смещение сустава за 1/60 с
