@@ -1,3 +1,4 @@
+import { needRefresh } from '@/pwa/register'
 import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import HomeView from '@/views/HomeView.vue'
 import { RouteName } from '@/models/RouteName'
@@ -206,6 +207,15 @@ function titleOf(to: RouteLocationNormalized): string | undefined {
 router.afterEach((to) => {
   const title = titleOf(to)
   document.title = title ? `${title} · HEMA` : 'HEMA — длинный меч'
+})
+
+// Вышла новая версия — переход на другую страницу заодно включает её: экран всё равно меняется
+router.afterEach((to, from, failure) => {
+  if (needRefresh.value && !failure && from.matched.length && to.path !== from.path) window.location.reload()
+})
+// Файлов прошлой версии может уже не быть ни в кэше, ни на сервере
+router.onError((_, to) => {
+  if (needRefresh.value) window.location.assign(router.resolve(to).href)
 })
 
 export default router

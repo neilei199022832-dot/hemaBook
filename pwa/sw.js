@@ -24,23 +24,34 @@ const store = async (req, res, url) => {
     if (u.origin === url.origin && u.pathname === url.pathname && u.search !== url.search) await cache.delete(old)
   }
 }
+/** Сначала кэш своей версии: в прошлой лежит файл с тем же адресом, но старый */
+const cached = async (req) => (await (await caches.open(CACHE)).match(req)) ?? caches.match(req)
 const scoped = (path) => new URL(path, self.registration.scope).href
 
 /**
  * Один файл в кэш новой версии. Файлы из assets/ с хешем в имени берём из прежнего кэша, если они не изменились,
  * остальные качаем с повторами: один обрыв связи не должен оставлять приложение на старой версии.
+ * Прерванная установка продолжается с того же места: то, что уже лежит в кэше этой версии, не качаем снова.
  */
 const precache = async (cache, path) => {
   const url = scoped(path)
-  const kept = path.startsWith('./assets/') && (await caches.match(url))
+  const hashed = path.startsWith('./assets/')
+  // Без страницы и кода приложение не откроется; иконка или портрет догрузятся при показе
+  const required = hashed || path === './' || path === './index.html'
+  if (await cache.match(url)) return
+  const kept = hashed && (await caches.match(url))
   if (kept) return cache.put(url, kept)
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(new Request(url, { cache: 'reload' }))
+      // Версия в адресе — чтобы CDN не отдал прежний index.html сразу после публикации
+      const res = await fetch(new Request(hashed ? url : `${url}?v=${VERSION}`, { cache: 'reload' }))
       if (!res.ok) throw new Error(`${res.status} ${url}`)
       return await cache.put(url, res)
     } catch (e) {
-      if (attempt === 4) throw e
+      if (attempt === 4) {
+        if (required) throw e
+        return
+      }
       await new Promise((r) => setTimeout(r, attempt * 1500))
     }
   }
@@ -55,21 +66,25 @@ self.addEventListener('install', (event) => {
         for (let p = queue.shift(); p; p = queue.shift()) await precache(cache, p)
       }
       await Promise.all(Array.from({ length: 6 }, worker))
+      // Не ждём, пока закроют все вкладки: на телефоне они живут неделями, и обычная перезагрузка
+      // показывала бы старую версию. Открытые страницы доработают на своём кэше (см. activate)
+      await self.skipWaiting()
     })()
   )
 })
 
-// Новая версия ждёт, пока пользователь не нажмёт «Обновить»
+// Страницы, открытые до этой схемы, по кнопке «Обновить» просят воркер включиться и ждут его смены.
+// Он уже включён, поэтому перезагружаем такую страницу сами
 self.addEventListener('message', (event) => {
-  if (event.data === 'skip-waiting') self.skipWaiting()
+  if (event.data === 'skip-waiting') event.waitUntil(event.source.navigate(event.source.url))
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) {
-        if (key.startsWith('hema-') && key !== CACHE && key !== LAZY_CACHE) await caches.delete(key)
-      }
+      // Прошлую версию оставляем до следующего обновления: открытым страницам ещё нужны её файлы
+      const old = (await caches.keys()).filter((k) => k.startsWith('hema-') && k !== CACHE && k !== LAZY_CACHE)
+      for (const key of old.slice(0, -1)) await caches.delete(key)
       // Модели рыцаря, сохранённые до того, как в адресе появилась версия
       const lazy = await caches.open(LAZY_CACHE)
       for (const req of await lazy.keys()) {
@@ -89,16 +104,16 @@ self.addEventListener('fetch', (event) => {
   // Любой адрес учебника открывает index.html — маршрут разберёт vue-router
   if (req.mode === 'navigate') {
     event.respondWith(
-      caches.match(scoped('./index.html')).then((cached) => cached || fetch(req))
+      cached(scoped('./index.html')).then((hit) => hit || fetch(req))
     )
     return
   }
 
   // Файлы сборки неизменны (в имени хеш или ?v= с версией): сначала кэш, потом сеть с сохранением
   event.respondWith(
-    caches.match(req).then(
-      (cached) =>
-        cached ||
+    cached(req).then(
+      (hit) =>
+        hit ||
         fetch(req).then((res) => {
           if (res.ok) event.waitUntil(store(req, res.clone(), url))
           return res

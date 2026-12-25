@@ -22,8 +22,5 @@ export const useSettingsStore = defineStore('settings', () => {
     renderMode.value = detailed.value ? 'fast' : 'detailed'
   }
 
-  /** Экспериментальная модель рыцаря из Blender вместо рыцаря из примитивов (только в 3D) */
-  const experimentalModel = useStorage<boolean>('experimental-model', false)
-
-  return { renderMode, detailed, toggleRenderMode, experimentalModel, autoplay: sceneAutoplay }
+  return { renderMode, detailed, toggleRenderMode, autoplay: sceneAutoplay }
 })

@@ -1,5 +1,4 @@
 /** Страница для съёмки: рисует листы кадров тем же движком, что и приложение, и отправляет PNG скрипту */
-import * as THREE from 'three'
 import { SCALE, renderScene, sceneBounds, setCamera } from '@/fencing/render'
 import { distanceOf, layoutScene } from '@/fencing/layout'
 import { createStage } from '@/fencing/three/stage'
@@ -85,24 +84,16 @@ function cell2d(c: CanvasRenderingContext2D, scene: Scene, view: string, time: n
   }
 }
 
-async function stage3d(model: boolean) {
+async function stage3d() {
   const host = document.createElement('div')
   host.style.cssText = `width:${W}px;height:${H}px`
   document.body.append(host)
-  let pending = false
-  THREE.DefaultLoadingManager.onStart = () => (pending = true)
-  THREE.DefaultLoadingManager.onLoad = () => (pending = false)
   let stage!: ReturnType<typeof createStage>
   await new Promise<void>((ok, fail) => {
     stage = createStage(host, {
-      model,
       onModel: (s) => (s === 'ready' ? ok() : s === 'error' && fail(new Error('Модель рыцаря не загрузилась')))
     })
-    if (!model) ok()
   })
-  // Текстуры грузятся после модели
-  do await new Promise((r) => setTimeout(r, 400))
-  while (pending)
   return { stage, canvas: host.querySelector('canvas')! }
 }
 
@@ -113,7 +104,7 @@ async function run() {
   for (const id of job.ids) {
     const scene = getScene(id, job)
     const list: Shot[] = shots(scene, job.mid)
-    const s3 = job.render === '2d' ? null : await stage3d(job.render === 'model')
+    const s3 = job.render === '2d' ? null : await stage3d()
     const sheet = document.createElement('canvas')
     sheet.width = W * list.length
     sheet.height = LABEL + (H + 4) * job.views.length

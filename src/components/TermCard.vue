@@ -4,6 +4,7 @@ import { useIntersectionObserver, useMediaQuery } from '@vueuse/core'
 import { RouterLink } from 'vue-router'
 import { isGuard, type HemaTerm } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
+import { useLastInView } from '@/composables/useLastInView'
 import { useMasteryStore } from '@/stores/mastery'
 import { heightLabels } from '@/utils/labels'
 import { scenes } from '@/fencing/scenes'
@@ -24,7 +25,8 @@ const scene = computed(() => scenes[props.term.id])
 const hovered = ref(false)
 
 // В списках карточек много, поэтому на компьютере анимация — только по наведению.
-// На телефоне наводить нечем: играет, пока карточка почти целиком на экране
+// На телефоне наводить нечем: играет карточка, которая последней почти целиком появилась на экране.
+// Только одна: несколько анимаций сразу тормозят
 const touch = useMediaQuery('(hover: none)')
 const card = ref<{ $el: HTMLElement }>()
 const inView = ref(false)
@@ -33,7 +35,9 @@ useIntersectionObserver(
   ([entry]) => (inView.value = (entry?.intersectionRatio ?? 0) >= 0.75),
   { threshold: [0, 0.75, 1] }
 )
-const active = computed(() => hovered.value || (touch.value && inView.value))
+const lastInView = useLastInView(inView)
+// Касание тоже вызывает mouseenter, поэтому на телефоне наведение не учитываем
+const active = computed(() => (touch.value ? lastInView.value : hovered.value))
 
 /** Гравюра из трактата; без сети новая картинка не загрузится — тогда карточка обходится без неё */
 const plate = computed(() => PLATES[props.term.id]?.[0])

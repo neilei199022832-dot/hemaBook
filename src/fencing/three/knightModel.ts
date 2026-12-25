@@ -30,8 +30,20 @@ type ModelData = Record<string, { material: string; geometry: THREE.BufferGeomet
 
 let loading: Promise<ModelData> | null = null
 
+/** Один обрыв связи не должен оставлять без 3D: ещё две попытки с паузой */
+async function fetchModel() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await new GLTFLoader().loadAsync(asset('knight.glb'))
+    } catch (e) {
+      if (attempt === 3) throw e
+      await new Promise((r) => setTimeout(r, attempt * 1000))
+    }
+  }
+}
+
 export function loadKnightModel(): Promise<ModelData> {
-  loading ??= new GLTFLoader().loadAsync(asset('knight.glb')).then((gltf) => {
+  loading ??= fetchModel().then((gltf) => {
     const data: ModelData = {}
     gltf.scene.updateMatrixWorld(true)
     for (const name of GROUPS) {
@@ -117,8 +129,8 @@ function addWear(mat: THREE.MeshStandardMaterial, worn?: THREE.Color) {
 }
 
 /** Материалы модели: общая сталь и котта в цвете бойца */
-export function createModelMaterials(team: 'red' | 'blue') {
-  const tl = new THREE.TextureLoader()
+export function createModelMaterials(team: 'red' | 'blue', manager?: THREE.LoadingManager) {
+  const tl = new THREE.TextureLoader(manager)
   const tex = (file: string, color = true) => {
     const t = tl.load(asset(file))
     // Развёртка glTF: начало координат сверху

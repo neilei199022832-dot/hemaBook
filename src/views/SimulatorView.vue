@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
           class="card sticky top-0 z-20 -mx-1 self-start p-2 shadow-lg sm:mx-0 sm:p-4 lg:static lg:shadow-sm w-full"
         >
           <FencingScene
-            :key="sceneKey"
+            :play-key="sceneKey"
             :scene="scene"
             :active="true"
             once

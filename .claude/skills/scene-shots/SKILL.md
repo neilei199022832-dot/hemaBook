@@ -1,6 +1,6 @@
 ---
 name: scene-shots
-description: Снимает листы кадров анимаций фехтования (SVG, 3D, модель рыцаря) с нескольких ракурсов и считает углы суставов, хват, опору и рывки. Используй, когда нужно увидеть или измерить сцену из src/fencing.
+description: Снимает листы кадров анимаций фехтования (SVG и 3D) с нескольких ракурсов и считает углы суставов, хват, опору и рывки. Используй, когда нужно увидеть или измерить сцену из src/fencing.
 ---
 
 # Съёмка кадров и метрики сцен
@@ -12,7 +12,7 @@ node .claude/skills/scene-shots/scripts/shoot.mjs --list                        
 node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --metrics               # только числа, быстро
 node .claude/skills/scene-shots/scripts/shoot.mjs --check                         # все сцены по порогам: кисти, рывки, хват, опора
 node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --mid                   # SVG: опорные кадры и середины переходов
-node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --render model          # модель рыцаря из Blender; --zoom 2 — крупнее
+node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --render 3d             # 3D с моделью рыцаря; --zoom 2 — крупнее
 node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --mistake brokenWrist   # показ ошибки
 ```
 
@@ -23,7 +23,7 @@ node .claude/skills/scene-shots/scripts/shoot.mjs zornhau --mistake brokenWrist 
 
 Снимай по 1–3 сцены за раз. С `--mid` на длинной сцене картинка широкая и мелкая: оставь один ракурс (`--views side`).
 
-Чтобы рассмотреть модель вблизи без противника, задай вид числами «азимут:расстояние:высота»: `--render model --views 90:2.4:1.2` (90 — спереди, -90 — сзади, 0 — сбоку).
+Чтобы рассмотреть модель вблизи без противника, задай вид числами «азимут:расстояние:высота»: `--render 3d --views 90:2.4:1.2` (90 — спереди, -90 — сзади, 0 — сбоку).
 
 ## Проверка по порогам
 

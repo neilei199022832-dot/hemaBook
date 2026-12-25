@@ -1,8 +1,16 @@
+<script lang="ts">
+import { shallowRef, type Component } from 'vue'
+
+/** Загруженный 3D-компонент — общий для всех сцен: следующая сразу открывается в 3D, без кадра в SVG */
+const Canvas3D = shallowRef<Component>()
+</script>
+
 <script setup lang="ts">
-import { computed, shallowRef, watch, type Component, type ShallowRef } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import type { Scene } from '@/fencing/types'
 import { useSettingsStore } from '@/stores/settings'
+import { TriangleAlert } from 'lucide-vue-next'
 import SceneCanvas from '@/components/SceneCanvas.vue'
 
 /**
@@ -15,7 +23,7 @@ const props = withDefaults(
   { trail: true, allow3d: true, chain: false, paths: false }
 )
 
-const { detailed, experimentalModel } = storeToRefs(useSettingsStore())
+const { detailed } = storeToRefs(useSettingsStore())
 
 function hasWebGL() {
   try {
@@ -27,8 +35,10 @@ function hasWebGL() {
 }
 const webgl = hasWebGL()
 
-const want3d = computed(() => detailed.value && props.allow3d && webgl)
-const Canvas3D: ShallowRef<Component | undefined> = shallowRef()
+/** Модель рыцаря не загрузилась; переключатель 3D пробует ещё раз */
+const failed = ref(false)
+watch(detailed, () => (failed.value = false))
+const want3d = computed(() => detailed.value && props.allow3d && webgl && !failed.value)
 
 watch(
   want3d,
@@ -53,19 +63,23 @@ function onClickCapture(e: MouseEvent) {
 </script>
 
 <template>
-  <div class="h-full w-full" @pointerdown="onDown" @click.capture="onClickCapture">
-    <!-- key: при смене модели сцена пересоздаётся с другими рыцарями -->
+  <div class="relative h-full w-full" @pointerdown="onDown" @click.capture="onClickCapture">
     <component
       :is="Canvas3D"
       v-if="want3d && Canvas3D"
-      :key="experimentalModel ? 'model' : 'basic'"
       :scene="scene"
       :time="time"
       :trail="trail"
       :chain="chain"
       :paths="paths"
-      :model="experimentalModel"
+      @failed="failed = true"
     />
     <SceneCanvas v-else :scene="scene" :time="time" :trail="trail" :chain="chain" :paths="paths" />
+    <div
+      v-if="failed"
+      class="pointer-events-none absolute top-2 left-2 flex items-center gap-1 rounded-full bg-surface-elevated/90 px-2 py-1 text-[11px] text-content-tertiary shadow-sm"
+    >
+      <TriangleAlert class="size-3.5" /> 3D не загрузилось — показан рисунок
+    </div>
   </div>
 </template>

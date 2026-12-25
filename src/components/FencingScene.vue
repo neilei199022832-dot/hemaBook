@@ -26,6 +26,11 @@ const props = withDefaults(
     allow3d?: boolean
     /** Проиграть один раз и остановиться на последнем кадре (эмулятор боя) */
     once?: boolean
+    /**
+     * Новое значение проигрывает сцену с начала. В отличие от key, компонент не пересоздаётся:
+     * 3D-холст остаётся на месте, и бойцы не мигают между ходами
+     */
+    playKey?: number
     /** Сразу запустить проигрывание (например, после выбора исходной стойки) */
     autoplay?: boolean
     /** Подсветка кинетической цепи (v-model:chain); не задано — без кнопки */
@@ -33,7 +38,7 @@ const props = withDefaults(
     /** Инструменты разбора: распределение веса и траектории */
     analysis?: boolean
   }>(),
-  { active: undefined, compact: false, allow3d: undefined, once: false, autoplay: false, chain: undefined, analysis: false }
+  { active: undefined, compact: false, allow3d: undefined, once: false, playKey: undefined, autoplay: false, chain: undefined, analysis: false }
 )
 
 const emit = defineEmits<{ finished: []; 'update:chain': [value: boolean] }>()
@@ -159,6 +164,16 @@ watch(
   () => {
     stepEnd.value = null
     if (!playing.value) time.value = posterTime.value
+  }
+)
+watch(
+  () => props.playKey,
+  () => {
+    held.value = false
+    stepEnd.value = null
+    if (!playing.value) return
+    time.value = 0
+    startRaf()
   }
 )
 onBeforeUnmount(() => cancelAnimationFrame(raf))

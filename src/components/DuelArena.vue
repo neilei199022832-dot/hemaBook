@@ -382,7 +382,7 @@ const avatarSize = computed(() =>
           <FightReplay :scene="fight.scene" :marks="fight.marks" />
         </div>
         <div v-else ref="stage" class="card relative scroll-mt-2 p-2 sm:p-3">
-          <FencingScene :key="sceneKey" :scene="scene" :active="true" once @finished="duel.onAnimationEnd()" />
+          <FencingScene :play-key="sceneKey" :scene="scene" :active="true" once @finished="duel.onAnimationEnd()" />
           <div class="text-hint mt-1 flex justify-between px-1 text-xs">
             <span class="flex items-center gap-1.5"><span class="size-2 rounded-full bg-red-700" /> Вы</span>
             <span class="flex items-center gap-1.5">{{ opponent.name }} <span class="size-2 rounded-full bg-[#3b5b8a]" /></span>

@@ -22,11 +22,11 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../../../..')
 const PUBLIC = join(ROOT, 'public')
 const VIEWS = ['side', 'front', 'back', 'top']
-const RENDERS = ['2d', '3d', 'model']
+const RENDERS = ['2d', '3d']
 
 const HELP = `node shoot.mjs <id...> [параметры]
   --list              показать id всех сцен
-  --render 2d|3d|model  SVG, рыцари из примитивов или модель из Blender (по умолчанию 2d)
+  --render 2d|3d      SVG или 3D с моделью рыцаря (по умолчанию 2d)
   --views side,front,back,top  ракурсы (по умолчанию side,front)
                       либо азимут:расстояние[:высота] — крупно, без противника (90:2:1.2 — спереди)
   --mid               добавить середины переходов

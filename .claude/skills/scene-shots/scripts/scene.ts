@@ -7,7 +7,7 @@ import type { MistakeKind, Scene } from '@/fencing/types'
 export interface Job {
   ids: string[]
   views: string[]
-  render: '2d' | '3d' | 'model'
+  render: '2d' | '3d'
   mid: boolean
   guard?: string
   mistake?: string

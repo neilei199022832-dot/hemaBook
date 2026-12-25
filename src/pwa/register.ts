@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 
-/** Есть новая версия учебника, она ждёт подтверждения */
+/** Новая версия уже сохранена: появится при перезагрузке или при переходе на другую страницу (router) */
 export const needRefresh = ref(false)
 /** Учебник впервые сохранён для работы без сети */
 export const offlineReady = ref(false)
@@ -12,9 +12,9 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-let waiting: ServiceWorker | null = null
+/** Как часто открытая страница ищет новую версию */
+const CHECK_EVERY = 15 * 60 * 1000
 let installEvent: BeforeInstallPromptEvent | null = null
-let updating = false
 
 /** Запущено как установленное приложение */
 export const isStandalone = () =>
@@ -40,40 +40,33 @@ export function registerSW() {
   // В режиме разработки воркер мешал бы горячей перезагрузке
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
 
+  // Воркер включается сам, как только всё скачал. Первая установка — не обновление
+  let installed = !!navigator.serviceWorker.controller
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    // Перезагрузка только по кнопке «Обновить», а не при первой установке
-    if (updating) window.location.reload()
+    if (installed) needRefresh.value = true
+    else offlineReady.value = true
+    installed = true
   })
 
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
-      const onWaiting = (w: ServiceWorker) => {
-        waiting = w
-        needRefresh.value = true
+      let checked = Date.now()
+      const check = () => {
+        if (document.visibilityState !== 'visible' || Date.now() - checked < CHECK_EVERY) return
+        checked = Date.now()
+        reg.update().catch(() => undefined)
       }
-      if (reg.waiting && navigator.serviceWorker.controller) onWaiting(reg.waiting)
-      reg.addEventListener('updatefound', () => {
-        const w = reg.installing
-        w?.addEventListener('statechange', () => {
-          if (w.state !== 'installed') return
-          if (navigator.serviceWorker.controller) onWaiting(w)
-          else offlineReady.value = true
-        })
-      })
-      // Открытое надолго приложение раз в час проверяет обновления
-      setInterval(() => void reg.update().catch(() => undefined), 60 * 60 * 1000)
+      // На телефоне таймеры фоновой вкладки стоят, поэтому проверяем и при возвращении к ней
+      document.addEventListener('visibilitychange', check)
+      setInterval(check, CHECK_EVERY)
     } catch {
       /* без офлайн-режима учебник всё равно работает */
     }
   })
 }
 
-export function applyUpdate() {
-  if (!waiting) return window.location.reload()
-  updating = true
-  waiting.postMessage('skip-waiting')
-}
+export const applyUpdate = () => window.location.reload()
 
 export async function promptInstall() {
   if (!installEvent) return

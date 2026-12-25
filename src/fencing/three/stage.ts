@@ -3,7 +3,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { RenderOpts, Scene, Vec3 } from '../types'
 import { jointPoint } from '../render'
-import { Knight, clothMaterial, createKnightGeometries, createKnightMaterials } from './knight'
 import { ModelKnight, createModelMaterials, loadKnightModel } from './knightModel'
 import { pathProgress, scenePaths } from '../paths'
 import { solveSkeleton, type Skeleton } from '../rig'
@@ -65,11 +64,10 @@ export interface Stage {
   dispose(): void
 }
 
-/** model — экспериментальная модель рыцаря из Blender; без неё — рыцари из примитивов */
-/** onModel — состояние загрузки модели (для индикатора в интерфейсе) */
+/** onModel — состояние загрузки модели рыцаря: пока она не готова, на сцене только пол */
 export function createStage(
   container: HTMLElement,
-  opts: { model?: boolean; onModel?: (state: 'loading' | 'ready' | 'error') => void } = {}
+  opts: { onModel?: (state: 'loading' | 'ready' | 'error') => void } = {}
 ): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -118,39 +116,27 @@ export function createStage(
 
   const G = createGeometries()
   const M = createMaterials()
-  const KG = createKnightGeometries()
-  const KM = createKnightMaterials()
-  const clothRed = clothMaterial(0xb91c1c)
-  const clothBlue = clothMaterial(0x3b5b8a)
-  // Рыцари из примитивов; с экспериментальной моделью — пока она грузится или если не загрузилась
-  let me: Knight | ModelKnight = new Knight(KG, KM, clothRed)
-  let opp: Knight | ModelKnight = new Knight(KG, KM, clothBlue)
-  scene3.add(me.root)
+  let me: ModelKnight | null = null
+  let opp: ModelKnight | null = null
   const modelMats: Record<string, THREE.Material>[] = []
   let disposed = false
-  if (opts.model) {
-    opts.onModel?.('loading')
-    loadKnightModel()
-      .then((data) => {
-        if (disposed) return
-        const red = createModelMaterials('red')
-        const blue = createModelMaterials('blue')
-        modelMats.push(red, blue)
-        const swap = (old: Knight | ModelKnight, next: ModelKnight) => {
-          next.root.visible = old.root.visible
-          scene3.add(next.root)
-          old.dispose()
-          return next
-        }
-        me = swap(me, new ModelKnight(data, red))
-        opp = swap(opp, new ModelKnight(data, blue))
-        opts.onModel?.('ready')
-      })
-      .catch(() => {
-        // Остаются рыцари из примитивов
-        if (!disposed) opts.onModel?.('error')
-      })
-  }
+  opts.onModel?.('loading')
+  loadKnightModel()
+    .then((data) => {
+      if (disposed) return
+      // Бойцы появляются сразу с текстурами: без них латы на миг чёрные. Ошибка текстуры показу не мешает
+      const textures = new THREE.LoadingManager(() => !disposed && opts.onModel?.('ready'))
+      const red = createModelMaterials('red', textures)
+      const blue = createModelMaterials('blue', textures)
+      modelMats.push(red, blue)
+      me = new ModelKnight(data, red)
+      opp = new ModelKnight(data, blue)
+      opp.root.visible = !!current?.frames[0].opp
+      scene3.add(me.root, opp.root)
+    })
+    .catch(() => {
+      if (!disposed) opts.onModel?.('error')
+    })
   // Подсветка кинетической цепи: полупрозрачные «лучи» поверх звеньев бойца
   const CHAIN_SEGS: [ChainPart, number][] = [
     ['legs', 0.06], ['legs', 0.05], ['legs', 0.06], ['legs', 0.05],
@@ -164,7 +150,6 @@ export function createStage(
     scene3.add(m)
     return m
   })
-  scene3.add(opp.root)
 
   // Следы острия и отметки
   const trails = {
@@ -224,7 +209,7 @@ export function createStage(
     const was = distance
     current = scene
     distance = distanceOf(scene)
-    opp.root.visible = !!scene.frames[0].opp
+    if (opp) opp.root.visible = !!scene.frames[0].opp
     sun.target.position.set(distance / 2, 0, 0)
     if (changedLayout) resetView()
     else {
@@ -381,7 +366,7 @@ export function createStage(
     if (!current) return
     const s = samplePose(current, time)
     const meSk = solveSkeleton(s.me, s.meLift)
-    me.update(
+    me?.update(
       meSk,
       (p) => toWorld(p, false),
       (p) => toWorldDir(p, false)
@@ -389,7 +374,7 @@ export function createStage(
     let oppSk: Skeleton | null = null
     if (s.opp) {
       oppSk = solveSkeleton(s.opp, s.oppLift)
-      opp.update(
+      opp?.update(
         oppSk,
         (p) => toWorld(p, true),
         (p) => toWorldDir(p, true)
@@ -478,10 +463,6 @@ export function createStage(
     disposePaths()
     chainMeshes.forEach((m) => (m.material as THREE.Material).dispose())
     Object.values(G).forEach((g) => g.dispose())
-    Object.values(KG).forEach((g) => g.dispose())
-    Object.values(KM).forEach((m) => m.dispose())
-    clothRed.dispose()
-    clothBlue.dispose()
     Object.values(M).forEach((m) => m.dispose())
     ground.geometry.dispose()
     ;(ground.material as THREE.Material).dispose()
@@ -500,8 +481,8 @@ export function createStage(
       })
     )
     modelTex.forEach((t) => t.dispose())
-    me.dispose()
-    opp.dispose()
+    me?.dispose()
+    opp?.dispose()
     renderer.dispose()
     renderer.domElement.remove()
   }
