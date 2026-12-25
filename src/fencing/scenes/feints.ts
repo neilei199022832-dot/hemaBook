@@ -12,21 +12,21 @@ export const feintScenes: Record<string, Scene> = {
     frames: [
       { me: inGuard('vomTag'), opp: oppIdle(), hold: 0.6, caption: 'Vom Tag на дистанции' },
       { me: FE.showHigh, opp: FE.oppCoverHigh, dur: 0.35, hold: 0.1, caption: 'Показ: удар сверху в голову — без шага, вес сзади' },
-      { me: FE.dropLow, opp: FE.oppCoverHigh, dur: 0.28, hold: 0.05, caption: 'Противник закрыл голову — клинок уходит вниз…' },
-      { me: FE.hitLow, opp: FE.oppCoverHigh, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и настоящий удар с шагом в нижнюю зону' }
+      { me: FE.pullBack, opp: FE.oppCoverHigh, dur: 0.28, hold: 0.05, caption: 'Противник закрыл голову — удар отдёрнут, рукоять остаётся наверху…' },
+      { me: FE.hitLow, opp: FE.oppCoverHigh, dur: 0.32, hold: 0.9, hit: 'me', zone: 'body', caption: '…и настоящий удар: Zwerchhau с шагом в нижнюю зону' }
     ]
   },
 
   doppelfehler: {
     distance: D,
-    poster: 3,
+    poster: 5,
     frames: [
-      { me: inGuard('vomTag'), opp: oppIdle(), hold: 0.5, caption: 'Vom Tag на дистанции' },
-      { me: FE.windRight, opp: oppIdle(), dur: 0.3, hold: 0, caption: 'Руки над головой, как для Zwerchhau справа' },
-      { me: FE.showRight, opp: FE.oppCoverLeft, dur: 0.28, hold: 0.05, caption: 'Первый показ справа — противник закрывает эту сторону' },
-      { me: FE.windLeft, opp: FE.oppCoverRight, dur: 0.3, hold: 0.05, caption: 'Второй показ слева — он переносит защиту' },
-      { me: FE.windRightAgain, opp: FE.oppCoverRight, dur: 0.25, hold: 0, caption: 'Клинок снова уходит направо…' },
-      { me: FE.hitRight, opp: FE.oppCoverRight, dur: 0.3, hold: 0.9, hit: 'me', caption: '…и удар туда, откуда он только что ушёл' }
+      { me: inGuard('vomTagShoulder'), opp: oppIdle(), hold: 0.5, caption: 'Меч на правом плече, левая нога впереди' },
+      { me: FE.windRight, opp: oppIdle(), dur: 0.3, hold: 0, caption: 'Рукоять перед головой, как для Zwerchhau справа' },
+      { me: FE.showRight, opp: FE.oppCoverLeft, dur: 0.3, hold: 0.05, caption: 'Показ в левую сторону головы — противник закрывает её' },
+      { me: FE.windLeft, opp: FE.oppCoverLeft, dur: 0.34, hold: 0, caption: 'Удар отдёрнут, меч проходит над головой…' },
+      { me: FE.hitLeft, opp: FE.oppCoverRight, dur: 0.34, hold: 0.35, bind: true, caption: '…прыжок левой к его правой стороне и удар туда. Он успел закрыться?' },
+      { me: FE.duplLeft, opp: FE.oppCoverTurned, dur: 0.36, hold: 0.9, hit: 'me', caption: 'Duplieren: короткое лезвие за его мечом — в лицо' }
     ]
   },
 

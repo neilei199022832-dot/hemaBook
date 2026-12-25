@@ -59,8 +59,10 @@ const knightVersion = () => {
   return hash.digest('hex').slice(0, 12)
 }
 
-/** Тяжёлые файлы не сохраняем при установке: камера кэшируется при первом запуске, голоса — в фоне (cacheVoices) */
-const LAZY = ['mediapipe/', 'models/', 'voice/']
+/**
+ * Тяжёлые файлы не сохраняем при установке: камера и гравюры кэшируются при первом показе, голоса — в фоне (cacheVoices)
+ */
+const LAZY = ['mediapipe/', 'models/', 'voice/', 'plates/']
 
 /**
  * Офлайн-режим без зависимостей: после сборки создаёт sw.js из шаблона pwa/sw.js

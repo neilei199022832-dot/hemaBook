@@ -12,8 +12,10 @@ import { useSwipeNav } from '@/composables/useSwipeNav'
 import TermPager from '@/components/TermPager.vue'
 import GripChip from '@/components/GripChip.vue'
 import FencingScene from '@/components/FencingScene.vue'
-import { GUARD_POSE, detectOppGuard, guardChoice, sceneFor, withOppGuard } from '@/fencing/variants'
+import TermPlates from '@/components/TermPlates.vue'
+import { GUARD_POSE, detectOppGuard, guardChoice, reaches, sceneFor, withOppGuard } from '@/fencing/variants'
 import { RouterLink, useRoute } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { RouteName } from '@/models/RouteName'
 import { CAMERA_STRIKES } from '@/camera/strikes'
 import { isGuard } from '@/models/hema'
@@ -61,6 +63,11 @@ function showScene() {
 const myScene = computed(() => sceneFor(props.term.id, startGuard.value))
 /** Стойка противника в исходной иллюстрации */
 const oppDefault = computed(() => (myScene.value ? detectOppGuard(myScene.value) : null))
+/** Стойки, в которых удар из иллюстрации достаёт до противника: остальные не предлагаем */
+const oppFits = computed(() => {
+  const s = myScene.value
+  return new Set(s && oppDefault.value ? Object.keys(GUARD_POSE).filter((g) => g === oppDefault.value || reaches(s, g)) : [])
+})
 /** Выбранная стойка противника; null — как в описании */
 const oppGuard = ref<string | null>(null)
 watch(
@@ -68,7 +75,7 @@ watch(
   () => {
     // ?opp=… — пришли со страницы стойки, которую этот приём ломает
     const q = queryId('opp')
-    oppGuard.value = q && GUARD_POSE[q] ? q : null
+    oppGuard.value = q && oppFits.value.has(q) ? q : null
   },
   { immediate: true }
 )
@@ -82,11 +89,11 @@ const oppRelevant = computed(() => {
     ...store.allGuards.filter((g) => g.brokenBy.includes(id)).map((g) => g.id),
     'pflug'
   ]
-  return [...new Set(ids)].filter((g) => GUARD_POSE[g])
+  return [...new Set(ids)].filter((g) => oppFits.value.has(g))
 })
 /** Остальные стойки выбранной школы — в выпадающем списке */
 const oppOthers = computed(() =>
-  store.visibleGuards.filter((g) => GUARD_POSE[g.id] && !oppRelevant.value.includes(g.id))
+  store.visibleGuards.filter((g) => oppFits.value.has(g.id) && !oppRelevant.value.includes(g.id))
 )
 const oppActive = computed(() => oppGuard.value ?? oppDefault.value)
 function pickOpp(g: string) {
@@ -125,6 +132,9 @@ function showChain() {
   chain.value = true
   sceneBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
+
+/** На широком экране гравюры стоят рядом с анимацией, на узком — сразу под ней */
+const wide = useMediaQuery('(min-width: 1024px)')
 
 // Свайп по статье — к соседней стойке или приёму
 const articleEl = ref<HTMLElement>()
@@ -251,6 +261,8 @@ useSwipeNav(
           <img v-if="term.image" :src="term.image" :alt="term.name.original" class="h-full w-full rounded-lg object-cover" />
           <span v-else class="text-sm">Иллюстрация появится здесь</span>
         </div>
+
+        <TermPlates v-if="!wide" :id="term.id" />
 
         <div class="flex flex-col gap-3">
           <a
@@ -381,6 +393,7 @@ useSwipeNav(
       </div>
 
       <aside class="grid grid-cols-1 content-start gap-4 sm:grid-cols-2 lg:flex lg:flex-col lg:gap-5">
+        <TermPlates v-if="wide" :id="term.id" />
         <template v-for="r in relations" :key="r.title">
           <section v-if="r.ids.length || r.note" class="card flex flex-col gap-3 p-4">
             <h3 class="text-hint text-xs font-medium uppercase tracking-wider">{{ r.title }}</h3>

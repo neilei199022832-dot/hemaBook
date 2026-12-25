@@ -1,5 +1,6 @@
 import type { Scene } from '../types'
 import { BIND, inGuard, oppIdle, pose } from '../poses'
+import { G } from '../germanPoses'
 
 const D = 2.3
 
@@ -12,7 +13,7 @@ export const strikeScenes: Record<string, Scene> = {
       { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('vomTag'), opp: oppIdle(), dur: 0.6, hold: 0.5, caption: 'Замах: меч в Vom Tag' },
       {
-        me: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.48, 0], pitch: 2, lean: 12, torsoYaw: -8 }),
+        me: G.oberhau,
         opp: oppIdle(),
         dur: 0.4,
         hold: 0.9,
@@ -28,14 +29,14 @@ export const strikeScenes: Record<string, Scene> = {
     frames: [
       { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       {
-        me: pose({ hilt: [-0.02, 1.36, 0.34], pitch: 4, yaw: 150, roll: 90, torsoYaw: 38, lean: 2 }),
+        me: G.mittelWind,
         opp: oppIdle(),
         dur: 0.6,
         hold: 0.4,
         caption: 'Замах вправо, клинок горизонтально'
       },
       {
-        me: pose({ leg: 'right', x: 0.45, hilt: [0.48, 1.36, -0.05], pitch: 2, yaw: -24, roll: 90, lean: 10, torsoYaw: -16 }),
+        me: G.mittelhau,
         opp: oppIdle(),
         dur: 0.4,
         hold: 0.9,
@@ -52,11 +53,12 @@ export const strikeScenes: Record<string, Scene> = {
       { me: inGuard('pflug'), opp: oppIdle(), caption: 'Исходное положение' },
       { me: inGuard('wechsel', { x: 0.35 }), opp: oppIdle(), dur: 0.6, hold: 0.4, caption: 'Меч опущен в Wechsel' },
       {
-        me: pose({ leg: 'right', x: 0.55, hilt: [0.5, 1.05, 0.06], pitch: 6, yaw: -6, lean: 12, torsoYaw: -6 }),
+        me: G.unterhau,
         opp: oppIdle(),
         dur: 0.45,
         hold: 0.9,
         hit: 'me',
+        zone: 'arms',
         caption: 'Удар снизу вверх по рукам'
       }
     ]
@@ -75,7 +77,7 @@ export const strikeScenes: Record<string, Scene> = {
       },
       {
         me: inGuard('vomTagShoulder'),
-        opp: pose({ leg: 'right', x: 0.15, hilt: [0.3, 1.66, 0.04], pitch: 62, lean: 6, torsoYaw: -6 }),
+        opp: G.oberhauMid,
         dur: 0.35,
         hold: 0.05,
         caption: 'Противник бьёт сверху…'
@@ -103,21 +105,22 @@ export const strikeScenes: Record<string, Scene> = {
     distance: D,
     poster: 2,
     frames: [
-      { me: inGuard('vomTagShoulder'), opp: inGuard('ochs'), hold: 0.7, caption: 'Противник в Ochs угрожает уколом' },
+      { me: inGuard('vomTagShoulder'), opp: G.ochsLeft, hold: 0.7, caption: 'Противник в Ochs слева угрожает уколом' },
       {
         me: pose({ hilt: [0.1, 1.62, 0.3], pitch: 80, yaw: 20, lean: 4, torsoYaw: 26 }),
-        opp: inGuard('ochs'),
+        opp: G.ochsLeft,
         dur: 0.3,
         hold: 0.05,
-        caption: 'Широкий шаг вправо…'
+        caption: 'Замах — и широкий шаг правой ногой вправо…'
       },
       {
-        me: pose({ leg: 'right', x: 0.49, z: 0.2, hilt: [0.6, 1.66, -0.23], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
-        opp: inGuard('ochs'),
+        me: G.krump,
+        opp: G.ochsLeft,
         dur: 0.35,
         hold: 1,
         hit: 'me',
-        caption: '…и удар со скрещёнными руками по его рукам'
+        zone: 'arms',
+        caption: '…удар длинным лезвием со скрещёнными руками по его кистям'
       }
     ]
   },
@@ -128,35 +131,45 @@ export const strikeScenes: Record<string, Scene> = {
     frames: [
       { me: inGuard('vomTagShoulder'), opp: inGuard('vomTag'), hold: 0.6, caption: 'Противник в Vom Tag' },
       {
-        me: pose({ hilt: [0.06, 1.74, 0.3], pitch: 6, yaw: 150, roll: 90, lean: 2, torsoYaw: 30 }),
-        opp: pose({ leg: 'right', x: 0.15, hilt: [0.3, 1.66, 0.04], pitch: 62, lean: 6, torsoYaw: -6 }),
+        me: G.zwerchWind,
+        opp: G.oberhauMid,
         dur: 0.35,
         hold: 0.05,
-        caption: 'Он бьёт сверху — руки поднимаются над головой…'
+        caption: 'Он бьёт сверху — рукоять поднимается перед головой, большой палец снизу…'
       },
       {
-        me: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, -0.04], pitch: -6, yaw: -16, roll: 90, lean: 8, torsoYaw: -16 }),
-        opp: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.62, 0.02], pitch: 12, lean: 8, torsoYaw: -6 }),
+        me: G.zwerch.me,
+        opp: G.zwerch.opp,
         dur: 0.35,
         hold: 1,
         hit: 'me',
-        caption: '…горизонтальный удар в голову: рукоять сама закрывает от удара'
+        bind: true,
+        caption: '…его удар пойман сильной частью, а короткое лезвие — уже в голове'
       }
     ]
   },
 
   schielhau: {
     distance: D,
-    poster: 1,
+    poster: 2,
     frames: [
       { me: inGuard('vomTagShoulder'), opp: inGuard('langort'), hold: 0.8, caption: 'Противник в Langort: остриё вперёд' },
       {
-        me: pose({ leg: 'right', x: 0.6, hilt: [0.55, 1.62, 0.04], pitch: -22, yaw: 6, roll: 180, lean: 12, torsoYaw: -6 }),
-        opp: pose({ hilt: [0.6, 1.22, 0.02], pitch: -18, yaw: 14, lean: 10, torsoYaw: 4 }),
+        me: G.schielBlade.me,
+        opp: G.schielBlade.opp,
         dur: 0.4,
+        hold: 0.15,
+        bind: true,
+        caption: 'Меч проворачивается: удар коротким лезвием сверху по его клинку…'
+      },
+      {
+        me: G.schiel.me,
+        opp: G.schiel.opp,
+        dur: 0.28,
         hold: 1,
         hit: 'me',
-        caption: 'Удар коротким лезвием поверх его клинка в плечо — остриё уходит в сторону'
+        bind: true,
+        caption: '…и с шагом правой остриё входит в шею, не отпуская его меч'
       }
     ]
   },
@@ -167,12 +180,30 @@ export const strikeScenes: Record<string, Scene> = {
     frames: [
       { me: inGuard('vomTag'), opp: inGuard('alber'), hold: 0.8, caption: 'Противник в Alber ждёт атаки' },
       {
-        me: pose({ leg: 'right', x: 0.45, hilt: [0.62, 1.5, 0], pitch: 5, lean: 14, torsoYaw: -8 }),
-        opp: pose({ hilt: [0.36, 1.0, 0.04], pitch: -12, lean: 6 }),
+        me: G.scheitel.me,
+        opp: G.scheitel.opp,
         dur: 0.4,
+        hold: 0.9,
+        hit: 'me',
+        caption: 'Длинный вертикальный удар в голову — из Alber не успеть'
+      },
+      { me: inGuard('vomTag'), opp: inGuard('alber'), dur: 0.6, hold: 0.4, caption: 'А если он успеет закрыться?' },
+      {
+        me: G.krone.me,
+        opp: G.krone.opp,
+        dur: 0.4,
+        hold: 0.5,
+        bind: true,
+        caption: '«Корона»: он поднял над головой и гарду, и остриё'
+      },
+      {
+        me: G.kroneStich.me,
+        opp: G.kroneStich.opp,
+        dur: 0.35,
         hold: 1,
         hit: 'me',
-        caption: 'Вертикальный удар на полной длине — из Alber не успеть'
+        zone: 'body',
+        caption: 'Руки остаются высоко, навершие вверх — остриё опускается через гарду в грудь'
       }
     ]
   },

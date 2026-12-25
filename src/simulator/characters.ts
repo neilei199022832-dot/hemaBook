@@ -104,7 +104,7 @@ export const CHARACTERS: Character[] = [
   {
     id: 'feinter',
     name: 'Финтёр',
-    text: 'Не идёт напрямую: обвивы, рывки, удары за клинок.',
+    text: 'Не идёт напрямую: навивания, рывки, удары за клинок.',
     strategy: 'feinter',
     guards: ['ochs', 'pflug', 'vomTag'],
     likes: { indirect: 7, wait: 2, press: 0.3 }

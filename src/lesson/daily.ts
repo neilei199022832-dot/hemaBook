@@ -1,4 +1,4 @@
-import { answersOf, breaksAlso, otherSchool, sameLook, sameWord, worksAlso } from '@/lesson/ambiguous'
+import { breaksAlso, otherSchool, sameLook, sameWord, worksAlso } from '@/lesson/ambiguous'
 import { isGuard, type Guard, type HemaTerm, type MistakeDemo, type Technique, type TechniqueKind } from '@/models/hema'
 import { scenes } from '@/fencing/scenes'
 
@@ -161,7 +161,7 @@ function answersTo(g: Guard, attackIds: string[], m: LearnerModel) {
   const out: { t: Technique; attack: Technique }[] = []
   for (const t of m.techniques) {
     if (t.kind === 'footwork' || !sameSchool(g, t)) continue
-    const hit = answersOf(t).find((id) => attackIds.includes(id) && id !== t.id)
+    const hit = t.counters.find((id) => attackIds.includes(id) && id !== t.id)
     const attack = hit ? m.getTerm(hit) : undefined
     if (attack && !isGuard(attack)) out.push({ t, attack })
   }
@@ -178,7 +178,7 @@ export function techniquesFrom(g: Guard, techniques: Technique[]) {
 
 /** salt — школа: у каждой школы в один день свой случайный выбор */
 /** Версия генератора: урок старой версии пересобирается, если его шаг «Противодействие» ещё не пройден */
-export const LESSON_VERSION = 3
+export const LESSON_VERSION = 4
 
 export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): DailyLesson | null {
   const rng = makeRng(hashString(`hema-lesson:${date}${salt ? ':' + salt : ''}`))
@@ -215,7 +215,7 @@ export function buildLesson(m: LearnerModel, date = todayKey(), salt = ''): Dail
   const attacks = ranked(fromG.filter((t) => ATTACK_KINDS.includes(t.kind))).slice(0, 4)
 
   // 3. Что противостоит стойке: атака, которая её ломает, и стойка, из которой её проводят
-  const breakers = uniq([...guard.brokenBy, ...m.techniques.filter((t) => answersOf(t).includes(guard.id)).map((t) => t.id)])
+  const breakers = uniq([...guard.brokenBy, ...m.techniques.filter((t) => t.counters.includes(guard.id)).map((t) => t.id)])
     .map((id) => m.getTerm(id))
     .filter((t): t is Technique => !!t && !isGuard(t) && !attacks.some((a) => a.id === t.id))
   let counterAttack: Technique | undefined = breakers.sort((a, b) => w(b.id) - w(a.id))[0]
@@ -508,7 +508,7 @@ class QuestionBuilder {
 
   /** Против чего работает приём; верный ответ — из пройденного */
   worksAgainst(t: Technique, passed: Set<string>): LessonQuestion | null {
-    const right = shuffle(this.rng, answersOf(t).filter((id) => passed.has(id))).map((id) => this.m.getTerm(id)).find((x) => !!x)
+    const right = shuffle(this.rng, t.counters.filter((id) => passed.has(id))).map((id) => this.m.getTerm(id)).find((x) => !!x)
     if (!right) return null
     return {
       kind: 'counters',
@@ -581,10 +581,10 @@ class QuestionBuilder {
       })
     }
     // Против чего работает атака урока
-    const withCounters = attacks.filter((t) => answersOf(t).some((id) => get(id)))
+    const withCounters = attacks.filter((t) => t.counters.some((id) => get(id)))
     const ct = withCounters.sort((a, b) => w(b.id) - w(a.id))[0]
     if (ct) {
-      const answer = get(answersOf(ct).find((id) => get(id)))!
+      const answer = get(ct.counters.find((id) => get(id)))!
       out.push({
         kind: 'counters',
         subject: ct.id,

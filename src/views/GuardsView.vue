@@ -26,7 +26,8 @@ const groups = computed(() => [
       <p class="text-muted max-w-2xl">
         Leger — положения, из которых фехтовальщик угрожает и атакует. Лихтенауэр называет четыре
         основные стойки, остальные — их вариации и дополнения поздних мастеров. У Фиоре де'и Либери
-        двенадцать стоек (poste) меча в двух руках.
+        двенадцать стоек (poste) меча в двух руках; здесь разобраны одиннадцать — без второй,
+        средней формы «Клыка кабана» (Dente di Zenghiaro la Mezana).
       </p>
       <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         <RouterLink :to="{ name: RouteName.ComparePage }" class="inline-flex items-center gap-1 text-primary hover:underline">

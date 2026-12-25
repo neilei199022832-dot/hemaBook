@@ -1,0 +1,16 @@
+The pictures in this folder are details of pages from three fencing books. The page scans were
+downloaded from Wiktenauer (https://wiktenauer.com), then cropped and reduced for this project.
+
+meyer-*.webp
+  Joachim Meyer, Gründtliche Beschreibung der freyen Ritterlichen unnd Adelichen kunst des Fechtens,
+  Strasbourg, 1570. Coloured woodcuts, copy of the Universitätsbibliothek Leipzig:
+  https://digital.ub.uni-leipzig.de/object/viewid/0000009663
+  Listed on Wiktenauer as public domain.
+
+krakow-*.webp
+  MS Germ.Quart.2020 ("Goliath"), c. 1535-1540, Biblioteka Jagiellońska, Kraków.
+  Listed on Wiktenauer as public domain.
+
+getty-*.webp
+  Fiore de'i Liberi, Fior di Battaglia, MS Ludwig XV 13, J. Paul Getty Museum, Los Angeles.
+  Digital images courtesy of the Getty's Open Content Program.

@@ -7,6 +7,7 @@ import { RouteName } from '@/models/RouteName'
 import { useMasteryStore } from '@/stores/mastery'
 import { heightLabels } from '@/utils/labels'
 import { scenes } from '@/fencing/scenes'
+import { PLATES, plateUrl } from '@/data/plates'
 import FencingScene from '@/components/FencingScene.vue'
 import MasteryRing from '@/components/MasteryRing.vue'
 
@@ -33,6 +34,10 @@ useIntersectionObserver(
   { threshold: [0, 0.75, 1] }
 )
 const active = computed(() => hovered.value || (touch.value && inView.value))
+
+/** Гравюра из трактата; без сети новая картинка не загрузится — тогда карточка обходится без неё */
+const plate = computed(() => PLATES[props.term.id]?.[0])
+const plateFailed = ref(false)
 
 const height = computed(() => (props.term.height ? heightLabels[props.term.height] : null))
 </script>
@@ -62,7 +67,20 @@ const height = computed(() => (props.term.height ? heightLabels[props.term.heigh
       </div>
       <MasteryRing v-if="mastery.scoreOf(term.id)" :score="mastery.scoreOf(term.id)" :due="mastery.isDue(term.id)" :size="36" />
     </div>
-    <p class="text-muted text-sm leading-relaxed">{{ term.summary }}</p>
+    <p class="text-muted text-sm leading-relaxed">
+      <img
+        v-if="plate && !plateFailed"
+        :src="plateUrl(plate, true)"
+        alt=""
+        width="240"
+        height="180"
+        loading="lazy"
+        decoding="async"
+        class="float-right ml-3 mt-1 h-auto w-20 rounded-sm border border-border-default"
+        @error="plateFailed = true"
+      />
+      {{ term.summary }}
+    </p>
     <div v-if="height" class="text-hint mt-auto pt-1 text-xs">{{ height }}</div>
   </RouterLink>
 </template>

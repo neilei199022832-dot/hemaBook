@@ -1,4 +1,4 @@
-import type { Pose } from '../fencing/types'
+import type { HitZone, Pose } from '../fencing/types'
 
 /**
  * Роли в поединке: A — тот, кто начинает (берёт инициативу), B — отвечающий.
@@ -17,6 +17,8 @@ export interface RoleFrame {
   dur?: number
   hold?: number
   hit?: Role | 'both'
+  /** Куда приходит удар; без указания — в голову */
+  zone?: HitZone
   bind?: boolean
 }
 

@@ -1,96 +1,47 @@
 import { BIND, inGuard, millPhases, pose, type GuardName } from '../fencing/poses'
-import type { Pose } from '../fencing/types'
+import { G } from '../fencing/germanPoses'
+import { moveX } from '../fencing/layout'
+import { extendArms } from '../fencing/reach'
+import type { HitZone, Pose } from '../fencing/types'
 import type { FightOption, FightState, Rating, RoleFrame, StateId } from './types'
 
 /**
  * Граф ситуаций поединка по логике Лихтенауэра.
- * Позы заданы в локальных координатах бойца, поэтому одинаково подходят для A и B.
+ * Позы приёмов — общие с иллюстрациями (germanPoses.ts); здесь только те, что нужны эмулятору.
+ * Они заданы в локальных координатах бойца, поэтому одинаково подходят для A и B.
  */
 
 // ── Позы ─────────────────────────────────────────────────────────────
 /** Мельница с шагом вперёд на каждый удар */
 const MILL = millPhases(0, true)
-/** Мельница продолжается на месте, куда боец уже надвинулся */
-const MILLC = millPhases(0.6)
+/** Следующий оборот — на месте, куда боец уже надвинулся */
+const MILLC = millPhases(0.6, false, 1)
 
-export const P = {
-  vomTag: inGuard('vomTagShoulder'),
+const P = {
   pflug: inGuard('pflug'),
-  wechsel: inGuard('wechsel'),
   zornhut: inGuard('zornhut'),
   back: inGuard('pflug', { x: -0.45 }),
 
-  oberhauMid: pose({ leg: 'right', x: 0.15, hilt: [0.3, 1.66, 0.04], pitch: 62, lean: 6, torsoYaw: -6 }),
-  oberhauHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.48, 0], pitch: 2, lean: 12, torsoYaw: -8 }),
+  /** Удар сверху ушёл в воздух */
   oberhauMiss: pose({ leg: 'right', x: 0.35, hilt: [0.5, 1.2, 0], pitch: -30, lean: 12, torsoYaw: -8 }),
-  oberhauLanding: pose({ leg: 'right', x: 0.3, hilt: [0.42, 1.42, 0], pitch: 8, lean: 8, torsoYaw: -8 }),
-
-  stichMid: pose({ x: 0.25, hilt: [0.52, 1.3, 0.06], pitch: 8, yaw: -4, lean: 10, torsoYaw: 10 }),
-  stichHit: pose({ x: 0.35, hilt: [0.6, 1.24, 0.06], pitch: 10, yaw: -4, lean: 14, torsoYaw: 10 }),
-  stichDeflected: pose({ x: 0.3, hilt: [0.5, 1.32, 0.08], pitch: -2, yaw: 16, lean: 10, torsoYaw: 10 }),
-  stichPushed: pose({ x: 0.3, hilt: [0.5, 1.28, 0.08], pitch: -4, yaw: 24, lean: 10, torsoYaw: 10 }),
-  oberhauDouble: pose({ leg: 'right', x: 0.35, hilt: [0.55, 1.5, 0], pitch: 2, lean: 12, torsoYaw: -8 }),
-
-  unterMid: pose({ leg: 'right', x: 0.3, hilt: [0.35, 0.95, 0.08], pitch: -25, yaw: -6, lean: 10, torsoYaw: -6 }),
-  unterLow: pose({ leg: 'right', x: 0.42, hilt: [0.45, 0.92, 0.05], pitch: -26, yaw: -6, lean: 14, torsoYaw: -6 }),
-  unterHit: pose({ leg: 'right', x: 0.55, hilt: [0.5, 1.05, 0.06], pitch: 6, yaw: -6, lean: 12, torsoYaw: -6 }),
-
-  // Связка после Zornhau: striker — тот, кто ударил навстречу, bound — чей удар сбит
-  bindStriker: BIND.striker,
-  bindBound: BIND.bound,
-  zornort: BIND.zornort,
-  boundDeflected: BIND.deflected,
-  boundRetreat: pose({ x: -0.3, hilt: [0.35, 1.3, 0.1], pitch: 35, yaw: 10, lean: 2, torsoYaw: 10 }),
-
-  strongPress: BIND.strong,
-  pressedAside: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.4, 0.04], pitch: 20, yaw: 2, lean: 10, torsoYaw: -8 }),
-  strongFalls: pose({ leg: 'right', x: 0.3, hilt: [0.58, 1.2, 0.04], pitch: -12, yaw: -10, lean: 16, torsoYaw: -6 }),
-  clinch: pose({ leg: 'right', x: 0.35, hilt: [0.5, 1.45, 0.04], pitch: 26, yaw: -4, lean: 16, torsoYaw: -6 }),
-
-  zuckBack: pose({ leg: 'right', x: 0.1, hilt: [0.16, 1.32, 0.18], pitch: 32, yaw: 12, lean: 0, torsoYaw: 6 }),
-  zuckHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.55, -0.12], pitch: 2, yaw: -4, lean: 14, torsoYaw: -6 }),
-  abnUp: pose({ leg: 'right', x: 0.3, hilt: [0.2, 1.8, 0.08], pitch: 80, lean: 6, torsoYaw: -10 }),
-  abnHit: pose({ leg: 'right', x: 0.45, hilt: [0.55, 1.5, -0.14], pitch: 0, yaw: 6, roll: -30, lean: 14, torsoYaw: -10 }),
-  duplHit: pose({ leg: 'right', x: 0.48, hilt: [0.58, 1.55, 0.22], pitch: 6, yaw: -16, roll: 180, lean: 14, torsoYaw: -6 }),
-  duplHitLong: pose({ leg: 'right', x: 0.62, hilt: [0.62, 1.62, 0.04], pitch: -4, yaw: 24, roll: 180, lean: 14, torsoYaw: -6 }),
-  mutWind: pose({ leg: 'right', x: 0.35, hilt: [0.45, 1.75, 0.04], pitch: -28, yaw: -4, roll: 90, lean: 10, torsoYaw: -4 }),
-  mutHit: pose({ leg: 'right', x: 0.5, hilt: [0.6, 1.55, 0], pitch: -34, yaw: -2, roll: 90, lean: 16, torsoYaw: -4 }),
-
-  windHigh: pose({ leg: 'right', x: 0.25, hilt: [0.45, 1.62, 0.02], pitch: -15, yaw: -2, roll: 90, lean: 10, torsoYaw: -4 }),
-  windHit: pose({ leg: 'right', x: 0.34, hilt: [0.55, 1.6, 0.06], pitch: -9, yaw: -6, roll: 90, lean: 14, torsoYaw: -4 }),
-  windCounter: pose({ leg: 'right', x: 0.3, hilt: [0.36, 1.77, 0], pitch: -9, roll: 90, lean: 8, torsoYaw: -4 }),
-
-  zwerchWind: pose({ hilt: [0.06, 1.74, 0.3], pitch: 6, yaw: 150, roll: 90, lean: 2, torsoYaw: 30 }),
-  zwerchHit: pose({ leg: 'right', x: 0.4, z: 0.18, hilt: [0.42, 1.78, -0.04], pitch: -6, yaw: -16, roll: 90, lean: 8, torsoYaw: -16 }),
-  strikeOnForte: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.62, 0.02], pitch: 12, lean: 8, torsoYaw: -6 }),
-  krumpHit: pose({ leg: 'right', x: 0.2, z: 0.22, hilt: [0.58, 1.55, -0.12], pitch: -12, yaw: -22, roll: -30, lean: 12, torsoYaw: -20 }),
-
-  blockHigh: pose({ hilt: [0.3, 1.75, 0.02], pitch: 8, yaw: -75, roll: 90, lean: 2, torsoYaw: 8 }),
-  onBlock: pose({ leg: 'right', x: 0.3, hilt: [0.5, 1.6, 0.02], pitch: 12, lean: 8, torsoYaw: -8 }),
-
-  absetzenBind: pose({ x: 0.22, hilt: [0.42, 1.42, -0.08], pitch: 5, yaw: 6, roll: 60, lean: 8, torsoYaw: 0 }),
-  absetzenHit: pose({ x: 0.42, hilt: [0.56, 1.52, -0.04], pitch: 0, roll: 60, lean: 12, torsoYaw: 0 }),
+  /** Середина укола и удара снизу: противник ещё может ответить */
+  stichMid: pose({ x: 0.1, hilt: [0.52, 1.3, 0.06], pitch: 8, yaw: -4, lean: 10, torsoYaw: 10 }),
+  unterMid: pose({ leg: 'right', x: 0.3, hilt: [0.5, 0.86, 0.16], pitch: -36, yaw: 6, lean: 10, torsoYaw: -6 }),
   /** Глубокий удар снизу: противник подходит сам, поэтому верхний удар достаёт с отставленной ногой */
   unterDeep: pose({ leg: 'right', x: 0.74, hilt: [0.45, 0.92, 0.05], pitch: -26, yaw: -6, lean: 14, torsoYaw: -6 }),
   ueberlaufen: pose({ x: -0.2, hilt: [0.75, 1.5, 0], pitch: 2, lean: 18, wide: 0.6, torsoYaw: 4 }),
-  nachreisen: pose({ leg: 'right', x: 0.5, hilt: [0.55, 1.5, 0], pitch: 2, lean: 14, torsoYaw: -8 }),
-  ansetzen: pose({ x: 0.48, hilt: [0.62, 1.2, 0.06], pitch: 9, yaw: -4, lean: 14, torsoYaw: 10 }),
+  /** Выход из связки назад */
+  boundRetreat: pose({ x: -0.3, hilt: [0.35, 1.3, 0.1], pitch: 35, yaw: 10, lean: 2, torsoYaw: 10 }),
 
-  // Удары, ломающие стойки (финал перед попаданием)
-  krumpBreak: pose({ leg: 'right', x: 0.49, z: 0.2, hilt: [0.6, 1.66, -0.23], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
-  zwerchBreak: pose({ leg: 'right', x: 0.62, z: 0.18, hilt: [0.42, 1.78, -0.04], pitch: -6, yaw: -16, roll: 90, lean: 8, torsoYaw: -16 }),
-  schielBreak: pose({ leg: 'right', x: 0.6, hilt: [0.55, 1.62, 0.04], pitch: -22, yaw: 6, roll: 180, lean: 12, torsoYaw: -6 }),
-  scheitelBreak: pose({ leg: 'right', x: 0.45, hilt: [0.62, 1.5, 0], pitch: 5, lean: 14, torsoYaw: -8 }),
-  ansetzenLow: pose({ x: 0.5, hilt: [0.62, 1.22, 0.06], pitch: 8, yaw: -4, lean: 14, torsoYaw: 10 }),
-
-  nachreisenShort: pose({ leg: 'right', x: 0.05, hilt: [0.55, 1.5, 0], pitch: 2, lean: 14, torsoYaw: -8 }),
-  blockClose: pose({ x: 0.45, hilt: [0.3, 1.75, 0.02], pitch: 8, yaw: -75, roll: 90, lean: 2, torsoYaw: 8 }),
-  langortThrust: pose({ x: 0.0, hilt: [0.66, 1.4, 0.02], pitch: -4, lean: 16, torsoYaw: 4 }),
-  stepInto: pose({ leg: 'right', x: 0.6, hilt: [0.35, 1.1, 0.08], pitch: 30, yaw: -6, lean: 10, torsoYaw: -6 }),
-
-  throwIn: pose({ leg: 'right', x: 0.8, height: 0.74, hilt: [0.48, 1.74, 0.1], pitch: 70, yaw: 6, lean: 24, torsoYaw: -6 }),
-  throwDone: pose({ leg: 'right', x: 1.0, height: 0.76, hilt: [0.36, 1.72, -0.06], pitch: 120, yaw: 10, lean: 20, torsoYaw: -20 }),
-  thrown: pose({ leg: 'right', x: 0.15, height: 0.8, hilt: [0.2, 1.75, 0], pitch: 80, lean: -22, torsoYaw: -6, wide: 0.8 })
+  // Мельница: углы продолжают вращение после MILL.upR
+  /** Противник шагнул навстречу — и попал под удар справа */
+  stepInto: pose({ leg: 'right', x: 0.12, hilt: [0.4, 1.04, 0.04], pitch: 24, yaw: -2, lean: 8, torsoYaw: -6 }),
+  millHit: pose({ leg: 'left', x: 0.59, hilt: [0.56, 1.59, -0.01], pitch: -716, yaw: -0.5, roll: 25, lean: 10, torsoYaw: 4 }),
+  /** Удар справа принят на поднятый клинок… */
+  millParry: pose({ hilt: [0.4, 1.42, 0.02], pitch: 50, yaw: -15.5, lean: 0, torsoYaw: 6 }),
+  millOnParry: pose({ leg: 'left', x: 0.6, hilt: [0.57, 1.5, 0.06], pitch: -707, yaw: -1.5, lean: 10, torsoYaw: 4 }),
+  /** …а следующий приходит слева */
+  millHitLeft: pose({ leg: 'left', x: 0.77, z: -0.06, hilt: [0.56, 1.58, 0], pitch: -1076, yaw: 3, roll: -25, lean: 12, torsoYaw: 12 })
 }
 
 // ── Состояния ────────────────────────────────────────────────────────
@@ -118,7 +69,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Остриё по прямой короче любой дуги: укол входит в момент, когда клинок {A} уходит назад, и {B} при этом остаётся на дистанции.',
         next: 'hitB',
         frames: [
-          { A: MILLC.backL, B: P.langortThrust, caption: '{B} колет, пока клинок {A} уходит назад', dur: 0.3, hold: 0.7, hit: 'B' }
+          { A: MILLC.cutR, caption: 'Клинок {A} проходит перед {B}…', dur: 0.25, hold: 0 },
+          { A: MILLC.backL, B: G.stichMill, caption: '…и пока он уходит назад, {B} колет поверх рук', dur: 0.3, hold: 0.7, hit: 'B' }
         ]
       },
       {
@@ -129,7 +81,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Поймав ритм, можно ударить сверху, пока клинок {A} на нижней половине круга. Нужен точный тайминг — ошибка на долю секунды встречает следующий удар.',
         next: 'hitB',
         frames: [
-          { A: MILLC.backR, B: P.nachreisenShort, caption: '{B} бьёт сверху, когда меч {A} внизу', dur: 0.35, hold: 0.7, hit: 'B' }
+          { A: MILLC.cutR, caption: 'Клинок {A} проходит перед {B}…', dur: 0.25, hold: 0 },
+          { A: MILLC.backL, B: G.cutMill, caption: '…{B} бьёт сверху, пока меч {A} внизу и сзади', dur: 0.32, hold: 0.7, hit: 'B' }
         ]
       },
       {
@@ -138,7 +91,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'risky',
         why: 'Безопасно: мельница не достаёт. Но {A} продолжает давить и сохраняет инициативу.',
         next: 'start',
-        frames: [{ A: MILLC.upR, B: P.back, caption: '{B} отходит от вращающегося клинка', dur: 0.35, hold: 0.3 }]
+        frames: [{ A: MILLC.cutR, B: P.back, caption: '{B} отходит от вращающегося клинка', dur: 0.35, hold: 0.3 }]
       },
       {
         id: 'stepIn',
@@ -146,7 +99,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Шаг в мельницу встречает очередной удар: именно этого она и ждёт.',
         next: 'hitA',
-        frames: [{ A: MILLC.cutL, B: P.stepInto, caption: '{B} шагает вперёд и попадает под удар', dur: 0.3, hold: 0.7, hit: 'A' }]
+        frames: [{ A: P.millHit, B: P.stepInto, caption: '{B} шагает вперёд и попадает под удар', dur: 0.3, hold: 0.7, hit: 'A' }]
       },
       {
         id: 'block',
@@ -155,8 +108,9 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Блок закрывает одну сторону, а следующий удар мельницы уже идёт с другой.',
         next: 'hitA',
         frames: [
-          { A: MILLC.upL, B: P.blockClose, caption: '{B} ставит блок…', dur: 0.25, hold: 0.05 },
-          { A: MILLC.cutL, B: P.blockClose, caption: '…а удар приходит с другой стороны', dur: 0.3, hold: 0.7, hit: 'A' }
+          { A: P.millOnParry, B: P.millParry, caption: '{B} ставит блок — удар справа остановлен…', dur: 0.28, hold: 0.05, bind: true },
+          { A: MILLC.upL, caption: '…но вращение продолжается…', dur: 0.3, hold: 0 },
+          { A: P.millHitLeft, caption: '…и следующий удар приходит с другой стороны', dur: 0.28, hold: 0.7, hit: 'A' }
         ]
       }
     ]
@@ -182,7 +136,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'risky',
         why: 'Иногда успевает, но инициатива остаётся у {A}, а клинок {B} занят защитой.',
         next: 'blocked',
-        frames: [{ B: P.blockHigh, caption: '{B} в последний момент подставляет клинок', dur: 0.3, hold: 0.4, bind: true }]
+        frames: [{ A: G.parry.me, B: G.parry.opp, caption: '{B} в последний момент подставляет клинок', dur: 0.3, hold: 0.4, bind: true }]
       },
       {
         id: 'counter',
@@ -190,7 +144,8 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Ломающий удар уже закрыл линию и приходит раньше: встречная атака опаздывает.',
         next: 'hitA',
-        frames: [{ B: P.oberhauMid, caption: 'Удар {A} попадает раньше', dur: 0.3, hold: 0.6, hit: 'A' }]
+        // Куда приходит удар, зависит от стойки — см. answerOptions()
+        frames: [{ caption: '{B} не успевает: удар {A} уже попал', dur: 0.3, hold: 0.6, hit: 'A' }]
       }
     ]
   },
@@ -209,7 +164,7 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Удар гнева сбивает чужой клинок и сразу ставит остриё в лицо атакующему — защита и атака одним движением.',
         next: 'bind',
         frames: [
-          { A: P.bindBound, B: P.bindStriker, caption: '{B} бьёт Zornhau навстречу — связка, остриё {B} у лица {A}', dur: 0.35, hold: 0.4, bind: true }
+          { A: BIND.bound, B: BIND.striker, caption: '{B} бьёт Zornhau навстречу — связка, остриё {B} у лица {A}', dur: 0.35, hold: 0.4, bind: true }
         ]
       },
       {
@@ -220,19 +175,19 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Поперечный удар с поднятой рукоятью закрывает голову от удара сверху и сам попадает — «забирает всё, что идёт с крыши».',
         next: 'hitB',
         frames: [
-          { A: P.oberhauMid, B: P.zwerchWind, caption: '{B} поднимает руки над головой…', dur: 0.25, hold: 0 },
-          { A: P.strikeOnForte, B: P.zwerchHit, caption: '…удар {A} приходит в рукоять, а Zwerchhau — в голову', dur: 0.35, hold: 0.6, hit: 'B' }
+          { A: G.oberhauMid, B: G.zwerchWind, caption: '{B} поднимает руки над головой…', dur: 0.36, hold: 0 },
+          { A: G.zwerch.opp, B: G.zwerch.me, caption: '…удар {A} приходит в крестовину, а Zwerchhau — в голову', dur: 0.35, hold: 0.6, hit: 'B', bind: true }
         ]
       },
       {
         id: 'krumphau',
-        label: 'Krumphau со шагом в сторону',
+        label: 'Krumphau с шагом в сторону',
         technique: 'krumphau',
         rating: 'good',
         why: 'Шаг вправо уводит с линии удара, а кривой удар попадает по рукам. Требует точного тайминга.',
         next: 'hitB',
         frames: [
-          { A: P.oberhauLanding, B: P.krumpHit, caption: '{B} уходит вправо и бьёт по рукам {A}', dur: 0.4, hold: 0.6, hit: 'B' }
+          { A: G.krumpCut.opp, B: G.krumpCut.me, caption: '{B} уходит вправо и бьёт по рукам {A}', dur: 0.4, hold: 0.6, hit: 'B', zone: 'arms' }
         ]
       },
       {
@@ -242,7 +197,7 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Пассивная защита: удар остановлен, но инициатива остаётся у атакующего, а сам ты ничем не угрожаешь.',
         next: 'blocked',
         frames: [
-          { A: P.onBlock, B: P.blockHigh, caption: '{B} подставляет меч — удар {A} остановлен на блоке', dur: 0.35, hold: 0.4, bind: true }
+          { A: G.parry.me, B: G.parry.opp, caption: '{B} подставляет меч — удар {A} остановлен на блоке', dur: 0.35, hold: 0.4, bind: true }
         ]
       },
       {
@@ -259,7 +214,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Удар сверху достигает цели.',
         next: 'hitA',
-        frames: [{ A: P.oberhauHit, B: P.pflug, caption: 'Удар {A} попадает в голову', dur: 0.35, hold: 0.6, hit: 'A' }]
+        frames: [{ A: G.oberhau, B: P.pflug, caption: 'Удар {A} попадает в голову', dur: 0.35, hold: 0.6, hit: 'A' }]
       }
     ]
   },
@@ -268,7 +223,7 @@ export const FIGHT: Record<StateId, FightState> = {
     id: 'thrustIncoming',
     actor: 'B',
     title: 'Укол в лицо',
-    text: '{A} колет из Pflug. Остриё идёт прямо по линии — его нужно убрать с линии и сразу ответить.',
+    text: '{A} колет с шагом. Остриё идёт прямо в лицо — его нужно убрать с линии и сразу ответить.',
     options: [
       {
         id: 'absetzen',
@@ -278,8 +233,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Сильная часть клинка отводит остриё, а своё остриё в то же время идёт в цель — один темп вместо двух.',
         next: 'hitB',
         frames: [
-          { A: P.stichDeflected, B: P.absetzenBind, caption: '{B} отводит укол сильной частью клинка…', dur: 0.3, hold: 0.15, bind: true },
-          { A: P.stichPushed, B: P.absetzenHit, caption: '…и колет в лицо {A}', dur: 0.3, hold: 0.6, hit: 'B' }
+          { A: G.absetzenLowBind.opp, B: G.absetzenLowBind.me, caption: '{B} отводит укол сильной частью клинка…', dur: 0.3, hold: 0.15, bind: true },
+          { A: G.absetzenLow.opp, B: G.absetzenLow.me, caption: '…и с шагом правой колет в лицо {A}', dur: 0.3, hold: 0.6, hit: 'B', bind: true }
         ]
       },
       {
@@ -289,7 +244,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'good',
         why: 'Удар по клинку сбивает укол и приводит к связке, где остриё {B} уже на линии.',
         next: 'bind',
-        frames: [{ A: P.bindBound, B: P.bindStriker, caption: '{B} сбивает укол — связка', dur: 0.35, hold: 0.4, bind: true }]
+        frames: [{ A: BIND.bound, B: BIND.striker, caption: '{B} сбивает укол — связка', dur: 0.35, hold: 0.4, bind: true }]
       },
       {
         id: 'retreat',
@@ -305,7 +260,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Оба попадают одновременно (обоюдное поражение). В бою с острым оружием это проигрыш обоих.',
         next: 'double',
-        frames: [{ A: P.stichHit, B: P.oberhauDouble, caption: 'Укол и удар приходят одновременно', dur: 0.35, hold: 0.7, hit: 'both' }]
+        frames: [{ A: G.both.me, B: G.both.opp, caption: 'Укол и удар приходят одновременно', dur: 0.35, hold: 0.7, hit: 'both' }]
       }
     ]
   },
@@ -327,12 +282,12 @@ export const FIGHT: Record<StateId, FightState> = {
       },
       {
         id: 'versetzen',
-        label: 'Сбить клинок вниз',
+        label: 'Встретить клинок ударом (Versetzen)',
         technique: 'versetzen',
         rating: 'good',
-        why: 'Удар по клинку закрывает низ и приводит к связке с остриём на линии.',
+        why: 'Встречный удар останавливает клинок и приводит к связке, где остриё {B} уже на линии.',
         next: 'bind',
-        frames: [{ A: P.bindBound, B: P.bindStriker, caption: '{B} сбивает удар — связка', dur: 0.4, hold: 0.4, bind: true }]
+        frames: [{ A: BIND.bound, B: BIND.striker, caption: '{B} бьёт навстречу — связка', dur: 0.4, hold: 0.4, bind: true }]
       },
       {
         id: 'retreat',
@@ -340,7 +295,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'risky',
         why: 'Удар не достанет, но инициатива у {A}.',
         next: 'start',
-        frames: [{ A: P.unterHit, B: P.back, caption: '{B} отходит назад', dur: 0.4, hold: 0.3 }]
+        frames: [{ A: moveX(G.unterhau, -0.25), B: P.back, caption: '{B} отходит — удар проходит перед руками', dur: 0.4, hold: 0.3 }]
       },
       {
         id: 'nothing',
@@ -348,7 +303,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Удар снизу попадает по рукам.',
         next: 'hitA',
-        frames: [{ A: P.unterHit, B: P.pflug, caption: 'Удар {A} снизу попадает по рукам', dur: 0.4, hold: 0.6, hit: 'A' }]
+        frames: [{ A: G.unterhau, B: P.pflug, caption: 'Удар {A} снизу попадает по рукам', dur: 0.4, hold: 0.6, hit: 'A', zone: 'arms' }]
       }
     ]
   },
@@ -366,7 +321,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'best',
         why: 'Пока меч противника сзади, он не может защититься: удар в открытую голову.',
         next: 'hitB',
-        frames: [{ A: P.zornhut, B: P.nachreisen, caption: '{B} бьёт, пока меч {A} за спиной', dur: 0.35, hold: 0.6, hit: 'B' }]
+        frames: [{ A: P.zornhut, B: G.nachreisen, caption: '{B} бьёт, пока меч {A} за спиной', dur: 0.35, hold: 0.6, hit: 'B' }]
       },
       {
         id: 'ansetzen',
@@ -377,7 +332,7 @@ export const FIGHT: Record<StateId, FightState> = {
         next: 'hitB',
         frames: [
           { A: P.zornhut, B: P.pflug, caption: '{B} в Pflug', dur: 0.25, hold: 0 },
-          { A: P.zornhut, B: P.ansetzen, caption: '{B} колет в открытую грудь', dur: 0.3, hold: 0.6, hit: 'B' }
+          { A: P.zornhut, B: G.ansetzenLow, caption: '{B} колет в открытую грудь', dur: 0.3, hold: 0.6, hit: 'B', zone: 'body' }
         ]
       },
       {
@@ -386,7 +341,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Время, подаренное противником, упущено — теперь придётся защищаться от сильного удара.',
         next: 'oberhauIncoming',
-        frames: [{ A: P.oberhauMid, B: P.pflug, caption: '{A} спокойно наносит удар сверху', dur: 0.4, hold: 0.1 }]
+        frames: [{ A: G.oberhauMid, B: P.pflug, caption: '{A} спокойно наносит удар сверху', dur: 0.4, hold: 0.1 }]
       }
     ]
   },
@@ -404,7 +359,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'best',
         why: 'Не разрывая контакт, рукоять поднимается, и своё остриё сверху уходит в лицо — чужое остриё смещается с линии.',
         next: 'winding',
-        frames: [{ A: P.windHigh, B: P.bindStriker, caption: '{A} навивает: рукоять вверх, остриё к лицу {B}', dur: 0.45, hold: 0.4, bind: true }]
+        frames: [{ A: BIND.wind, B: BIND.pushed, caption: '{A} навивает: рукоять вверх, остриё к лицу {B}', dur: 0.45, hold: 0.4, bind: true }]
       },
       {
         id: 'press',
@@ -412,7 +367,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'good',
         why: 'Давление убирает чужое остриё с линии. Но жёсткость в связке можно использовать против тебя.',
         next: 'bindStrong',
-        frames: [{ A: P.strongPress, B: P.pressedAside, caption: '{A} сильно давит и сбивает остриё в сторону', dur: 0.4, hold: 0.4, bind: true }]
+        frames: [{ A: BIND.strong, B: G.pressed, caption: '{A} сильно давит и сбивает остриё в сторону', dur: 0.4, hold: 0.4, bind: true }]
       },
       {
         id: 'soft',
@@ -420,7 +375,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Мягкую связку противник продавливает: остриё просто идёт вперёд (Zornort).',
         next: 'hitB',
-        frames: [{ A: P.boundDeflected, B: P.zornort, caption: '{A} уступает — {B} колет в лицо', dur: 0.35, hold: 0.6, hit: 'B' }]
+        frames: [{ A: BIND.deflected, B: BIND.zornort, caption: '{A} уступает — {B} колет в лицо', dur: 0.35, hold: 0.6, hit: 'B', bind: true }]
       },
       {
         id: 'retreat',
@@ -428,7 +383,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Отход из связки — это открытие: противник следует за мечом (Nachreisen) и попадает.',
         next: 'hitB',
-        frames: [{ A: P.boundRetreat, B: P.nachreisen, caption: '{A} отходит — {B} бьёт вдогонку', dur: 0.4, hold: 0.6, hit: 'B' }]
+        frames: [{ A: P.boundRetreat, B: G.pursuit, caption: '{A} отходит — {B} шагает следом и бьёт вдогонку', dur: 0.4, hold: 0.6, hit: 'B' }]
       }
     ]
   },
@@ -447,8 +402,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Давление противника проваливается в пустоту, а остриё уже идёт в лицо с другой стороны.',
         next: 'hitB',
         frames: [
-          { A: P.strongFalls, B: P.zuckBack, caption: '{B} резко убирает меч — давление {A} проваливается…', dur: 0.3, hold: 0.05 },
-          { A: P.strongFalls, B: P.zuckHit, caption: '…и колет с другой стороны', dur: 0.3, hold: 0.6, hit: 'B' }
+          { A: G.strongFalls, B: G.zuckBack, caption: '{B} резко убирает меч — давление {A} проваливается…', dur: 0.3, hold: 0.05 },
+          { A: G.strongFalls, B: G.zucken, caption: '…и колет с другой стороны', dur: 0.3, hold: 0.6, hit: 'B' }
         ]
       },
       {
@@ -459,30 +414,18 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Клинок снимается вверх со связки и рубит в голову с открытой стороны.',
         next: 'hitB',
         frames: [
-          { A: P.strongPress, B: P.abnUp, caption: '{B} снимает клинок вверх…', dur: 0.3, hold: 0.05 },
-          { A: P.strongFalls, B: P.abnHit, caption: '…и рубит в голову с другой стороны', dur: 0.3, hold: 0.6, hit: 'B' }
+          { A: BIND.strong, B: G.abnUp, caption: '{B} снимает клинок вверх…', dur: 0.3, hold: 0.05 },
+          { A: G.strongFalls, B: G.abnehmen, caption: '…и рубит в голову с другой стороны', dur: 0.3, hold: 0.6, hit: 'B' }
         ]
       },
       {
         id: 'duplieren',
-        label: 'Duplieren — короткое лезвие за клинок',
+        label: 'Duplieren — за его клинок в голову',
         technique: 'duplieren',
         rating: 'good',
-        why: 'Не отходя из связки, удар коротким лезвием за чужой клинок в голову.',
+        why: 'Приём именно против твёрдой связки: навершие уходит под правую руку, и длинное лезвие на скрещённых руках бьёт за чужим клинком в голову.',
         next: 'hitB',
-        frames: [{ A: P.strongPress, B: P.duplHit, caption: '{B} бьёт коротким лезвием за клинок {A}', dur: 0.35, hold: 0.6, hit: 'B' }]
-      },
-      {
-        id: 'mutieren',
-        label: 'Mutieren — навить и уколоть вниз',
-        technique: 'mutieren',
-        rating: 'good',
-        why: 'Клинок навивается поверх чужого, остриё уходит в нижнюю зону.',
-        next: 'hitB',
-        frames: [
-          { A: P.strongPress, B: P.mutWind, caption: '{B} навивает клинок поверх…', dur: 0.35, hold: 0.05, bind: true },
-          { A: P.strongPress, B: P.mutHit, caption: '…и колет в нижнюю зону', dur: 0.3, hold: 0.6, hit: 'B' }
-        ]
+        frames: [{ A: BIND.strong, B: G.duplieren, caption: '{B} бьёт за клинком {A}, не отходя от него', dur: 0.35, hold: 0.6, hit: 'B' }]
       },
       {
         id: 'pushBack',
@@ -490,7 +433,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Сила против силы: оба застревают в клинче, и выигрывает тот, кто первым сменит действие.',
         next: 'stalemate',
-        frames: [{ A: P.clinch, B: P.clinch, caption: 'Оба давят — клинч', dur: 0.4, hold: 0.4, bind: true }]
+        frames: [{ A: G.clinch, B: G.clinch, caption: 'Оба давят — клинч', dur: 0.4, hold: 0.4, bind: true }]
       }
     ]
   },
@@ -509,8 +452,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Давление противника проваливается, а укол приходит с другой стороны.',
         next: 'hitA',
         frames: [
-          { A: P.zuckBack, B: P.strongFalls, caption: '{A} резко убирает меч…', dur: 0.3, hold: 0.05 },
-          { A: P.zuckHit, B: P.strongFalls, caption: '…и колет с другой стороны', dur: 0.3, hold: 0.6, hit: 'A' }
+          { A: G.zuckBack, B: G.strongFalls, caption: '{A} резко убирает меч…', dur: 0.3, hold: 0.05 },
+          { A: G.zucken, B: G.strongFalls, caption: '…и колет с другой стороны', dur: 0.3, hold: 0.6, hit: 'A' }
         ]
       },
       {
@@ -521,8 +464,9 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Когда противник высоко давит, можно пройти под его руками и бросить.',
         next: 'hitA',
         frames: [
-          { A: P.throwIn, B: P.clinch, caption: '{A} ныряет под руки {B}…', dur: 0.4, hold: 0.1 },
-          { A: P.throwDone, B: P.thrown, caption: '…и бросает через бедро', dur: 0.45, hold: 0.7 }
+          { A: G.runUnder.me, B: G.runUnder.opp, caption: '{A} ныряет под правую руку {B}…', dur: 0.45, hold: 0.1 },
+          { A: G.runBehind.me, B: G.runBehind.opp, caption: '…ставит правую ногу за его правую…', dur: 0.4, hold: 0.1 },
+          { A: G.runThrow.me, B: G.runThrow.opp, caption: '…и бросает назад через правое бедро', dur: 0.45, hold: 0.7 }
         ]
       },
       {
@@ -532,8 +476,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Противник первым меняет действие: рывок — и укол.',
         next: 'hitB',
         frames: [
-          { A: P.strongFalls, B: P.zuckBack, caption: '{B} первым рвёт клинок назад…', dur: 0.3, hold: 0.05 },
-          { A: P.strongFalls, B: P.zuckHit, caption: '…и колет', dur: 0.3, hold: 0.6, hit: 'B' }
+          { A: G.strongFalls, B: G.zuckBack, caption: '{B} первым рвёт клинок назад…', dur: 0.3, hold: 0.05 },
+          { A: G.strongFalls, B: G.zucken, caption: '…и колет', dur: 0.3, hold: 0.6, hit: 'B' }
         ]
       }
     ]
@@ -552,7 +496,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'best',
         why: 'Ответное навивание снова закрывает линию и возвращает угрозу.',
         next: 'windingBack',
-        frames: [{ A: P.windHigh, B: P.windCounter, caption: '{B} тоже навивает — клинки снова у лица друг друга', dur: 0.45, hold: 0.4, bind: true }]
+        frames: [{ A: BIND.wind, B: G.windCounter, caption: '{B} тоже навивает — клинки снова у лица друг друга', dur: 0.45, hold: 0.4, bind: true }]
       },
       {
         id: 'retreat',
@@ -560,7 +504,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'risky',
         why: 'Можно уйти, если сделать это вовремя, но инициатива достаётся {A}.',
         next: 'start',
-        frames: [{ A: P.windHigh, B: P.back, caption: '{B} отходит назад', dur: 0.4, hold: 0.3 }]
+        frames: [{ A: BIND.wind, B: P.back, caption: '{B} отходит назад', dur: 0.4, hold: 0.3 }]
       },
       {
         id: 'nothing',
@@ -568,7 +512,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Остриё сверху просто идёт вперёд в лицо.',
         next: 'hitA',
-        frames: [{ A: P.windHit, B: P.bindStriker, caption: '{A} колет сверху в лицо', dur: 0.3, hold: 0.6, hit: 'A' }]
+        frames: [{ A: BIND.windHit, B: BIND.pushed, caption: '{A} колет сверху в лицо', dur: 0.3, hold: 0.6, hit: 'A', bind: true }]
       }
     ]
   },
@@ -587,8 +531,8 @@ export const FIGHT: Record<StateId, FightState> = {
         why: 'Наверху всё закрыто — остриё уходит вниз поверх чужого клинка.',
         next: 'hitA',
         frames: [
-          { A: P.mutWind, B: P.windCounter, caption: '{A} переводит клинок…', dur: 0.3, hold: 0.05, bind: true },
-          { A: P.mutHit, B: P.windCounter, caption: '…и колет в нижнюю зону', dur: 0.3, hold: 0.6, hit: 'A' }
+          { A: G.mutWindHigh.me, B: G.mutWindHigh.opp, caption: '{A} поднимает руки и переваливает меч через клинок {B}…', dur: 0.3, hold: 0.05, bind: true },
+          { A: G.mutierenHigh.me, B: G.mutierenHigh.opp, caption: '…и колет в нижнюю зону', dur: 0.3, hold: 0.6, hit: 'A', zone: 'body', bind: true }
         ]
       },
       {
@@ -596,9 +540,9 @@ export const FIGHT: Record<StateId, FightState> = {
         label: 'Duplieren — удар за клинок',
         technique: 'duplieren',
         rating: 'good',
-        why: 'Короткое лезвие бьёт за клинок противника в голову.',
+        why: 'Клинок уходит за меч противника и бьёт в голову, не отходя от связки.',
         next: 'hitA',
-        frames: [{ A: P.duplHit, B: P.windCounter, caption: '{A} бьёт коротким лезвием за клинок', dur: 0.35, hold: 0.6, hit: 'A' }]
+        frames: [{ A: G.duplierenHigh, B: G.windCounter, caption: '{A} бьёт за клинком {B}', dur: 0.35, hold: 0.6, hit: 'A' }]
       },
       {
         id: 'retreat',
@@ -606,7 +550,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'risky',
         why: 'Обмен прекращается, инициатива переходит к противнику.',
         next: 'start',
-        frames: [{ A: P.back, B: P.windCounter, caption: '{A} отходит', dur: 0.4, hold: 0.3 }]
+        frames: [{ A: P.back, B: G.windCounter, caption: '{A} отходит', dur: 0.4, hold: 0.3 }]
       }
     ]
   },
@@ -622,20 +566,32 @@ export const FIGHT: Record<StateId, FightState> = {
         label: 'Duplieren — за клинок в голову',
         technique: 'duplieren',
         rating: 'best',
-        why: 'Не отрываясь от блока, короткое лезвие бьёт за чужой клинок.',
+        why: 'Не отходя от блока, клинок уходит за меч противника и бьёт в голову: руки скрещены, навершие под правой рукой.',
         next: 'hitA',
-        frames: [{ A: P.duplHitLong, B: P.blockHigh, caption: '{A} бьёт коротким лезвием за блок', dur: 0.35, hold: 0.6, hit: 'A' }]
+        frames: [{ A: G.duplieren, B: G.parry.opp, caption: '{A} бьёт за клинком {B}', dur: 0.35, hold: 0.6, hit: 'A' }]
       },
       {
         id: 'abnehmen',
-        label: 'Снять клинок и ударить снизу',
+        label: 'Abnehmen — снять вверх и рубить с другой стороны',
         technique: 'abnehmen',
         rating: 'good',
-        why: 'Блок защищает только верх — удар в открытый низ.',
+        why: 'Блок закрывает одну сторону головы: клинок снимается с него вверх и падает с другой.',
         next: 'hitA',
         frames: [
-          { A: P.zuckBack, B: P.blockHigh, caption: '{A} снимает клинок с блока…', dur: 0.3, hold: 0.05 },
-          { A: P.unterHit, B: P.blockHigh, caption: '…и бьёт снизу по рукам', dur: 0.35, hold: 0.6, hit: 'A' }
+          { A: G.abnUp, B: G.parry.opp, caption: '{A} снимает клинок с блока вверх…', dur: 0.3, hold: 0.05 },
+          { A: G.abnehmen, B: G.parry.opp, caption: '…и рубит в голову с другой стороны', dur: 0.32, hold: 0.6, hit: 'A' }
+        ]
+      },
+      {
+        id: 'unterhau',
+        label: 'Ударить снизу под блок',
+        technique: 'unterhau',
+        rating: 'good',
+        why: 'Блок закрывает только верх: снизу руки открыты.',
+        next: 'hitA',
+        frames: [
+          { A: inGuard('wechsel', { x: 0.3 }), B: G.parry.opp, caption: '{A} опускает клинок…', dur: 0.32, hold: 0.05 },
+          { A: G.unterhauUnder, B: G.parry.opp, caption: '…и бьёт снизу по рукам', dur: 0.35, hold: 0.6, hit: 'A', zone: 'arms' }
         ]
       },
       {
@@ -644,7 +600,7 @@ export const FIGHT: Record<StateId, FightState> = {
         rating: 'bad',
         why: 'Жёсткое давление даёт противнику возможность сыграть на нём — рывок или снятие клинка.',
         next: 'bindStrong',
-        frames: [{ A: P.strongPress, B: P.pressedAside, caption: '{A} давит на клинок {B}', dur: 0.4, hold: 0.4, bind: true }]
+        frames: [{ A: BIND.strong, B: G.pressedLeft, caption: '{A} давит на клинок {B}', dur: 0.4, hold: 0.4, bind: true }]
       }
     ]
   },
@@ -703,38 +659,69 @@ const guardName = (g: GuardName) => {
   return names[g] ?? g
 }
 
+interface Breaker {
+  technique: string
+  label: string
+  /** Удар за миг до попадания: противник ещё может ответить */
+  final: Pose
+  /** Куда он приходит; без указания — в голову */
+  zone?: HitZone
+  why: string
+}
+/** Удар на вытянутых руках, которому осталось до цели 12 см */
+const almost = (p: Pose) => extendArms(moveX(p, -0.12))
+
 /** Мастерский удар, ломающий стойку защитника */
-const BREAKERS: Partial<Record<GuardName, { technique: string; label: string; final: typeof P.krumpBreak; why: string }>> = {
+const BREAKERS: Partial<Record<GuardName, Breaker>> = {
   vomTag: {
     technique: 'zwerchhau',
     label: 'Zwerchhau',
-    final: P.zwerchBreak,
+    final: almost(pose({ leg: 'right', x: 0.91, z: 0.2, hilt: [0.46, 1.72, -0.14], pitch: -7, roll: -90, lean: 8, torsoYaw: -14 })),
     why: '«Zwerch nimmt, was vom Tag kommt»: поднятая рукоять закрывает от удара сверху, а клинок бьёт в голову.'
   },
   ochs: {
     technique: 'krumphau',
     label: 'Krumphau',
-    final: P.krumpBreak,
-    why: 'Кривой удар со шагом в сторону уходит с линии укола из Ochs и бьёт по рукам.'
+    // Противник держит меч справа, поэтому удар зеркальный: шаг влево, короткое лезвие
+    final: almost(G.krumpLeft),
+    zone: 'arms',
+    why: 'Кривой удар с шагом в сторону уходит с линии укола из Ochs и бьёт по рукам.'
   },
   pflug: {
     technique: 'schielhau',
     label: 'Schielhau',
-    final: P.schielBreak,
-    why: 'Косой удар коротким лезвием сбивает выставленное остриё Pflug и приходит в плечо.'
+    final: almost(G.schielPflug),
+    zone: 'body',
+    why: 'Косой удар коротким лезвием проходит поверх выставленного острия и приходит в правое плечо.'
   },
   langort: {
     technique: 'schielhau',
     label: 'Schielhau',
-    final: P.schielBreak,
-    why: 'Schielhau ломает Langort: удар поверх вытянутого клинка уводит остриё и попадает.'
+    final: almost(G.schiel.me),
+    why: 'Schielhau ломает Langort: короткое лезвие ложится на вытянутый клинок, уводит остриё, а своё идёт в шею.'
   },
   alber: {
     technique: 'scheitelhau',
     label: 'Scheitelhau',
-    final: P.scheitelBreak,
+    final: almost(G.scheitel.me),
     why: 'Темечный удар на полной длине: из Alber противник не успевает поднять меч к голове.'
   }
+}
+
+/** Варианты текущей ситуации: часть кадров зависит от стойки def, в которой ждёт защитник */
+export function answerOptions(state: StateId, def: GuardName): FightOption[] {
+  const { options } = FIGHT[state]
+  if (state === 'broken')
+    // Встречная атака опаздывает, и ломающий удар доходит туда, куда был нацелен
+    return options.map((o) => ({ ...o, frames: o.frames.map((f) => (f.hit ? { ...f, zone: BREAKERS[def]?.zone } : f)) }))
+  if (state === 'oberhauIncoming' && LOW.includes(def))
+    // Из низкой стойки меч идёт за голову через плечо: по прямой вывернулся бы локоть
+    return options.map((o) =>
+      o.id === 'zwerchhau'
+        ? { ...o, frames: [{ B: inGuard('vomTagShoulder'), caption: '{B} поднимает меч…', dur: 0.3, hold: 0 }, ...o.frames] }
+        : o
+    )
+  return options
 }
 
 /** Переход в нужную стойку перед атакой, если атакующий стоит в другой */
@@ -799,7 +786,7 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
     next: 'oberhauIncoming',
     frames: [
       ...prep(att, ABOVE, 'vomTag', '{A} поднимает меч в Vom Tag'),
-      { A: P.oberhauMid, caption: '{A} шагает и бьёт сверху', dur: 0.35, hold: 0.1 }
+      { A: G.oberhauMid, caption: '{A} шагает и бьёт сверху', dur: 0.35, hold: 0.1 }
     ]
   }, att, ABOVE, 'vomTag'))
 
@@ -817,7 +804,9 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
     frames: thrustBest
       ? [
           ...prep(att, THRUST, 'pflug', '{A} переходит в Pflug'),
-          { A: P.ansetzenLow, caption: '{A} колет, пока меч {B} за спиной', dur: 0.3, hold: 0.6, hit: 'A' }
+          att === 'ochs'
+            ? { A: G.ansetzenHigh, caption: '{A} колет в лицо, пока меч {B} за спиной', dur: 0.3, hold: 0.6, hit: 'A' }
+            : { A: G.ansetzenLow, caption: '{A} колет в грудь, пока меч {B} за спиной', dur: 0.3, hold: 0.6, hit: 'A', zone: 'body' }
         ]
       : [
           ...prep(att, THRUST, 'pflug', '{A} переходит в Pflug'),
@@ -867,16 +856,24 @@ export function startOptions(att: GuardName, def: GuardName): FightOption[] {
       rating: 'bad',
       why: 'Замах долгий и открывает всё тело: противник ударит или уколет, пока меч сзади.',
       next: 'windup',
-      frames: [{ A: P.zornhut, caption: '{A} широко заводит меч за спину', dur: 0.7, hold: 0.2 }]
+      frames: [
+        // Из Nebenhut клинок идёт за спину через плечо
+        ...(att === 'nebenhut' ? [{ A: inGuard('vomTagShoulder'), caption: '{A} поднимает меч…', dur: 0.5, hold: 0 }] : []),
+        { A: P.zornhut, caption: '{A} широко заводит меч за спину', dur: att === 'nebenhut' ? 0.35 : 0.7, hold: 0.2 }
+      ]
     })
   }
 
   return out
 }
 
-/** Смена стойки как ход: инициатива переходит к противнику. x — где боец стоит (шаги вперёд и назад) */
-export function guardChangeOption(to: GuardName, term: string, x = 0): FightOption {
+/** Стойки с клинком за спиной: друг в друга меч переходит через плечо, иначе вывернулась бы кисть */
+const BEHIND: GuardName[] = ['zornhut', 'nebenhut']
+
+/** Смена стойки как ход: инициатива переходит к противнику */
+export function guardChangeOption(from: GuardName, to: GuardName, term: string): FightOption {
   const bad = to === 'zornhut'
+  const over = BEHIND.includes(from) && BEHIND.includes(to)
   return {
     id: `guard-${to}`,
     label: `Перейти в ${guardName(to)}`,
@@ -887,7 +884,10 @@ export function guardChangeOption(to: GuardName, term: string, x = 0): FightOpti
       : 'Смена стойки — не атака: ход переходит к противнику. Полезно, чтобы закрыться от его лучшего удара или спровоцировать.',
     next: 'start',
     swapRoles: true,
-    frames: [{ A: inGuard(to, { x }), caption: `{A} переходит в ${guardName(to)}`, dur: 0.6, hold: 0.3 }]
+    frames: [
+      ...(over ? [{ A: inGuard('vomTagShoulder'), caption: '{A} проводит меч через плечо…', dur: 0.4, hold: 0 }] : []),
+      { A: inGuard(to), caption: `{A} переходит в ${guardName(to)}`, dur: 0.6, hold: 0.3 }
+    ]
   }
 }
 
@@ -948,7 +948,7 @@ export function intoPrepOption(prepPose: Pose, up: boolean): FightOption {
       : 'Пока {A} переводил меч в другую стойку, клинок не угрожал: удар в этот момент приходит раньше его атаки.',
     next: 'hitB',
     // A ещё в позе подготовки (ход подготовки остановился на ней) — удар B приходит раньше его удара
-    frames: [{ A: prepPose, B: P.nachreisen, caption: up ? '{B} бьёт вдогонку, пока {A} ещё поднимает меч' : '{B} бьёт, пока {A} ещё переводит меч', dur: 0.55, hold: 0.6, hit: 'B' }]
+    frames: [{ A: prepPose, B: up ? G.nachreisen : G.oberhau, caption: up ? '{B} бьёт вдогонку, пока {A} ещё поднимает меч' : '{B} бьёт, пока {A} ещё переводит меч', dur: 0.55, hold: 0.6, hit: 'B' }]
   }
 }
 

@@ -40,7 +40,8 @@ const MEYER_SECTIONS = {
     anchor: '10_-_How_one_should_fence_at_the_four_openings',
     title: 'Гл. 10 — How one should fence at the four openings'
   },
-  fromStances: { anchor: '11_-_Fencing_from_the_Stances', title: 'Гл. 11 — Fencing from the Stances' }
+  fromStances: { anchor: '11_-_Fencing_from_the_Stances', title: 'Гл. 11 — Fencing from the Stances' },
+  verses: { anchor: 'Part_Three', title: 'Часть 3 — толкование стихов' }
 } as const
 
 export const meyer = (section: keyof typeof MEYER_SECTIONS): SourceRef => ({
@@ -92,6 +93,15 @@ export const ringeck2015 = (text: string, folio: string): SourceRef => ({
 })
 
 const FOUR_POSITIONS = ringeck('These are the four positions', 68)
+/** Schrankhut у Рингека названа в глоссе о Krumphau: туда падает удар, и из неё бьют */
+const BARRIER_GUARD = ringeck('Crook. Whoever fully commits', 43)
+const LONG_POINT = ringeck('Hereafter note what is called here, the long point')
+/** Подметающие удары из Nebenhut — отдельный текст той же рукописи, что и Рингек */
+const STREICHEN: SourceRef = {
+  treatise: 'Stuck im aufstreichen (MS Dresd. C 487; также Paurenfeyndt, 1516)',
+  folio: 'л. 49r–54r: удары снизу из Nebenhut и Schrankhut',
+  url: 'https://wiktenauer.com/wiki/Stuck_im_aufstreichen'
+}
 
 /**
  * Дополнительные источники, найденные при сверке стоек и приёмов (декабрь 2026).
@@ -135,10 +145,10 @@ export const SOURCES: Record<string, SourceRef[]> = {
   ochs: [FOUR_POSITIONS, meyer('stances'), meyer('fromStances'), MEYER_GARBER, danzig, HEMA101_OCHS],
   pflug: [FOUR_POSITIONS, meyer('stances'), danzig],
   alber: [FOUR_POSITIONS, meyer('stances'), danzig],
-  langort: [meyer('stances'), meyer('fromStances'), ringeck('The cockeyed cut with its plays', 58)],
+  langort: [LONG_POINT, meyer('stances'), meyer('fromStances'), danzig, ringeck('Squint to the point', 61)],
   zornhut: [meyer('stances'), MEYER_GARBER],
-  schrankhut: [meyer('stances')],
-  nebenhut: [meyer('stances')],
+  schrankhut: [danzig, BARRIER_GUARD, meyer('stances'), meyer('fromStances'), STREICHEN],
+  nebenhut: [meyer('stances'), meyer('fromStances'), STREICHEN],
   wechsel: [meyer('stances')],
 
   // Удары
@@ -146,7 +156,7 @@ export const SOURCES: Record<string, SourceRef[]> = {
   mittelhau: [meyer('cuts')],
   unterhau: [meyer('cuts'), ringeck('About overrunning', 80)],
   zornhau: [ringeck('This is the wrath-cut with its plays', 27), meyer('cuts'), meyer('fromStances'), danzig, HEMA101_OCHS],
-  krumphau: [ringeck('The crooked cut with its plays', 42), meyer('cuts'), danzig, ARMA_MASTERCUTS],
+  krumphau: [ringeck('The crooked cut with its plays', 42), BARRIER_GUARD, meyer('cuts'), meyer('fromStances'), danzig, ARMA_MASTERCUTS],
   zwerchhau: [
     ringeck('The crosswise cut with its plays', 49),
     GLOSS_FOUR_PARRIES,
@@ -166,26 +176,26 @@ export const SOURCES: Record<string, SourceRef[]> = {
 
   // Уколы
   stich: [ringeck('About the four openings', 36), meyer('stances')],
-  ansetzen: [ringeck('About the four openings', 36), danzig],
+  ansetzen: [ringeck('Lodge against four regions', 74), danzig],
 
   // Срезы
   schnitt: [ringeck('Four are the slices', 94), meyer('counteractions')],
-  abschneiden: [ringeck('About cutting off', 93), danzig],
-  'hende-druecken': [ringeck('About the transformation of the slice', 95)],
+  abschneiden: [ringeck('About cutting off', 93), danzig, meyer('counteractions')],
+  'hende-druecken': [ringeck('About the transformation of the slice', 95), danzig, meyer('counteractions')],
 
   // Защиты
   versetzen: [ringeck('This is the text and the gloss of the four parries', 70), danzig],
-  absetzen: [ringeck('How one shall displace cuts and thrusts', 83), danzig],
+  absetzen: [ringeck('How one shall displace cuts and thrusts', 83), danzig, meyer('counteractions')],
   nachreisen: [ringeck('About pursuing', 75), meyer('counteractions'), danzig],
   ueberlaufen: [ringeck('About overrunning', 80), danzig],
 
   // Связка
   winden: [ringeck('How one shall properly find cuts and thrusts in all windings', 33), danzig],
-  haengen: [ringeck('About the two hangings', 96), danzig],
+  haengen: [ringeck('About the two hangings', 96), danzig, meyer('counteractions')],
   durchwechseln: [ringeck('About Disengaging', 86), meyer('counteractions'), danzig],
-  zucken: [ringeck('About the yanking back', 88), danzig],
+  zucken: [ringeck('About the yanking back', 88), danzig, meyer('counteractions')],
   abnehmen: [ringeck('Then take off above without concern', 28)],
-  duplieren: [ringeck('The doubling', 39), danzig],
+  duplieren: [ringeck('The doubling', 39), danzig, meyer('counteractions')],
   mutieren: [ringeck('Note the mutating', 39), danzig],
   sprechfenster: [ringeck('About the speaking window', 98), danzig],
 
@@ -214,8 +224,8 @@ export const SOURCES: Record<string, SourceRef[]> = {
   'colpo-di-pomo': [fioreNarrow('pommel strike', 'Тесная игра: удары навершием')],
 
   // Финты
-  fehler: [ringeck2015('is called the failer', '«…and is called the failer»'), meyer('counteractions')],
-  doppelfehler: [ringeck2015('the double failer', '«This is the text and the gloss of a failer»')],
+  fehler: [ringeck2015('is called the failer', '«…and is called the failer»'), danzig, meyer('verses')],
+  doppelfehler: [ringeck2015('the double failer', '«This is the text and the gloss of a failer»'), danzig, meyer('verses')],
   'punta-falsa': [fioreWide('making a powerful attack against my opponent', 'Punta falsa — Getty 27v')],
 
   // Борьба

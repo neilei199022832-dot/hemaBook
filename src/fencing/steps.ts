@@ -95,7 +95,13 @@ const softMin = (a: number, b: number) => {
   return Math.min(a, b) - (h * h * SOFT) / 4
 }
 
-/** В длинном шаге таз приседает настолько, чтобы обе ноги доставали до своих стоп */
+/** На столько таз проседает и в обычной стойке: меч за этим не идёт, метры */
+const SLACK = 0.02
+
+/**
+ * В длинном шаге таз приседает настолько, чтобы обе ноги доставали до своих стоп.
+ * Вместе с телом опускается и меч — иначе вытянутые руки отрывались бы от рукояти.
+ */
 export function settle(p: Pose): Pose {
   const th = p.torsoYaw * DEG * 0.5
   const top = (foot: Vec2, side: number) => {
@@ -104,5 +110,6 @@ export function settle(p: Pose): Pose {
     return BODY.footY + Math.sqrt(Math.max(0, LEG * LEG - x * x - z * z))
   }
   const y = softMin(softMin(p.pelvis[1], top(p.lf, -1)), top(p.rf, 1))
-  return { ...p, pelvis: [p.pelvis[0], y, p.pelvis[2]] }
+  const drop = Math.max(0, p.pelvis[1] - y - SLACK)
+  return { ...p, pelvis: [p.pelvis[0], y, p.pelvis[2]], hilt: [p.hilt[0], p.hilt[1] - drop, p.hilt[2]] }
 }

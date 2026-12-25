@@ -1,10 +1,12 @@
-/** Проверка с порогами: кисти, рывки локтей и рукояти, хват и опора во всех кадрах сцены, включая переходы */
+/** Проверка с порогами: кисти, рывки локтей и рукояти, хват и опора во всех кадрах сцены, включая переходы; касание — в опорных кадрах */
+import { hitGap } from '@/fencing/contact'
+import { distanceOf } from '@/fencing/layout'
 import { len, sub } from '@/fencing/math'
 import { reachGap } from '@/fencing/render'
 import { BODY, solveSkeleton, wristAngle, type Skeleton } from '@/fencing/rig'
 import { samplePose, sceneDuration } from '@/fencing/timeline'
-import type { Pose } from '@/fencing/types'
-import { allIds, getScene } from './scene'
+import type { Pose, Scene, Vec3 } from '@/fencing/types'
+import { allIds, getScene, shots } from './scene'
 
 export { allIds }
 
@@ -15,7 +17,11 @@ const LIMITS = {
   /** Смещение локтя или рукояти за 1/60 с, см */
   jump: 20,
   /** Кисть не достаёт до рукояти, стопа — до своей точки, см */
-  gap: 2
+  gap: 2,
+  /** Кадр с попаданием: клинок не дошёл до своей зоны (`zone`), см */
+  hit: 0,
+  /** Кадр со связкой: расстояние между клинками, см */
+  bind: 4
 }
 type Rule = keyof typeof LIMITS
 
@@ -35,6 +41,30 @@ export interface Problem {
   limit: number
   at: number
   known?: string
+}
+
+/** Расстояние между клинками, см */
+function bladesGap(a: Skeleton, b: Skeleton, distance: number) {
+  const world = (p: Vec3): Vec3 => [distance - p[0], p[1], -p[2]]
+  const at = (from: Vec3, to: Vec3, t: number) => from.map((v, i) => v + (to[i] - v) * t) as Vec3
+  const [hilt, tip] = [world(b.hilt), world(b.tip)]
+  let best = Infinity
+  for (let i = 0; i <= 60; i++) for (let j = 0; j <= 60; j++) best = Math.min(best, len(sub(at(a.hilt, a.tip, i / 60), at(hilt, tip, j / 60))))
+  return best * 100
+}
+
+/** Касание: удар доходит до цели, клинки в связке сходятся */
+function contacts(scene: Scene, test: (rule: Rule, what: string, value: number, at: number) => void) {
+  const distance = distanceOf(scene)
+  for (const shot of shots(scene, false)) {
+    const s = samplePose(scene, shot.time)
+    const f = scene.frames[s.frame]
+    if (!s.opp) continue
+    const zone = f.zone ?? 'head'
+    if (f.hit === 'me' || f.hit === 'both') test('hit', `me: удар не дошёл до цели, кадр ${s.frame}`, hitGap(s.me, s.opp, distance, zone) * 100, shot.time)
+    if (f.hit === 'opp' || f.hit === 'both') test('hit', `opp: удар не дошёл до цели, кадр ${s.frame}`, hitGap(s.opp, s.me, distance, zone) * 100, shot.time)
+    if (f.bind) test('bind', `клинки в связке не касаются, кадр ${s.frame}`, bladesGap(solveSkeleton(s.me, s.meLift), solveSkeleton(s.opp, s.oppLift), distance), shot.time)
+  }
 }
 
 /** Худшее значение каждого нарушения в сцене */
@@ -71,5 +101,6 @@ export function check(id: string): Problem[] {
     figure('me', s.me, s.meLift, i / FPS, moving)
     if (s.opp) figure('opp', s.opp, s.oppLift, i / FPS, moving)
   }
+  contacts(scene, test)
   return [...worst.values()]
 }

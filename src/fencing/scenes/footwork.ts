@@ -77,9 +77,9 @@ export const footworkScenes: Record<string, Scene> = {
     distance: D,
     poster: 1,
     frames: [
-      { me: inGuard('donna'), opp: oppIdle(), hold: 0.6, caption: 'Posta di Donna справа' },
-      { me: inGuard('donnaLeft', { leg: 'left', torsoYaw: -32 }), opp: oppIdle(), dur: 0.55, hold: 0.7, caption: 'Стопы на месте: корпус поворачивается на подушечках — меч уже слева' },
-      { me: inGuard('donna'), opp: oppIdle(), dur: 0.55, hold: 0.6, caption: 'И обратно: та же сторона, без шага' }
+      { me: inGuard('donna'), opp: oppIdle(), hold: 0.6, caption: 'Posta di Donna: корпус отвёрнут вправо, вес на задней ноге' },
+      { me: pose({ hilt: [0.52, 1.42, 0.04], pitch: 4, lean: 12, torsoYaw: -6 }), opp: oppIdle(), dur: 0.5, hold: 0.7, caption: 'Стопы на месте: поворот на подушечках, вес идёт вперёд — удар без шага' },
+      { me: inGuard('donna'), opp: oppIdle(), dur: 0.55, hold: 0.6, caption: 'И обратно: сторона та же, ноги не сошли с места' }
     ]
   },
 

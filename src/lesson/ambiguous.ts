@@ -19,7 +19,7 @@ const ALSO_AGAINST: Record<string, string[]> = {
   // Колют, пока противник готовит удар или замахивается, — любой
   ansetzen: [...POINT_AWAY, 'unterhau', 'mittelhau', 'muehle'],
   zornhau: ['stich'],
-  krumphau: ['stich', 'unterhau'],
+  krumphau: ['stich'],
   zwerchhau: ['zornhut'],
   scheitelhau: ['schrankhut', 'nebenhut', 'wechsel'],
   // Отводят и удары, и уколы
@@ -28,29 +28,17 @@ const ALSO_AGAINST: Record<string, string[]> = {
   ueberlaufen: ['mittelhau', 'stich'],
   // Срез по рукам, поднятым для удара
   abschneiden: ['oberhau', 'unterhau', 'mittelhau'],
-  fehler: ['absetzen'],
-  doppelfehler: ['absetzen'],
+  // Финтом обманывают всякого, кто закрывается: стоек глоссы не называют
+  fehler: ['absetzen', 'alber', 'pflug'],
+  doppelfehler: ['absetzen', 'fehler'],
   // Фиоре: укол ломают и меняют, откуда бы он ни шёл
-  'rompere-di-punta': ['punta-falsa'],
+  'rompere-di-punta': ['punta-falsa', 'posta-longa', 'posta-breve', 'posta-di-finestra', 'posta-di-bicorno'],
   'scambiar-di-punta': ['punta-falsa', 'posta-longa', 'posta-breve', 'posta-di-finestra', 'posta-di-bicorno'],
   'colpo-di-villano': ['sottano', 'mezzano'],
   incrosare: ['sottano', 'mezzano', 'punta', 'colpo-di-villano'],
   // Шаг с линии уводит от любого удара
   'step-offline': ['unterhau', 'mittelhau', 'muehle', 'sottano', 'mezzano', 'punta', 'colpo-di-villano']
 }
-
-/**
- * Связи, которые трактат прямо не подтверждает: верным ответом они не бывают.
- */
-const UNPROVEN: Record<string, string[]> = {
-  // Рингек: финтом обманывают тех, кто любит защищаться, — о стойках там нет
-  fehler: ['alber', 'pflug'],
-  // Фиоре ломает укол и не говорит, из какой он стойки
-  'rompere-di-punta': ['posta-longa', 'posta-breve']
-}
-
-/** Верные ответы на «Против чего работает …?» */
-export const answersOf = (t: Technique) => t.counters.filter((id) => !UNPROVEN[t.id]?.includes(id))
 
 /**
  * Термины другой традиции. Fendente и Oberhau, Posta di Donna и Vom Tag — почти одно и то же

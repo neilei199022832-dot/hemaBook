@@ -52,9 +52,9 @@ export const PRESETS: ComboPreset[] = [
   {
     id: 'duplieren',
     title: 'Жёсткая связка → Duplieren',
-    summary: 'Противник давит — короткое лезвие за его клинок.',
+    summary: 'Противник давит — удар за его клинок, не отходя от него.',
     description:
-      'Против сильной связки Лихтенауэр учит удвоению: не отходя, удар коротким лезвием за клинок противника в голову. Если верх закрыт — Mutieren вниз.',
+      'Против сильной связки учат удвоению: навершие уходит под правую руку, и длинное лезвие на скрещённых руках бьёт за его клинком в голову. Если же он в связке мягок — Mutieren: остриё уходит поверх его клинка вниз.',
     startGuard: 'vom-tag',
     traditions: ['lichtenauer', 'meyer'],
     steps: ['zornhau', 'oppPress', 'duplieren'],
@@ -65,22 +65,22 @@ export const PRESETS: ComboPreset[] = [
     title: 'Zwerchhau по зонам',
     summary: 'Поперечный удар справа, слева и вниз — пока противник не откроется.',
     description:
-      'Рингек описывает, как поперечным ударом поразить все четыре зоны за один подход. Противник закрывается от Zwerchhau справа — следующий идёт слева, а когда он закрывает верх, удар уходит вниз.',
+      'Рингек описывает, как поперечным ударом поразить все четыре зоны за один подход: то к голове, то к корпусу, с одной стороны на другую. Противник закрылся от Zwerchhau справа — следующий идёт слева, а за ним удар в нижнюю зону.',
     startGuard: 'vom-tag',
     traditions: ['lichtenauer', 'meyer'],
-    steps: ['zwerchR', 'zwerchL', 'unterhau'],
+    steps: ['zwerchR', 'zwerchL', 'zwerchLow'],
     sources: [ringeck('strike to the four openings in one entry using the crosswise cut')]
   },
   {
     id: 'krump',
-    title: 'Krumphau → Durchwechseln',
-    summary: 'Кривой удар на клинок, а когда противник отвечает — перевод острия.',
+    title: 'Krumphau → Winden → укол',
+    summary: 'Кривой удар по плоскости его клинка — и сразу навивание с уколом.',
     description:
-      '«Не кривись, бей коротко, переводи» — из пьес Krumphau. Если удар пришёлся на клинок и противник давит в ответ, остриё уходит под его клинок и колет с другой стороны.',
+      'Противник бьёт сверху — Krumphau с шагом вправо падает на плоскость его клинка. Как только клинки столкнулись, короткое лезвие навивается на его меч, и остриё идёт в лицо или в грудь.',
     startGuard: 'vom-tag',
     traditions: ['lichtenauer', 'meyer'],
-    steps: ['krumphau', 'durchwechseln'],
-    sources: [ringeck("Don't crook, cut short", 46)]
+    steps: ['krumphau', 'winden', 'windStich'],
+    sources: [ringeck('Hew crooked to the flats of', 44), ringeck('When it sparks above', 45)]
   },
   {
     id: 'vornach',
@@ -98,7 +98,7 @@ export const PRESETS: ComboPreset[] = [
   {
     id: 'f-incrosa',
     title: 'Incrosare → укол в грудь',
-    summary: 'Скрестить серединой, провести по рукам и уколоть со шагом с линии.',
+    summary: 'Скрестить серединой, провести по рукам и уколоть с шагом с линии.',
     description:
       'Второй мастер широкой игры: удар противника встречен серединой клинка. Сразу после скрещения клинок скользит по его рукам, шаг правой ногой уводит с линии, и укол идёт в грудь.',
     startGuard: 'tutta-porta-di-ferro',
@@ -111,21 +111,21 @@ export const PRESETS: ComboPreset[] = [
     title: 'Colpo di villano → фенденте',
     summary: 'Против размашистого удара: встретить, дать скатиться и ударить.',
     description:
-      'Фиоре учит ждать удар крестьянина в короткой стойке с левой ногой впереди. Шаг влево-вперёд, удар встречен серединой и скатывается к земле — противник открыт для удара в голову или укола в грудь.',
-    startGuard: 'mezza-porta-di-ferro',
+      'Фиоре учит ждать удар крестьянина в узкой стойке с левой ногой впереди. Левая уходит с линии, правая проходит наискось, удар встречен серединой клинка и скатывается к земле — противник открыт для удара в голову или по рукам и для укола в грудь.',
+    startGuard: 'tutta-porta-di-ferro',
     traditions: ['fiore'],
     steps: ['villano', 'fendenteHit'],
     sources: [fioreWide('wait for the Peasant to attack first', 'Colpo di villano, Getty 26r-a')]
   },
   {
     id: 'f-rompere',
-    title: 'Rompere de punta → фенденте',
-    summary: 'Сломать укол ударом сверху и сразу рубить в голову.',
+    title: 'Rompere de punta → под бороду → фенденте',
+    summary: 'Сбить укол к земле, ударить снизу под бороду и сразу вернуться сверху.',
     description:
-      'Против укола из длинной или короткой стойки: фенденте с шагом в сторону сбивает его остриё к земле, а следующий удар идёт в открытую голову.',
-    startGuard: 'posta-di-donna',
+      'Руки высоко, шаг с линии — фенденте поперёк укола сбивает его остриё к земле. Правой ногой Фиоре советует наступить на его меч, короткое лезвие бьёт снизу под бороду, а следом меч возвращается ударом сверху — в рукописи по рукам.',
+    startGuard: 'posta-di-finestra',
     traditions: ['fiore'],
-    steps: ['rompere', 'fendenteHit'],
+    steps: ['rompere', 'sottoBarba', 'fendenteHit'],
     sources: [fioreWide('you proceed with your hands high', 'Rompere de punta, Getty 26v-c')]
   },
   {

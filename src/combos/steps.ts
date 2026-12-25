@@ -1,7 +1,8 @@
-import type { Frame, Pose, Scene } from '../fencing/types'
+import type { Frame, HitZone, Pose, Scene } from '../fencing/types'
 import { BIND, inGuard, millPhases, oppIdle, pose } from '../fencing/poses'
+import { moveX } from '../fencing/layout'
 import { GUARD_POSE } from '../fencing/variants'
-import { P } from '../simulator/graph'
+import { G } from '../fencing/germanPoses'
 import { F } from '../fencing/fiorePoses'
 import { FE } from '../fencing/feintPoses'
 import type { Tradition } from '../models/hema'
@@ -43,6 +44,8 @@ interface StepFrame {
   dur?: number
   hold?: number
   hit?: boolean
+  /** Куда приходит удар; без указания — в голову */
+  zone?: HitZone
   bind?: boolean
 }
 
@@ -60,25 +63,21 @@ export interface ComboStep {
   /** Коротко: что делает шаг и зачем */
   hint: string
   frames: StepFrame[]
+  /** Клинок прошёл над головой, и углы последней позы записаны «через спину» — см. turned() */
+  overBack?: boolean
 }
 
 // ── Дополнительные позы ──────────────────────────────────────────────
 const Q = {
-  krumpBind: pose({ leg: 'right', x: 0.49, z: 0.2, hilt: [0.6, 1.66, -0.23], pitch: -12, yaw: -20, roll: -30, lean: 12, torsoYaw: -20 }),
-  dwUnder: pose({ x: 0.2, hilt: [0.42, 1.24, 0.16], pitch: -28, yaw: 26, lean: 8, torsoYaw: 8 }),
-  dwHit: pose({ leg: 'right', x: 0.42, hilt: [0.55, 1.5, -0.12], pitch: 4, yaw: -2, lean: 12, torsoYaw: 0 }),
-  zwerchWindL: pose({ leg: 'left', x: 0.35, hilt: [0.06, 1.74, -0.3], pitch: 6, yaw: -150, roll: -90, lean: 2, torsoYaw: -30 }),
-  zwerchHitL: pose({ leg: 'left', x: 0.55, z: -0.15, hilt: [0.42, 1.78, -0.12], pitch: -6, yaw: 24, roll: -90, lean: 8, torsoYaw: 16 }),
-  oppBlockLow: pose({ x: 0.3, hilt: [0.3, 1.7, -0.05], pitch: 10, yaw: 70, roll: 90, lean: 2, torsoYaw: -8 }),
-  oberWind: pose({ leg: 'left', x: 0.05, hilt: [0.02, 1.78, 0.06], pitch: 98, lean: 2 }),
-  cutOnArms: pose({ leg: 'right', x: 0.48, hilt: [0.6, 1.36, 0], pitch: -14, yaw: 9, lean: 16, torsoYaw: -8 }),
-  armsPressed: pose({ leg: 'right', x: 0.2, hilt: [0.35, 1.15, 0.02], pitch: 6, yaw: 30, lean: 6, torsoYaw: -6 }),
-  millThrust: pose({ x: 0.75, hilt: [0.62, 1.42, 0.02], pitch: -4, lean: 16, torsoYaw: 4 }),
-  oppSchielTarget: inGuard('langort'),
-  schielHit: pose({ leg: 'right', x: 0.6, hilt: [0.55, 1.62, 0.04], pitch: -22, yaw: 6, roll: 180, lean: 12, torsoYaw: -6 }),
-  schielOpp: pose({ hilt: [0.6, 1.22, 0.02], pitch: -18, yaw: 14, lean: 10, torsoYaw: 4 }),
-  scheitelHit: pose({ leg: 'right', x: 0.45, hilt: [0.62, 1.5, 0], pitch: 5, lean: 14, torsoYaw: -8 }),
-  oppStichAttack: pose({ x: 0.3, hilt: [0.5, 1.5, 0.08], pitch: -6, yaw: 16, lean: 10, torsoYaw: 14 })
+  /** Durchwechseln из связки: остриё ныряет под его клинок и выходит с другой стороны */
+  changeUnder: pose({ leg: 'right', x: 0.2, hilt: [0.42, 1.3, 0.1], pitch: -24, yaw: 6, lean: 6, torsoYaw: 0 }),
+  changeHit: pose({ leg: 'right', x: 0.39, hilt: [0.56, 1.44, -0.14], pitch: 7, yaw: 5, lean: 12, torsoYaw: -6 }),
+  oppChanged: pose({ leg: 'right', x: 0.2, hilt: [0.5, 1.25, 0.06], pitch: 2, yaw: -8.5, lean: 10, torsoYaw: -6 }),
+  /** Клинок противника сбит к земле — открыты голова и грудь */
+  fendenteOpen: pose({ leg: 'right', x: 0.4, z: -0.12, hilt: [0.56, 1.52, 0.04], pitch: 5, yaw: -1, lean: 14, torsoYaw: -8 }),
+  puntaOpen: pose({ leg: 'right', x: 0.3, z: -0.12, hilt: [0.62, 1.24, 0.08], pitch: 7, yaw: -2, lean: 14, torsoYaw: -4 }),
+  /** Соттано под поднятую защиту: снизу идёт длинное лезвие */
+  sottanoUnder: { ...G.unterhauUnder, roll: 180 }
 }
 const MILL = millPhases(0, true)
 const DIST: ComboState[] = ['distance']
@@ -98,8 +97,8 @@ export const STEPS: ComboStep[] = [
     to: 'blocked',
     hint: 'Сильный первый удар (Vorschlag): противник вынужден закрыться.',
     frames: [
-      { me: Q.oberWind, caption: 'Замах в Vom Tag', dur: 0.45, hold: 0.05 },
-      { me: P.onBlock, opp: P.blockClose, bind: true, caption: 'Удар сверху — противник подставляет клинок' }
+      { me: inGuard('vomTag', { x: 0.05 }), caption: 'Замах в Vom Tag', dur: 0.45, hold: 0.05 },
+      { me: G.parry.me, opp: G.parry.opp, bind: true, caption: 'Удар сверху — противник подставляет клинок' }
     ]
   },
   {
@@ -112,8 +111,8 @@ export const STEPS: ComboStep[] = [
     to: 'bind',
     hint: 'Противник бьёт сверху — удар гнева сбивает его клинок, связка.',
     frames: [
-      { me: P.vomTag, opp: P.oberhauMid, caption: 'Противник бьёт сверху…', dur: 0.4, hold: 0.05 },
-      { me: P.bindStriker, opp: P.bindBound, bind: true, caption: '…Zornhau навстречу — связка' }
+      { me: inGuard('vomTagShoulder'), opp: G.oberhauMid, caption: 'Противник бьёт сверху…', dur: 0.4, hold: 0.05 },
+      { me: BIND.striker, opp: BIND.bound, bind: true, caption: '…Zornhau навстречу — связка' }
     ]
   },
   {
@@ -122,12 +121,12 @@ export const STEPS: ComboStep[] = [
     label: 'Zwerchhau справа',
     actor: 'me',
     technique: 'zwerchhau',
-    from: ['distance', 'close', 'blocked'],
+    from: ['distance', 'close'],
     to: 'zwerchBlocked',
     hint: 'Горизонтальный удар в левую сторону головы; противник закрывается.',
     frames: [
-      { me: P.zwerchWind, caption: 'Руки над головой…', dur: 0.35, hold: 0.05 },
-      { me: P.zwerchHit, opp: P.blockClose, bind: true, caption: '…Zwerchhau справа — противник закрылся' }
+      { me: G.zwerchWind, caption: 'Руки над головой…', dur: 0.35, hold: 0.05 },
+      { me: G.zwerchParried.me, opp: G.zwerchParried.opp, bind: true, caption: '…Zwerchhau справа — противник закрыл левую сторону' }
     ]
   },
   {
@@ -138,10 +137,10 @@ export const STEPS: ComboStep[] = [
     technique: 'krumphau',
     from: DIST,
     to: 'bind',
-    hint: 'Противник в Ochs: шаг вправо и кривой удар по его клинку.',
+    hint: 'Противник бьёт сверху: шаг вправо и кривой удар по плоскости его клинка. Дальше — навить и уколоть.',
     frames: [
-      { opp: inGuard('ochs'), caption: 'Противник в Ochs', dur: 0.4, hold: 0.2 },
-      { me: Q.krumpBind, bind: true, caption: 'Krumphau со шагом вправо — клинки связаны' }
+      { opp: G.oberhauMid, caption: 'Противник бьёт сверху…', dur: 0.4, hold: 0.05 },
+      { me: G.krumpFlat.me, opp: G.krumpFlat.opp, bind: true, caption: '…Krumphau с шагом вправо: удар падает на плоскость его клинка' }
     ]
   },
   {
@@ -152,10 +151,11 @@ export const STEPS: ComboStep[] = [
     technique: 'schielhau',
     from: DIST,
     to: 'close',
-    hint: 'Противник держит остриё вперёд — косой удар поверх клинка в плечо.',
+    hint: 'Противник держит остриё вперёд — короткое лезвие ложится на его клинок, остриё идёт в шею.',
     frames: [
-      { opp: Q.oppSchielTarget, caption: 'Противник в Langort', dur: 0.4, hold: 0.2 },
-      { me: Q.schielHit, opp: Q.schielOpp, hit: true, caption: 'Schielhau коротким лезвием в плечо' }
+      { opp: inGuard('langort'), caption: 'Противник в Langort', dur: 0.4, hold: 0.2 },
+      { me: G.schielBlade.me, opp: G.schielBlade.opp, bind: true, caption: 'Короткое лезвие приходит сверху на его клинок…', dur: 0.38, hold: 0.05 },
+      { me: G.schiel.me, opp: G.schiel.opp, hit: true, bind: true, caption: '…и остриё, не отрываясь от него, входит в шею', dur: 0.3 }
     ]
   },
   {
@@ -169,7 +169,7 @@ export const STEPS: ComboStep[] = [
     hint: 'Против Alber — вертикальный удар на полной длине.',
     frames: [
       { opp: inGuard('alber'), caption: 'Противник в Alber', dur: 0.4, hold: 0.2 },
-      { me: Q.scheitelHit, hit: true, caption: 'Scheitelhau в голову' }
+      { me: G.scheitel.me, opp: G.scheitel.opp, hit: true, caption: 'Scheitelhau в голову: меч из Alber не успевает' }
     ]
   },
   {
@@ -182,8 +182,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Противник делает большой замах — удар, пока его меч сзади.',
     frames: [
-      { opp: inGuard('zornhut', { x: 0.1 }), caption: 'Противник заносит меч', dur: 0.5, hold: 0.05 },
-      { me: P.nachreisen, hit: true, caption: 'Удар вдогонку в открытую голову' }
+      { opp: G.bigWindup, caption: 'Противник заносит меч', dur: 0.5, hold: 0.05 },
+      { me: G.nachreisen, hit: true, caption: 'Удар вдогонку в открытую голову' }
     ]
   },
   {
@@ -196,8 +196,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Противник колет — отвести укол и уколоть одновременно.',
     frames: [
-      { me: P.absetzenBind, opp: Q.oppStichAttack, bind: true, caption: 'Его укол отводится…', dur: 0.4 },
-      { me: P.absetzenHit, opp: P.stichPushed, hit: true, caption: '…а остриё входит в лицо' }
+      { me: G.absetzenLowBind.me, opp: G.absetzenLowBind.opp, bind: true, caption: 'Его укол отводится коротким лезвием…', dur: 0.4, hold: 0.1 },
+      { me: G.absetzenLow.me, opp: G.absetzenLow.opp, hit: true, bind: true, caption: '…и шаг правой: остриё входит в лицо', dur: 0.32 }
     ]
   },
   {
@@ -225,7 +225,7 @@ export const STEPS: ComboStep[] = [
     from: ['distance', 'close', 'mill'],
     to: 'close',
     hint: 'Самое короткое действие — остриё по прямой.',
-    frames: [{ me: P.ansetzen, hit: true, caption: 'Укол в корпус', dur: 0.35 }]
+    frames: [{ me: G.stichLow, opp: oppIdle(), hit: true, caption: 'Укол в лицо', dur: 0.35 }]
   },
 
   // ── В связке ──
@@ -236,7 +236,7 @@ export const STEPS: ComboStep[] = [
     from: ['bind'],
     to: 'bindStrong',
     hint: 'Реакция: противник жёстко давит на клинок.',
-    frames: [{ opp: P.strongPress, me: P.bindStriker, bind: true, caption: 'Противник жёстко давит в связке' }]
+    frames: [{ opp: BIND.strong, me: BIND.striker, bind: true, caption: 'Противник жёстко давит в связке' }]
   },
   {
     id: 'zornort',
@@ -247,7 +247,7 @@ export const STEPS: ComboStep[] = [
     from: ['bind'],
     to: 'close',
     hint: 'Противник мягок в связке — просто колем вперёд.',
-    frames: [{ me: P.zornort, opp: P.boundDeflected, hit: true, caption: 'Мягкая связка — остриё в лицо' }]
+    frames: [{ me: BIND.zornort, opp: BIND.deflected, hit: true, bind: true, caption: 'Мягкая связка — остриё в лицо' }]
   },
   {
     id: 'winden',
@@ -258,7 +258,7 @@ export const STEPS: ComboStep[] = [
     from: ['bind', 'bindStrong'],
     to: 'wound',
     hint: 'Рукоять вверх, клинок не теряет контакт, остриё сверху к лицу.',
-    frames: [{ me: BIND.wind, opp: BIND.bound, bind: true, caption: 'Навивание: рукоять поднимается в Ochs' }]
+    frames: [{ me: BIND.wind, opp: BIND.pushed, bind: true, caption: 'Навивание: рукоять поднимается в Ochs' }]
   },
   {
     id: 'windStich',
@@ -269,7 +269,7 @@ export const STEPS: ComboStep[] = [
     from: ['wound'],
     to: 'close',
     hint: 'Из навивания остриё идёт сверху в лицо.',
-    frames: [{ me: BIND.windHit, hit: true, caption: 'Укол сверху в лицо' }]
+    frames: [{ me: BIND.windHit, opp: BIND.pushed, hit: true, bind: true, caption: 'Укол сверху в лицо' }]
   },
   {
     id: 'duplieren',
@@ -279,8 +279,8 @@ export const STEPS: ComboStep[] = [
     technique: 'duplieren',
     from: ['bindStrong', 'blocked'],
     to: 'close',
-    hint: 'Короткое лезвие за клинок противника в голову.',
-    frames: [{ me: P.duplHit, hit: true, caption: 'Duplieren: короткое лезвие за его клинок' }]
+    hint: 'Он твёрд — не отходя от клинка, удар за ним в голову: руки скрещены, навершие под правой рукой.',
+    frames: [{ me: G.duplieren, hit: true, caption: 'Duplieren: длинное лезвие уходит за его клинок' }]
   },
   {
     id: 'mutieren',
@@ -288,12 +288,12 @@ export const STEPS: ComboStep[] = [
     label: 'Mutieren',
     actor: 'me',
     technique: 'mutieren',
-    from: ['bindStrong', 'wound'],
+    from: ['bind', 'wound'],
     to: 'close',
-    hint: 'Наверху закрыто — остриё уходит в нижнюю зону.',
+    hint: 'Он мягок в связке, а верх закрыт — остриё уходит поверх его клинка в нижнюю зону.',
     frames: [
-      { me: P.mutWind, bind: true, caption: 'Клинок навивается поверх…', dur: 0.35, hold: 0.05 },
-      { me: P.mutHit, hit: true, caption: '…укол в нижнюю зону' }
+      { me: G.mutWind.me, opp: G.mutWind.opp, bind: true, caption: 'Руки вверх, меч переваливается через его клинок…', dur: 0.35, hold: 0.05 },
+      { me: G.mutieren.me, opp: G.mutieren.opp, hit: true, zone: 'body', bind: true, caption: '…укол в нижнюю зону' }
     ]
   },
   {
@@ -306,8 +306,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Рывок назад — его давление проваливается, укол с другой стороны.',
     frames: [
-      { me: P.zuckBack, opp: P.strongFalls, caption: 'Рывок назад…', dur: 0.3, hold: 0.05 },
-      { me: P.zuckHit, hit: true, caption: '…укол с другой стороны' }
+      { me: G.zuckBack, opp: G.strongFalls, caption: 'Рывок назад…', dur: 0.3, hold: 0.05 },
+      { me: G.zucken, hit: true, caption: '…укол с другой стороны' }
     ]
   },
   {
@@ -320,8 +320,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Снять клинок вверх и рубить с другой стороны.',
     frames: [
-      { me: P.abnUp, caption: 'Клинок снимается вверх…', dur: 0.3, hold: 0.05 },
-      { me: P.abnHit, opp: P.strongFalls, hit: true, caption: '…удар в голову с другой стороны' }
+      { me: G.abnUp, caption: 'Клинок снимается вверх…', dur: 0.3, hold: 0.05 },
+      { me: G.abnehmen, opp: G.strongFalls, hit: true, caption: '…удар в голову с другой стороны' }
     ]
   },
   {
@@ -330,12 +330,12 @@ export const STEPS: ComboStep[] = [
     label: 'Durchwechseln',
     actor: 'me',
     technique: 'durchwechseln',
-    from: ['bind'],
+    from: ['bind', 'bindStrong'],
     to: 'close',
-    hint: 'Остриё уходит под его клинок и колет с другой стороны.',
+    hint: 'Он занят вашим клинком, а не телом: остриё уходит под его меч и колет с другой стороны.',
     frames: [
-      { me: Q.dwUnder, caption: 'Остриё ныряет под его клинок…', dur: 0.35, hold: 0.05 },
-      { me: Q.dwHit, hit: true, caption: '…укол с другой стороны' }
+      { me: Q.changeUnder, caption: 'Остриё ныряет под его клинок…', dur: 0.35, hold: 0.05 },
+      { me: Q.changeHit, opp: Q.oppChanged, hit: true, caption: '…укол с другой стороны' }
     ]
   },
   {
@@ -348,8 +348,9 @@ export const STEPS: ComboStep[] = [
     to: 'end',
     hint: 'Противник высоко давит — пройти под руками и бросить.',
     frames: [
-      { me: P.throwIn, opp: P.clinch, caption: 'Нырок под руки…', dur: 0.4, hold: 0.1 },
-      { me: P.throwDone, opp: P.thrown, caption: '…бросок через бедро', dur: 0.45 }
+      { me: G.runUnder.me, opp: G.runUnder.opp, caption: 'Нырок под его правую руку…', dur: 0.45, hold: 0.1 },
+      { me: G.runBehind.me, opp: G.runBehind.opp, caption: '…правая нога — за его правую…', dur: 0.4, hold: 0.1 },
+      { me: G.runThrow.me, opp: G.runThrow.opp, caption: '…бросок назад через бедро', dur: 0.45 }
     ]
   },
 
@@ -360,12 +361,27 @@ export const STEPS: ComboStep[] = [
     label: 'Zwerchhau слева',
     actor: 'me',
     technique: 'zwerchhau',
-    from: ['zwerchBlocked', 'close'],
+    from: ['zwerchBlocked', 'blocked', 'close'],
     to: 'close',
-    hint: 'Закрылся слева — поперечный удар с другой стороны.',
+    hint: 'Он закрыл левую сторону — поперечный удар приходит в правую.',
+    overBack: true,
     frames: [
-      { me: Q.zwerchWindL, caption: 'Руки переходят на другую сторону…', dur: 0.35, hold: 0.05 },
-      { me: Q.zwerchHitL, opp: Q.oppBlockLow, hit: true, caption: '…Zwerchhau слева в голову' }
+      { me: FE.windLeft, caption: 'Клинок проходит над головой на другую сторону…', dur: 0.35, hold: 0 },
+      { me: G.zwerchLeft, opp: G.zwerchParried.opp, hit: true, caption: '…шаг левой и Zwerchhau слева в голову', dur: 0.36 }
+    ]
+  },
+  {
+    id: 'zwerchLow',
+    traditions: GERMAN,
+    label: 'Zwerchhau в нижнюю зону',
+    actor: 'me',
+    technique: 'zwerchhau',
+    from: ['zwerchBlocked', 'blocked', 'close'],
+    to: 'close',
+    hint: 'Он закрывает голову — поперечный удар уходит вниз, рукоять остаётся над головой.',
+    frames: [
+      { me: FE.pullBack, caption: 'Рукоять остаётся наверху, клинок уходит назад…', dur: 0.35, hold: 0 },
+      { me: FE.hitLow, opp: G.zwerchParried.opp, hit: true, zone: 'body', caption: '…Zwerchhau в нижнюю зону', dur: 0.36 }
     ]
   },
   {
@@ -376,10 +392,10 @@ export const STEPS: ComboStep[] = [
     technique: 'unterhau',
     from: ['blocked', 'zwerchBlocked', 'close'],
     to: 'close',
-    hint: 'Противник закрыл верх — удар в нижнюю зону (Nachschlag).',
+    hint: 'Противник закрыл верх — удар снизу по рукам (Nachschlag).',
     frames: [
-      { me: P.wechsel, caption: 'Клинок уходит вниз…', dur: 0.35, hold: 0.05 },
-      { me: P.unterHit, hit: true, caption: '…удар снизу по рукам и корпусу' }
+      { me: inGuard('wechsel', { x: 0.3 }), opp: G.parry.opp, caption: 'Он держит верх закрытым — клинок уходит вниз…', dur: 0.35, hold: 0.05 },
+      { me: G.unterhauUnder, hit: true, zone: 'arms', caption: '…удар снизу по рукам' }
     ]
   },
   {
@@ -390,8 +406,12 @@ export const STEPS: ComboStep[] = [
     technique: 'schnitt',
     from: ['bind', 'blocked', 'close'],
     to: 'close',
-    hint: 'На близкой дистанции — лезвие на руки и вниз.',
-    frames: [{ me: Q.cutOnArms, opp: Q.armsPressed, caption: 'Верхний срез: руки противника продавлены вниз' }]
+    hint: 'Он снимает меч для нового удара — длинное лезвие падает на обе руки и отжимает их.',
+    frames: [
+      { me: G.leaves.me, opp: G.leaves.opp, caption: 'Он снимает клинок, чтобы ударить с другой стороны…', dur: 0.35, hold: 0.05 },
+      { me: G.sliceTop.me, opp: G.sliceTop.opp, caption: '…длинное лезвие падает на обе его руки…', dur: 0.3, hold: 0.2 },
+      { me: G.slicePress.me, opp: G.slicePress.opp, caption: '…верхний срез отжимает их вниз' }
+    ]
   },
   {
     id: 'muehleStich',
@@ -401,13 +421,13 @@ export const STEPS: ComboStep[] = [
     from: ['mill'],
     to: 'close',
     hint: 'Посреди вращения — резко в укол: противник ждёт дугу.',
-    frames: [{ me: Q.millThrust, hit: true, caption: 'Мельница обрывается уколом', dur: 0.3 }]
+    frames: [{ me: moveX(G.stichLong, 0.33), hit: true, caption: 'Мельница обрывается уколом', dur: 0.3 }]
   },
 
   // ── Финты ──
   {
     id: 'fehler',
-    label: 'Fehler: показ сверху, удар снизу',
+    label: 'Fehler: показ сверху, Zwerchhau вниз',
     actor: 'me',
     technique: 'fehler',
     traditions: GERMAN,
@@ -416,26 +436,27 @@ export const STEPS: ComboStep[] = [
     hint: 'Показать удар в голову и ударить в открывшуюся нижнюю зону.',
     frames: [
       { me: inGuard('vomTag'), caption: 'Vom Tag', dur: 0.35, hold: 0.05 },
-      { me: FE.showHigh, opp: FE.oppCoverHigh, caption: 'Показ удара в голову — противник закрывается…', dur: 0.32, hold: 0.05 },
-      { me: FE.dropLow, caption: '…клинок уходит вниз…', dur: 0.26, hold: 0.05 },
-      { me: FE.hitLow, hit: true, caption: '…удар в нижнюю зону' }
+      { me: FE.showHigh, opp: FE.oppCoverHigh, caption: 'Показ удара в голову — противник закрывается…', dur: 0.35, hold: 0.05 },
+      { me: FE.pullBack, caption: '…удар отдёрнут, рукоять остаётся наверху…', dur: 0.28, hold: 0.05 },
+      { me: FE.hitLow, hit: true, zone: 'body', caption: '…Zwerchhau с шагом в нижнюю зону', dur: 0.32 }
     ]
   },
   {
     id: 'doppelfehler',
-    label: 'Двойной финт',
+    label: 'Doppelfehler: показ, удар, удвоение',
     actor: 'me',
     technique: 'doppelfehler',
     traditions: GERMAN,
     from: ['distance'],
     to: 'close',
-    hint: 'Показ справа, показ слева — удар туда, откуда он ушёл.',
+    hint: 'Показать Zwerchhau слева от него, ударить справа, а если он закрылся и там — клинок за его меч.',
+    overBack: true,
     frames: [
-      { me: FE.windRight, caption: 'Руки над головой', dur: 0.3, hold: 0 },
-      { me: FE.showRight, opp: FE.oppCoverLeft, caption: 'Первый показ справа…', dur: 0.26, hold: 0.05 },
-      { me: FE.windLeft, opp: FE.oppCoverRight, caption: '…второй показ слева…', dur: 0.28, hold: 0.05 },
-      { me: FE.windRight, caption: '…клинок снова справа…', dur: 0.24, hold: 0 },
-      { me: FE.hitRight, hit: true, caption: '…удар в открытую сторону' }
+      { me: FE.windRight, caption: 'Рукоять перед головой', dur: 0.3, hold: 0 },
+      { me: FE.showRight, opp: FE.oppCoverLeft, caption: 'Показ в левую сторону головы — он закрывает её…', dur: 0.3, hold: 0.05 },
+      { me: FE.windLeft, caption: '…удар отдёрнут, меч проходит над головой…', dur: 0.34, hold: 0 },
+      { me: FE.hitLeft, opp: FE.oppCoverRight, bind: true, caption: '…прыжок левой и удар в правую — он успел и туда…', dur: 0.34, hold: 0.2 },
+      { me: FE.duplLeft, opp: FE.oppCoverTurned, hit: true, caption: '…Duplieren: короткое лезвие за его мечом — в лицо', dur: 0.36 }
     ]
   },
 
@@ -451,7 +472,7 @@ export const STEPS: ComboStep[] = [
     hint: 'Удар сверху с шагом — противник закрывается.',
     frames: [
       { me: inGuard('donna'), caption: 'Меч на плече — Posta di Donna', dur: 0.4, hold: 0.05 },
-      { me: F.fendenteHit, opp: P.blockClose, bind: true, caption: 'Фенденте — противник подставляет клинок' }
+      { me: G.parry.me, opp: G.parry.opp, bind: true, caption: 'Фенденте — противник подставляет клинок' }
     ]
   },
   {
@@ -464,8 +485,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Верх закрыт — удар снизу по рукам.',
     frames: [
-      { me: inGuard('tuttaPorta', { leg: 'right', x: 0.35 }), caption: 'Клинок уходит вниз…', dur: 0.32, hold: 0.05 },
-      { me: F.sottanoHit, hit: true, caption: '…соттано по рукам снизу' }
+      { me: inGuard('mezzaPorta', { x: 0.3 }), caption: 'Клинок уходит вниз — Mezza Porta di Ferro…', dur: 0.32, hold: 0.05 },
+      { me: Q.sottanoUnder, hit: true, zone: 'arms', caption: '…соттано по рукам снизу' }
     ]
   },
   {
@@ -478,8 +499,8 @@ export const STEPS: ComboStep[] = [
     to: 'close',
     hint: 'Противник открыт — удар сверху в голову или по рукам.',
     frames: [
-      { me: inGuard('donna', { leg: 'right', x: 0.35 }), caption: 'Меч поднимается…', dur: 0.3, hold: 0.05 },
-      { me: F.villanoHit, hit: true, caption: '…фенденте в голову' }
+      { me: inGuard('donnaRise', { leg: 'right', x: 0.35 }), caption: 'Меч поднимается…', dur: 0.3, hold: 0.05 },
+      { me: Q.fendenteOpen, hit: true, caption: '…фенденте в голову' }
     ]
   },
   {
@@ -491,7 +512,18 @@ export const STEPS: ComboStep[] = [
     from: ['opened'],
     to: 'close',
     hint: 'Остриё уже на линии — колем, пока он не вернул меч.',
-    frames: [{ me: F.puntaHit, hit: true, caption: 'Пунта в грудь', dur: 0.32 }]
+    frames: [{ me: Q.puntaOpen, hit: true, zone: 'body', caption: 'Пунта в грудь', dur: 0.32 }]
+  },
+  {
+    id: 'sottoBarba',
+    label: 'Снизу под бороду',
+    actor: 'me',
+    technique: 'rompere-di-punta',
+    traditions: FIORE,
+    from: ['opened'],
+    to: 'close',
+    hint: 'Его клинок у земли — короткое лезвие сразу возвращается снизу вверх.',
+    frames: [{ me: F.rompereHit, hit: true, caption: 'Коротким лезвием снизу под бороду', dur: 0.32 }]
   },
   {
     id: 'dentePunta',
@@ -531,7 +563,7 @@ export const STEPS: ComboStep[] = [
     to: 'opened',
     hint: 'Противник колет — удар сверху сбивает остриё к земле.',
     frames: [
-      { opp: F.oppThrust, caption: 'Противник колет…', dur: 0.4, hold: 0.05 },
+      { me: F.rompereRise, opp: F.oppThrust, caption: 'Противник колет — руки идут высоко…', dur: 0.4, hold: 0 },
       { me: F.rompere, opp: F.oppBeatenLow, bind: true, caption: '…укол сломан: клинок сбит к земле' }
     ]
   },
@@ -545,8 +577,8 @@ export const STEPS: ComboStep[] = [
     to: 'opened',
     hint: 'Сильный удар без искусства — встретить серединой и дать скатиться.',
     frames: [
-      { opp: F.villanoWind, caption: 'Противник замахивается со всей силы…', dur: 0.45, hold: 0.05 },
-      { me: F.villanoMeet, opp: F.villanoMid, bind: true, caption: '…шаг влево-вперёд, клинок встречен серединой…', dur: 0.32, hold: 0.1 },
+      { me: F.villanoWait, opp: F.villanoWind, caption: 'Узкая стойка, левая впереди. Он замахивается со всей силы…', dur: 0.45, hold: 0.05 },
+      { me: F.villanoMeet, opp: F.villanoMid, bind: true, caption: '…левая с линии, правая наискось: клинок встречен серединой…', dur: 0.32, hold: 0.1 },
       { opp: F.villanoDown, caption: '…и скатывается к земле', dur: 0.3 }
     ]
   },
@@ -575,7 +607,7 @@ export const STEPS: ComboStep[] = [
     hint: 'Широкая игра: клинок скользит по рукам, шаг с линии, укол.',
     frames: [
       { me: F.incrosaArms, caption: 'Клинок скользит по его рукам…', dur: 0.3, hold: 0.1 },
-      { me: F.incrosaPetto, hit: true, caption: '…шаг с линии и укол в грудь' }
+      { me: F.incrosaPetto, hit: true, zone: 'body', caption: '…шаг с линии и укол в грудь' }
     ]
   },
   {
@@ -587,7 +619,10 @@ export const STEPS: ComboStep[] = [
     from: ['bindStrong', 'bind'],
     to: 'close',
     hint: 'Тесная игра: шаг вплотную, навершие в лицо.',
-    frames: [{ me: F.pomo, opp: F.oppPomoHit, caption: 'Шаг вплотную — удар навершием в лицо' }]
+    frames: [
+      { me: F.stretto, opp: F.oppStretto, bind: true, caption: 'Он давит — клинки скрещены у гард…', dur: 0.4, hold: 0.1 },
+      { me: F.pomo, opp: F.oppPomoHit, caption: '…шаг левой вплотную, навершие в лицо' }
+    ]
   },
 
   {
@@ -641,6 +676,13 @@ export interface BuiltCombo {
   invalidAt: number | null
 }
 
+/**
+ * После шага с overBack клинок смотрит вперёд, но угол записан «через спину». Следующие шаги пишем в том же
+ * отсчёте, иначе клинок отмотал бы оборот назад. count — сколько таких шагов уже было.
+ */
+const turned = (p: Pose, count: number): Pose =>
+  count ? { ...p, pitch: count % 2 ? 180 - p.pitch : p.pitch, yaw: p.yaw + 180 * count, roll: (p.roll ?? 0) + 180 * count } : p
+
 /** Собирает серию в одну сцену для проигрывания */
 export function buildCombo(startGuard: string, stepIds: string[]): BuiltCombo {
   let me: Pose = inGuard(GUARD_POSE[startGuard] ?? 'vomTag')
@@ -648,6 +690,7 @@ export function buildCombo(startGuard: string, stepIds: string[]): BuiltCombo {
   const frames: Frame[] = [{ me, opp, hold: 0.6, caption: 'Исходная позиция' }]
   const marks: ComboMark[] = []
   let state: ComboState = 'distance'
+  let turns = 0
   let invalidAt: number | null = null
 
   stepIds.forEach((id, i) => {
@@ -664,7 +707,7 @@ export function buildCombo(startGuard: string, stepIds: string[]): BuiltCombo {
       note: step.actor === 'opp' ? 'реакция противника' : undefined
     })
     step.frames.forEach((f, k) => {
-      me = f.me ?? me
+      me = f.me ? turned(f.me, turns) : me
       opp = f.opp ?? opp
       const last = k === step.frames.length - 1
       frames.push({
@@ -674,9 +717,11 @@ export function buildCombo(startGuard: string, stepIds: string[]): BuiltCombo {
         dur: f.dur ?? 0.45,
         hold: f.hold ?? (last ? 0.5 : 0.3),
         hit: f.hit ? 'me' : undefined,
+        zone: f.zone,
         bind: f.bind
       })
     })
+    if (step.overBack) turns++
     state = step.to
   })
 

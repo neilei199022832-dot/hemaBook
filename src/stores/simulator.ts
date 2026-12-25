@@ -10,6 +10,7 @@ import {
   SIM_GUARDS,
   STEP_BACK,
   approachOption,
+  answerOptions,
   guardChangeOption,
   intoPrepOption,
   startOptions,
@@ -126,14 +127,15 @@ function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean })
     return [...startOptions(guards.value[a], guards.value[b]), stepBackOption(guards.value[a], 0)]
   }
   const guardList = (side: Side) =>
-    SIM_GUARDS.filter((g) => g.key !== guards.value[side]).map((g) => guardChangeOption(g.key, g.term))
+    SIM_GUARDS.filter((g) => g.key !== guards.value[side]).map((g) => guardChangeOption(guards.value[side], g.key, g.term))
 
   const options = computed<FightOption[]>(() => {
     if (stateId.value === 'start') return startList(sideOf('A'), sideOf('B'))
     // Удар шёл не из своей стойки — можно ударить на подготовку
     const prep = lastMove.value?.option.prep
-    if (prep && INCOMING.includes(stateId.value)) return [intoPrepOption(prep, !!lastMove.value?.option.prepUp), ...state.value.options]
-    return state.value.options
+    const answers = answerOptions(stateId.value, guards.value[sideOf('B')])
+    if (prep && INCOMING.includes(stateId.value)) return [intoPrepOption(prep, !!lastMove.value?.option.prepUp), ...answers]
+    return answers
   })
 
   /** Заголовок и описание ситуации: вне дистанции — своя */
@@ -215,7 +217,7 @@ function fightSetup(prefix: string, defaults: { hints: boolean; auto: boolean })
       A = f.A ? shift(f.A, dA) : i === 0 && strike ? shift(strike, dA) : A
       B = f.B ? shift(f.B, dB) : B
       const hit = f.hit === 'both' ? 'both' : f.hit ? (f.hit === red ? 'me' : 'opp') : undefined
-      frames.push(toFrame(A, B, { caption: fill(f.caption), dur: f.dur, hold: f.hold, bind: f.bind, hit }))
+      frames.push(toFrame(A, B, { caption: fill(f.caption), dur: f.dur, hold: f.hold, bind: f.bind, zone: f.zone, hit }))
     }
     return { frames, A, B }
   }

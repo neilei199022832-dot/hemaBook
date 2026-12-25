@@ -1,5 +1,6 @@
 import type { Frame, Pose, Scene, Vec2, Vec3 } from './types'
 import { add, len, mul, sub } from './math'
+import { contactShift } from './contact'
 import { extendArms, pullBack } from './reach'
 import { solveSkeleton } from './rig'
 
@@ -21,7 +22,8 @@ const SIDES: Side[] = ['me', 'opp']
 
 const leftFront = (p: Pose) => p.lf[0] >= p.rf[0]
 const swaps = (a: Pose, b: Pose) => leftFront(a) !== leftFront(b)
-const moveX = (p: Pose, d: number): Pose => ({
+/** Та же поза на d метров ближе к противнику (или дальше от него) */
+export const moveX = (p: Pose, d: number): Pose => ({
   ...p,
   pelvis: [p.pelvis[0] + d, p.pelvis[1], p.pelvis[2]],
   hilt: [p.hilt[0] + d, p.hilt[1], p.hilt[2]],
@@ -126,20 +128,31 @@ function plantFeet(poses: Pose[]): Pose[] {
   return out
 }
 
+/** …а затем бьющий подходит или отступает ровно настолько, чтобы клинок коснулся цели (см. contact.ts) */
+function approach(f: Frame, distance: number): Frame {
+  if (!f.opp) return f
+  const zone = f.zone ?? 'head'
+  const mine = f.hit === 'opp' ? null : contactShift(f.me, f.opp, distance, zone)
+  const his = f.hit === 'me' ? null : contactShift(f.opp, f.me, distance, zone)
+  // Обоюдное попадание: сближаются, пока не достанут оба
+  if (mine !== null) return { ...f, me: moveX(f.me, Math.max(mine, his ?? mine)) }
+  return { ...f, opp: moveX(f.opp, his!) }
+}
+
 function build(scene: Scene): Scene {
   const raw = scene.frames
-  // Удары доводятся на вытянутых руках: корпус отходит назад относительно меча (см. reach.ts)
+  const distance = scene.distance ?? DEFAULT_DISTANCE
+  // Удары доводятся на вытянутых руках: корпус отходит назад относительно меча (см. reach.ts)…
   let frames: Frame[] = raw.map((f) => {
     if (!f.hit || f.noReach) return f
     const me = f.hit === 'opp' ? f.me : extendArms(f.me)
     const opp = f.opp && f.hit !== 'me' ? extendArms(f.opp) : f.opp
-    return { ...f, me, opp, reach: f.me.pelvis[0] - me.pelvis[0] }
+    return approach({ ...f, me, opp, reach: f.me.pelvis[0] - me.pelvis[0] }, distance)
   })
   const paired = raw.length > 1 && raw.every((f) => f.opp)
   if (!paired || scene.seamless || scene.fixed) return { ...scene, frames, laidOut: true }
 
   // Перед ударом из связки руки уже частично вытянуты — тогда в самом ударе не нужно отходить
-  const distance = scene.distance ?? DEFAULT_DISTANCE
   for (let i = frames.length - 2; i >= 0; i--) {
     const [f, next] = [frames[i], frames[i + 1]]
     if (!touching(f, f.me, f.opp!, distance)) continue

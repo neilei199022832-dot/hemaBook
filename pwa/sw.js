@@ -7,11 +7,11 @@
 const VERSION = '__VERSION__'
 const PRECACHE = self.__PRECACHE__
 const CACHE = `hema-${VERSION}`
-/** Камера и голоса: тяжёлые и редко меняются — живут в своём кэше между версиями */
+/** Камера, голоса и гравюры: тяжёлые и редко меняются — живут в своём кэше между версиями */
 const LAZY_CACHE = 'hema-lazy'
 /** Шрифты книжного оформления: сохраняются, когда страница впервые загрузит их под управлением воркера */
 const isFont = (url) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com'
-const isLazy = (url) => isFont(url) || /\/(models|mediapipe|voice)\//.test(url.pathname)
+const isLazy = (url) => isFont(url) || /\/(models|mediapipe|voice|plates)\//.test(url.pathname)
 
 /** Кладёт файл в кэш. У тяжёлых файлов удаляет прежние версии того же пути (?v=…) */
 const store = async (req, res, url) => {

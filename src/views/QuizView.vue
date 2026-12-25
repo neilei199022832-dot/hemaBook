@@ -14,7 +14,7 @@ import {
   Trophy
 } from 'lucide-vue-next'
 import { useHemaStore } from '@/stores/hema'
-import { answersOf, breaksAlso, otherSchool, sameLook, sameWord, worksAlso } from '@/lesson/ambiguous'
+import { breaksAlso, otherSchool, sameLook, sameWord, worksAlso } from '@/lesson/ambiguous'
 import { isGuard, type Guard, type HemaTerm, type Technique } from '@/models/hema'
 import { RouteName } from '@/models/RouteName'
 import { scenes } from '@/fencing/scenes'
@@ -163,9 +163,9 @@ function makeQuestion(type: QType): Question | null {
     }
   }
   if (type === 'counters') {
-    const t = pick(store.visibleTechniques.filter((x) => inFocus(x) && answersOf(x).some(inPool)))
+    const t = pick(store.visibleTechniques.filter((x) => inFocus(x) && x.counters.some(inPool)))
     if (!t) return null
-    const answer = store.getTerm(pick(answersOf(t).filter(inPool)))!
+    const answer = store.getTerm(pick(t.counters.filter(inPool)))!
     return {
       type,
       prompt: `Против чего работает ${t.name.original}?`,
